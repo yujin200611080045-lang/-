@@ -3770,9 +3770,53 @@ async function beSaveWallpaper(target,image){
  if(owner===db&&key==='desktopWallpaper'&&beDesktopPresetBusy)throw Error('请等待桌面预设操作完成');
  if((owner!==db&&!db.masks.includes(owner))||(chatCard&&!db.cards.includes(chatCard)))throw Error('这个聊天或身份已经移除');
  return beUserEditMutation(async()=>{
-  if((owner!==db&&!db.masks.includes(owner))||(chatCard&&!db.cards.includes(chatCard)))throw Error('这个聊天或身
-... 3670 bytes omitted ...
-态玻璃'],['monochrome','Monochrome','黑白灰 · 圆珠头像 · 细长胶囊 · 信封红包']];
+  if((owner!==db&&!db.masks.includes(owner))||(chatCard&&!db.cards.includes(chatCard)))throw Error('这个聊天或身份已经移除');
+  if(owner===db&&key==='desktopWallpaper'&&beDesktopPresetBusy)throw Error('桌面预设正在更新');
+  if(slot===undefined)return beSaveScopedValue(owner,key,image);
+  const wallpapers={...owner[key],[slot]:image};
+  if(!image)delete wallpapers[slot];
+  await beSaveScopedValue(owner,key,wallpapers);
+ });
+}
+
+function beChatTheme(c=card(),m=mask()){const theme=m.chatThemes?.[c.id];return theme==='monochrome'||(!theme&&beSocialAppearance(m)==='minimal')?'monochrome':'my-dearest'}
+let beMonoFormatter,beMonoZone;
+function beMonoTime(c=card()){try{const zone=c.timeZone||'';if(!beMonoFormatter||beMonoZone!==zone){beMonoFormatter=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false,...(zone?{timeZone:zone}:{})});beMonoZone=zone}return beMonoFormatter.format(new Date())}catch{return new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})}}
+function beMonoIcon(name){const paths={back:'<path d="m14 6-6 6 6 6"/>',settings:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',more:'<path d="M12 5v14M5 12h14"/>',sticker:'<circle cx="12" cy="12" r="8"/><path d="M8 14q4 5 8 0M9 9h.1M15 9h.1"/>',reply:'<path d="M12 19V5m-6 6 6-6 6 6"/>'};return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+paths[name]+'</svg>'}
+const beChatAppearanceAPI=(()=>{
+// Chat appearance snapshots are per role and mask, independent of chat data.
+const CHAT_THEME_ID='my-dearest';
+const CHAT_THEME_NAME='my dearest';
+const appearanceKeys=['chatWallpapers','chatBubbleStyles','chatHeaderWeather','chatStampStyles','chatThemes'];
+const chatThemeId=value=>value==='monochrome'?'monochrome':CHAT_THEME_ID;
+const copy=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
+function snapshotAppearance(owner,slot){
+ const values={};for(const key of appearanceKeys){if(owner[key]&&Object.hasOwn(owner[key],slot))values[key]=copy(owner[key][slot])}
+ const theme=beChatTheme({id:slot},owner);values.chatThemes=theme;return {theme,values};
+}
+function appearancePatch(owner,slot,snapshot){
+ const out={};for(const key of appearanceKeys){const map={...owner[key]};if(Object.hasOwn(snapshot.values,key))map[slot]=copy(snapshot.values[key]);else delete map[slot];out[key]=map}return out;
+}
+function defaultAppearance(theme=CHAT_THEME_ID){
+ if(theme==='monochrome')return {theme,values:{chatThemes:theme,chatBubbleStyles:{color:'#ffffff',opacity:1,adaptive:false},chatHeaderWeather:false,chatStampStyles:{enabled:false}}};
+ return {theme:CHAT_THEME_ID,values:{chatThemes:CHAT_THEME_ID,chatBubbleStyles:{color:'#ffffff',opacity:.22,adaptive:true},chatHeaderWeather:true}};
+}
+
+function switchAppearance(owner,slot,theme,restore=true){
+ theme=chatThemeId(theme);const current=snapshotAppearance(owner,slot),saved={...owner.chatAppearancePresets?.[slot]};
+ saved[current.theme]=current;
+ const target=restore&&saved[theme]?.theme===theme?saved[theme]:defaultAppearance(theme);
+ return {...appearancePatch(owner,slot,target),chatAppearancePresets:{...owner.chatAppearancePresets,[slot]:saved}};
+}
+
+return {appearanceKeys,switchAppearance};
+})();
+function beOpenChatAppearancePresets(){
+ if(document.getElementById('beChatAppearancePresets'))return;
+ const owner=mask(),role=card(),slot=role.id,api=beChatAppearanceAPI;
+ if(view!=='chatsettings')return;
+ const d=document.createElement('dialog');d.id='beChatAppearancePresets';d.className='phone-panel';d.setAttribute('aria-label','聊天美化预设');
+ const themes=[['my-dearest','my dearest','手写体导航 · 云朵细雨 · 渐隐液态玻璃'],['monochrome','Monochrome','黑白灰 · 圆珠头像 · 细长胶囊 · 信封红包']];
  d.innerHTML='<h2>美化预设</h2><p class="meta">当前会话 · 切换自动保存原主题的自定义配置。</p>'+themes.map(([id,name,desc])=>'<section style="padding:16px 0"><strong style="font-size:22px;font-weight:400">'+name+'</strong><p class="meta">'+desc+'</p><button type="button" data-theme="'+id+'">应用</button> <button type="button" data-reset="'+id+'">恢复原版</button></section>').join('')+'<p role="status"></p><button type="button" data-close>关闭</button>';
  const status=d.querySelector('[role=status]'),buttons=[...d.querySelectorAll('button')];let busy=false;
  const valid=()=>db.masks.includes(owner)&&db.cards.includes(role)&&mask()===owner&&card()===role;
