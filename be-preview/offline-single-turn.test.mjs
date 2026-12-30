@@ -105,3 +105,20 @@ assert.equal(api.offlinePacingContext([{...pacedChapter,sceneState:undefined}]).
 const pacedPrompt=api.offlinePrompt({messages:[user,pacedChapter,user]})[0].content;
 assert.match(pacedPrompt,/"recentSequences":\[\["玩笑开场","改口"\]\]/);
 assert.match(pacedPrompt,/不把不同回应写成通往同一个结果/);
+
+const builtin=api.offlineBuiltinPresets()[0];
+assert.deepEqual(api.offlineInteractionSettings(builtin),{userTurn:'reserved',userInput:'continue'});
+for(const userTurn of ['shared','reserved']){
+ for(const userInput of ['restate','continue']){
+  const preset=api.cloneOfflinePreset({...builtin,userTurn,userInput},'custom-interaction','测试预设');
+  const imported=api.normalizeOfflinePreset(api.offlinePresetExport(preset),{id:'import-interaction'});
+  assert.deepEqual(api.offlineInteractionSettings(imported),{userTurn,userInput});
+  for(const reroll of [false,true]){
+   const prompt=api.offlinePrompt({preset:imported,reroll,messages,persona:'熟悉的领域里有主见。'})[0].content;
+   assert.match(prompt,/模型可以让角色和其他在场人物主动做事/);
+   assert.match(prompt,/熟悉的领域里有主见。/);
+   assert.ok(prompt.includes(userTurn==='shared'?'允许补少量':'用户新台词、新动作及反应由其实际输入提供'));
+   assert.ok(prompt.includes(userInput==='restate'?'重描本轮：':'直接接写：'));
+  }
+ }
+}

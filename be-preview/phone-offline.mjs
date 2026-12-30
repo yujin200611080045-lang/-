@@ -856,7 +856,7 @@ const BASE_RULES=[
  {id:'foundation',name:'叙事基础',group:'基础',phase:'opening',enabled:true,content:'以连贯的小说正文承接此刻相处的经历。人物拥有自己的性格、感受与边界；呈现具体行动、自然对白、环境、人物真实的心理活动与情绪，而非解释设定。'},
  {id:'behavior',name:'人物行为',group:'人物与情节',phase:'writing',enabled:true,content:'让人物依据自身性格、需求、关系和现场条件自然作出选择，也可以在共同场景中主动行动、开启话题、犹豫、拒绝或保持沉默。内心活动、实际行为与对白可以相互映照，不机械回应每一句话。'},
  {id:'style',name:'文风控制',group:'表达',phase:'writing',enabled:true,content:''},
- {id:'plot',name:'剧情推进',group:'人物与情节',phase:'writing',enabled:true,content:'承接这一刻已经发生的动作与话语，推进能够自然发生的后续；不必每篇强行制造冲突、暧昧或转折，日常停顿也可以成立。写到自然可回应处即可，不替对方作决定。'}
+ {id:'plot',name:'剧情推进',group:'人物与情节',phase:'writing',enabled:true,content:'承接这一刻已经发生的动作与话语，推进能够自然发生的后续；不必每篇强行制造冲突、暧昧或转折，日常停顿也可以成立。角色可以发起行动、兑现自己的决定，并写出眼前后果。'}
 ];
 const STYLES=[
  ['natural','自然小说','文字克制、清楚而有层次。选取与情境相关的细节，以具体动作和有个人特点的对白推进，长短句随场景变化。'],
@@ -972,6 +972,12 @@ export function selectOfflineExamples(raw,random=Math.random){
  }
  return picked;
 }
+export function offlineInteractionSettings(preset){
+ return {
+  userTurn:preset?.userTurn==='shared'?'shared':'reserved',
+  userInput:preset?.userInput==='restate'?'restate':'continue'
+ };
+}
 export function normalizeOfflinePreset(raw,{id}={}){
  if(!raw||typeof raw!=='object'||!Array.isArray(raw.entries))throw Error('预设格式不正确');
  const name=clean(raw.name,80);if(!name)throw Error('请填写预设名称');
@@ -984,7 +990,7 @@ export function normalizeOfflinePreset(raw,{id}={}){
   const content=clean(row.content,12000),label=clean(row.name,80);if(!label)continue;
   entries.push({id:key,name:label,group:clean(row.group,60)||'自定义',phase:row.phase==='opening'?'opening':'writing',enabled:row.enabled!==false,content});
  }
- return {schema:OFFLINE_PRESET_SCHEMA,id:presetId,name,builtin:false,pov:Object.hasOwn(OFFLINE_POV,raw.pov)?raw.pov:'third',povText:clean(raw.povText,8000),entries,techniques:normalizeOfflineTechniques(raw.techniques),examplesEnabled:raw.examplesEnabled!==false,examples:normalizeOfflineExamples(raw.examples)};
+ return {schema:OFFLINE_PRESET_SCHEMA,id:presetId,name,builtin:false,...offlineInteractionSettings(raw),pov:Object.hasOwn(OFFLINE_POV,raw.pov)?raw.pov:'third',povText:clean(raw.povText,8000),entries,techniques:normalizeOfflineTechniques(raw.techniques),examplesEnabled:raw.examplesEnabled!==false,examples:normalizeOfflineExamples(raw.examples)};
 }
 export function offlinePresets(saved){
  const result=offlineBuiltinPresets(),seen=new Set(result.map(p=>p.id));
@@ -1001,7 +1007,7 @@ export function cloneOfflinePreset(source,id,name){
 }
 export function offlinePresetExport(preset){
  const {schema,name,pov,povText,entries}=preset;
- return {schema,name,pov,povText,entries:entries.map(e=>({...e})),techniques:normalizeOfflineTechniques(preset.techniques),examplesEnabled:preset.examplesEnabled!==false,examples:normalizeOfflineExamples(preset.examples)};
+ return {schema,name,pov,povText,...offlineInteractionSettings(preset),entries:entries.map(e=>({...e})),techniques:normalizeOfflineTechniques(preset.techniques),examplesEnabled:preset.examplesEnabled!==false,examples:normalizeOfflineExamples(preset.examples)};
 }
 export function moveOfflineEntry(entries,id,toId){
  const from=entries.findIndex(e=>e.id===id),to=entries.findIndex(e=>e.id===toId);
@@ -1502,6 +1508,7 @@ export function offlineWorldRows(rows){
 export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',identity='',worldBefore='',worldAfter='',relationship='',memory='',sharedMemory='',cognition=null,range=DEFAULT_OFFLINE_RANGE,messages=[],preset,sceneClock='',reroll=false,commitCognition=false,historyWindow,resolveRule=v=>v,exampleRandom,traitNotes='',lengthReference}){
  const {min,max}=validateOfflineRange(range.min,range.max);
  const selected=preset??offlineBuiltinPresets()[0],entries=selected.entries??[];
+ const interaction=offlineInteractionSettings(selected);
  const rules=phase=>entries.filter(e=>e.enabled&&e.phase===phase&&e.content.trim()).map(e=>'【'+e.name+'】\n'+resolveRule(e.content));
  const sceneOngoing=messages.some(row=>row.role==='assistant'),previousScene=offlinePreviousSceneState(messages),elapsed=offlineExplicitElapsed(messages);
  const ledger=offlineEventLedger(messages),progress=offlineNarrativeProgress(messages),pacing=offlinePacingContext(messages);
@@ -1531,12 +1538,15 @@ export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',iden
   examples.length&&'【文体例文｜仅供表达参考】只学措辞、节奏与联想如何从现场生发。不继承例文中的人物、情节、设定或原句。\n'+examples.map((r,i)=>'—— 例文 '+(i+1)+' ——\n'+r.content).join('\n\n')+'\n—— 例文结束 ——',
   '【输入与知情】区分对白、实际行动、私想、作者指令、假设和计划，依据语义而非动作关键词。角色只凭实际见闻、被告知的信息和亲历行动，可以猜错；作者资料与未说出口的想法不是角色知识。叙述层可呈现用户明确提供的信息，不代写其未给出的内心或选择。',
 
+  '【剧情推进与用户回合】模型可以让角色和其他在场人物主动做事、发起话题、引出有因果的新事件，写下即时后果。只在后续确实需要用户选择时交回；无需每轮追问或等用户指挥。以下预设选项决定用户回合的写法。\n'+
+   (interaction.userTurn==='shared'?'抢话：允许补少量符合面具与现场的日常接话或顺手动作，只限低影响的衔接。用户的内心、立场、承诺、关键决定及亲密意愿由实际输入确定。代写的内容属于正文，不能当成用户实际输入的证据。':'不抢话：用户新台词、新动作及反应由其实际输入提供。角色可按自身意图完成主动行动及其可见后果。')+'\n'+
+   (interaction.userInput==='restate'?'重描本轮：可将最新输入中已明确发生的动作与对白简短织入正文，保留原意和先后，再向前写。它们只发生一次。':'直接接写：最新输入中明确发生的动作与对白已经成立，从紧接其后的变化开始。需要因果衔接时可以点到刚发生的细节。'),
   '【叙事视角】\n'+(OFFLINE_POV[selected.pov]??OFFLINE_POV.third)+(selected.pov==='custom'&&selected.povText?'\n'+resolveRule(selected.povText):'')+'\n本轮选择的人称为准，旧篇章仅提供已经发生的事实，不要求沿用旧人称。',
   sceneOngoing&&elapsed>0&&'【明确的场景时间推进】\n最新输入明确经过 '+elapsed+' 分钟；从上篇结束时推进，不按设备时间计算，不再次重复经过这段时间。',
   sceneOngoing&&!previousScene&&'【场景承接提醒】\n上一篇的状态记录缺失，直接根据上一篇正文与最新输入承接，勿把旧状态误作篇末状态。',
   previousScene&&'【上篇结束时的场景状态】\n'+JSON.stringify({current:previousScene.current,resolved:previousScene.resolved,pending:previousScene.pending})+'\n这是承接点而非需要逐项重现的情节；以最新输入和实际前文为准。',
-  sceneOngoing&&(ledger.active.length||ledger.closed.length||ledger.recentResolved.length)&&'【因果记录｜沿用已成立的事件】\n'+JSON.stringify({active:ledger.active,closed:ledger.closed,recentResolved:ledger.recentResolved})+'\n未结事项保持原 ID，直到确有变化或结束；触发条件不是必须发生的剧情，没有触发不必提起。已结事项仅在新的具体诱因下产生新后果，不重演。causeId 连接已经存在的因果事项，outcome 记录实际发生的结果；从当前情境、人物意图、实际选择与后果继续，不预定结果，不强制每轮完成因果链。'+(ledger.hasGap?' 部分旧篇没有状态记录；如与实际正文或最新输入冲突，以正文和输入为准。':''),
-  sceneOngoing&&'【连续续写进度｜作者层】\n'+JSON.stringify(progress)+'\n从实际篇末继续；一轮生成不是一个完整情节。completed 是已表达的进展，不是待办。承接持续中的动作和感受，不重演起点；有新诱因、明确回溯或改写要求时例外。segment 可跨轮；恢复暂停事项用 resume 和原 id。缺失或截断不代表事项已完成。',
+  sceneOngoing&&(ledger.active.length||ledger.closed.length||ledger.recentResolved.length)&&'【因果记录｜沿用已成立的事件】\n'+JSON.stringify({active:ledger.active,closed:ledger.closed,recentResolved:ledger.recentResolved})+'\n未结事项保持原 ID，直到确有变化或结束；触发条件不是必须发生的剧情，没有触发不必提起。已结事项仅在新的具体诱因下产生新后果，不重演。causeId 连接已经存在的因果事项，outcome 记录实际发生的结果；从当前情境、人物意图、实际选择与后果继续；条件已经满足时可以自然写出结果。'+(ledger.hasGap?' 部分旧篇没有状态记录；如与实际正文或最新输入冲突，以正文和输入为准。':''),
+  sceneOngoing&&'【连续续写进度｜作者层】\n'+JSON.stringify(progress)+'\n从实际篇末继续；一轮可以写到这件事的自然结果，也可以跨轮。completed 是已表达的进展，不是待办。承接持续中的动作和感受，不重演起点；有新诱因、明确回溯或改写要求时例外。segment 可跨轮；恢复暂停事项用 resume 和原 id。缺失或截断不代表事项已完成。',
 
   sceneOngoing&&'【叙事详略】\n'+JSON.stringify(pacing)+'\ncoverage 记录已表达的含义，不是情绪是否消失。possible-repetition 仅为线索。recentSequences 按正文顺序记录近篇进展；用于留意整段互动是否反复走同一路径，包括开头、回应和结果相同但措辞变了的情况。角色习惯或有意呼应可以自然重复。只略去原样复述。同一动作里，回应、主动方或含义的变化也值得细写，等待用户选择时保留停顿。不强行转场、跳时、制造冲突或凑字数；有新意义的重复、回忆与呼应可以保留。',
   '【亲密场景的节奏】仅在成年双方有意亲近时适用，日常相处不主动套用。接着上一个真实的来回写，已经有的铺垫不用重来。除非用户明确要求快进，别用一句温存带过前戏或直接写到事后。让角色依自己的脾气主动或迟疑，写出对方刚才那句话或动作怎样改变了他接下来想做的事。把篇幅留给前戏中真正有变化的一刻。角色可以先开口、接对方的话或改变主意，具体怎么接由人设和当下互动决定。继续、放慢或停下都可以，不把不同回应写成通往同一个结果。关系、沉默或先前的同意都不能替代当下意愿。需要用户回应就停在这里，不代写反应；遇到退缩或拒绝立即停下。',
@@ -1545,9 +1555,9 @@ export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',iden
   sceneOngoing&&narrativeHistoryCues(messages),
   perspectiveCue(context),
   '【人物内心】自然呈现符合视角与人设的感受、联想、回忆、矛盾和独白；可以不转化为行动，也不必解释每种情绪。认知数值、分析过程及作者判断不写入正文。',
-  '【人物一致性】当前原始人设与生效世界书优先；世界书可能是人物、地点、社会、世界规则或其他背景，不因角色绑定就视为人格或角色已知事实。实际经历补充人物，不把偶然旧表现固化成性格。稳定价值观、习惯、边界与暂时情绪、欲望须区分；反常选择和成长应有具体依据。对白与内心措辞依人物自身语言和认知水平，不受叙述文风同化，不统一口语化。无需每轮展示人格标签或心理转变。保持共同相处的现场；不按现实作息另写独处生活，分别或换场必须源于实际情节或用户输入。',
+  '【人物一致性】当前原始人设与生效世界书优先；世界书可能是人物、地点、社会、世界规则或其他背景，不因角色绑定就视为人格或角色已知事实。实际经历补充人物，不把偶然旧表现固化成性格。稳定价值观、习惯、边界与暂时情绪、欲望须区分；反常选择和成长应有具体依据。主动推进时，让原设里相关的一项具体偏好、习惯、目标或顾虑影响他实际采取的做法。对白与内心措辞依人物自身语言和认知水平，不受叙述文风同化，不统一口语化。无需每轮展示人格标签或心理转变。保持共同相处的现场；不按现实作息另写独处生活，分别或换场必须源于实际情节或用户输入。',
   context&&'【认知与行动】根据当前现场及人物能感知的新变化，从人格、关系、情绪、动机与经历中选取相关因素。不把所有输入当成亲密试探，不按最高数值机械行动；动机可冲突、暂缓或改变，过去意愿不代替当前意愿。允许自主行动、谈话、拒绝、休息或安静共处；不把线上计划和现实时间当成已完成事务。',
-  '【篇章要求】不代写相处对象未提供的动作、台词、感受及决定，不编造关系承诺。'+(reroll?'从同一前文重新构思。':''),
+  '【篇章要求】沿用所选用户回合写法，重大决定由相处对象本人作出。'+(reroll?'从同一前文重新构思。':''),
   '【每篇格式】依次单独一行写标记，内容另起行。\n【标题】\n每篇必写一个独立、简短而有文学性的题目。取自本篇真实细节，宜4–14字，避免章号、日期、陈词套语。\n【题头】\n一至三句呼应正文。\n【正文】\n完整正文，标题题头不计，段间空行，只有说出口的对白用“”。\n【场景状态】\n末尾单个合法 JSON，所有键用双引号，? 表示可省略。结构如 {"current":"篇末事实","resolved":[],"pending":[],"events":{"open":[],"change":[]},"perceptions":[],"recap":[],"progress":{"focus":"","beats":[]}}，按实填写并在此对象内补充下列字段。current 必填篇末时间地点、动作与状态，resolved 和 pending 分列已完与进行中的事项（字符串数组）。只记本篇有依据的变化，无内容用空数组。\n事件 events:{open:[{origin,pending,trigger,evidence,causeId?}],change:[{id,status,evidence,pending?,trigger?,outcome?}]}。open 最多4个有起因的未结后果，同时最多24个。change 沿用原 id，status 取 update/resolved/cancelled，更新写变化，结束写结果。evidence 逐字引本轮输入或正文。\nperceptions:[{source,kind,quote}] 最多12条实际见闻，source=input/body，kind=heard/seen，正文本人亲历还可用 self。quote 连续原文；排除对方私想、作者注、假设和推测。recap:[{summary,source,quote}] 最多3条实际变化及原文，仅用于衔接。\n可选 sharedEvent:{text,quotes} sharedEvent.text 用角色自己的第一人称简述亲历的起因结果，260字内。可选 presence:{status,roleLocation,otherLocation,quotes} 地点逐字摘自引文，未知留空；同一现场 together，同地区或分房、短暂外出 same-area，实际分别离开才是 apart，计划、归档或切换手机不算分别。两处 quotes 各取1–4条完整 perceptions.quote，依据不足省略。'
   ,'【连续性记录】同一 JSON 的 progress:{focus,beats:[{kind,summary,quote}],segment?,coverage?}。focus 写篇末事项，beats 至多4条新增进展，kind 取 action/decision/emotion-expression/plot；持续状态不重复登记。segment:{transition,summary,quote,id?} 取 begin/continue/pause/close/resume，沿用旧 id，恢复必填。coverage:[{topic,aspect,status,quote}] 最多4条，标明同一主题下的具体含义首次出现 established、有新意 developed 或重复 repeated。quote 均为本篇正文连续原文，仅供作者衔接。'
   ,'【篇后质量记录】仅有确切疑点才附 qualityReview:{issues:[{kind,severity,quote,basis,reason}]}，最多4项。kind 取 persona/dialogue/emotion/action/knowledge/continuity/relationship/agency/repetition，severity 取 clear/possible。quote 摘正文8–400字，basis 引设定或前文原句。'
