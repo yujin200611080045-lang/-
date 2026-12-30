@@ -1184,6 +1184,37 @@ export function finalizeLiveCognitionBudget(context){
  const final=size();context.contextBudget={...budget,finalInitialChars:initial,finalRetainedChars:final,finalSoftLimitExceeded:final>limit,finalOmitted:omitted};
  return context;
 }
+// Only modify the outgoing projection. A cropped history or ambiguous match
+// must never erase the only available evidence for a subjective experience.
+export function referenceChatHistory(ctx,messages){
+ const turns=[];
+ let user='';
+ for(const row of messages){
+  if(row.role==='user')user=typeof row.content==='string'?row.content.trim():'';
+  if(row.role!=='assistant')continue;
+  turns.push({user,role:typeof row.content==='string'?row.content.trim():''});
+  user='';
+ }
+ const result={...ctx};
+ for(const [key,body,input] of [['recentSituations','role','user'],['recentSubjectiveExperiences','sent','received']]){
+  if(!Array.isArray(ctx[key]))continue;
+  result[key]=ctx[key].map(row=>{
+   if(row.source==='offline'||row.silent||!row.replyId||!row[body])return row;
+   const matches=t=>t.role===row[body]&&(!row[input]||t.user===row[input]);
+   const i=turns.findIndex(matches);
+   if(i<0||i!==turns.findLastIndex(matches))return row;
+   const copy={...row,chatRef:'聊天历史倒数第'+(turns.length-i)+'条角色消息'+(row[input]?'及其上一条用户消息':'')};
+   delete copy[body];delete copy[input];
+   return copy;
+  });
+ }
+ return result;
+}
+
+const livePerspective='【认知记录视角与口吻】以角色本人的第一人称、私下记事的口吻写 appraisal、reason、text、summary、insight 和简短 topic。具体记录经历、来源、感受及变化，避免评估腔。旧档案不是语言范本。区分自己与他人，推测和潜在认知保持未确认，不编造事实或关系。引文、证据ID、枚举、数值和程序字段保持原格式。';
+const liveLife='【想告诉对方的事】personalLife.shares 仅供当前对象。pending 待说，deferred 暂缓，sent 有新进展或对方接话才延续。自愿分享，不为记录安排谈话。life_update.share 最多一项：留待以后用 {action:"keep",topic,why}，已有 sent 的新细节附 parentId；已说用 {action:"sent",id,quote}，即兴新话题以 topic 替代 id，quote 逐字摘本轮正文至少四字符。暂缓或放弃用 {action:"defer|drop",id}。对方明确回应对应 sent 时可记 shareFeedback:{id,quote,signal}，quote 取本轮完整原话，signal 为 invite/later/stop/neutral。短应答、沉默、间隔不作反馈，尊重暂缓和拒绝，不据此自动加减好感。'+
+ '【个人生活记录】personalLife 是此前记录，预计结束不等于完成。仅在确有新变化时填 life_update，不编造、不要求写进正文。activity:{action:"start",name,expectedMinutes?} 或 {action:"continue|pause|resume|complete|cancel",id,expectedMinutes?}，切换时 start 带旧 id 和 previousOutcome:"complete" 或 "cancel"。plans 最多两项 {action:"create",text,dueInMinutes?} 或 {action:"reschedule|complete|cancel",id,dueInMinutes?}。按当地日期、相对分钟记录。personalEvent 记本人新经历，body 记新身体感受。social 最多三项 {action:"meet",name,context,encounter,impression?} 或 {action:"interact",id,encounter,impression?}，只记实际交往，按持续身份复用已有 id。impressionHistory 允许矛盾，单次印象不等于稳定事实或亲密关系。排除玩家、面具和真实联机对象，不编造共同经历。';
+
 export function compactReplyContext(context,coverage={}){
  const full={...context,experienceCandidates:undefined,influencePaths:undefined,behaviorDecision:undefined,promptAssembly:undefined,liveReply:undefined,liveRecallCue:undefined};
  // Empty sections are not cognitive facts; retain the complete source context for audit.
@@ -1420,15 +1451,16 @@ export const CognitiveCore={
  cognitiveReplyStyle,
  legacyRelationshipMaterial,
  recentBeforeInput,
- replyPrompt(prepared,coverage){
+ replyPrompt(prepared,coverage,messages=[]){
   finalizeLiveCognitionBudget(prepared.context);
   const projection=compactReplyContext(prepared.context,coverage),marker='【本轮认知上下文】\n';
   const at=prepared.instruction.lastIndexOf(marker);
   if(at<0)return {instruction:prepared.instruction,stats:null};
   const notice=projection.stats.references.length?'上文 Ref 字段指向同一请求中已提供的资料，不是新增证据；按对应来源理解，不重复计分。\n':'';
-  const n2=coverage?.baseVariant==='N2-cn-v1',ctx=projection.context,stateBlock=marker+JSON.stringify(ctx);
+  const n2=coverage?.baseVariant==='N2-cn-v1',ctx=n2&&messages.length?referenceChatHistory(projection.context,messages):projection.context,stateBlock=marker+JSON.stringify(ctx);
   let liveProtocol=prepared.instruction.slice(0,at);
   if(n2){
+   liveProtocol=liveProtocol.replace(lifePrompt,()=>liveLife).replace(cognitivePerspective,()=>livePerspective);
    if(coverage.relationshipScopeIncluded)liveProtocol=liveProtocol.replace(n2RelationshipScope,'');
    for(const [present,note] of contextNotes)if(!present(ctx))liveProtocol=liveProtocol.replace(note,'');
    const intro=protocol.slice(0,protocol.indexOf(fastSchema));
