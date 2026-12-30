@@ -83,7 +83,7 @@ async function toggleTime(){const busy=experimentBusy();if(busy)return alert('�
 async function setRoleZone(){const busy=experimentBusy();if(busy)return alert('请等待：'+busy);const c=card(),core=window.__beCognitive.CognitiveCore,z=prompt('角色常住地时区（例如 Asia/Shanghai、America/Los_Angeles；留空跟随设备）',c.timeZone||'');if(z===null)return;const value=z.trim(),valid=value?core.validRoleZone(value):'';if(value&&!valid)return alert('无效时区');const old=c.timeZone;c.timeZone=valid;try{await save();renderApp()}catch(e){if(old===undefined)delete c.timeZone;else c.timeZone=old;alert('时间设置保存失败：'+e.message)}}
 let presetBackToSettings=false;
 function beDeveloperMode(){return false}
-function openApp(v){if(v!=='music')beMusicReturnRoom=null;if(view==='homestead'&&v!=='homestead')beDiningHomeTarget=null;if(socialSwitchSaving&&view==='chat'&&v!=='chat'&&v!=='social')return;window.__beSocialNoticeVisit?.(v==='multiplayer');if(v==='couplespace'&&view!==v)void coupleReadDesktopNotices();if(v!=='offlinepresets')beHerePresetTarget=null;if(v==='offstage'&&view!==v&&!beOffstageDirectEntry){beOffstageRole=null;beOffstageArticle=null;Object.assign(beOffstageUI,{tab:'observe',category:'all',settings:false,query:'',thread:'',favorite:false,rulerPositions:{}})}if(v==='schedule'&&view!==v){beRoleScheduleSelection=null;beSchedulePersonalTab='courses'}if((v==='inspectphone'||v==='linkedphone')&&view!==v){beInspectCommissionOpen=false;beInspectThread=null;if(v==='inspectphone'){beRolePhoneFull=false;beRolePhoneSelection=null;beRolePhoneApp=null;beRolePhoneThread=null}}if((v==='cognitivehub'||v==='memorybucket')&&view!=='cognitivehub')beCognitiveSelection=null;if(v==='presets')window.__beModelTasks?.cancelAutomatic('正在编辑 API 预设',false,{legacyOnly:true});if(['research','researchdetail','dia','persona','corpus'].includes(v))v='cognitivehub';if(v==='chat'&&v!==view){beChatWindowKey='';beChatWindowLimit=60}if(v!==view){presetBackToSettings=v==='presets'&&view==='settings';if(v==='presets')beOnlinePresetTarget=null;}if(v==='couplespace'&&view!=='couplespace'&&!coupleDirectEntry){coupleSelection=null;coupleSection='home'}if(v==='homestead')void window.__beRequestIslandMotion?.();cancelBubbleHold();chatSelection=null;if(chatQuote&&chatQuote.pair!==pair())chatQuote=null;if(v==='masks')maskEditorId=db.mid;if(v==='individual'){Object.assign(individualSelection,{root:null,cid:db.cid,mid:db.mid,tab:'identity',query:''});relationEditing=null}if(v==='cognition'){v='individual';Object.assign(individualSelection,{root:null,cid:db.cid,mid:db.mid,tab:'belief',query:''})}view=v;if(v==='chat')$('generationNotice').hidden=true;shell.style.display='block';document.querySelector('main').style.display='none';try{renderApp()}catch(e){window.__beApplyPageLayout(shell,'error');shell.innerHTML=header('页面错误')+'<p class="error">'+esc(e.name+': '+e.message)+'</p><p>请保留本地数据并反馈此错误。</p>'}}
+function openApp(v,entryTarget){if(v!=='music')beMusicReturnRoom=null;if(view==='homestead'&&v!=='homestead')beDiningHomeTarget=null;if(socialSwitchSaving&&view==='chat'&&v!=='chat'&&v!=='social')return;window.__beSocialNoticeVisit?.(v==='multiplayer');if(v==='couplespace'&&view!==v)void coupleReadDesktopNotices();if(v!=='offlinepresets')beHerePresetTarget=null;if(v==='offstage'&&view!==v&&!beOffstageDirectEntry){beOffstageRole=null;beOffstageArticle=null;Object.assign(beOffstageUI,{tab:'observe',category:'all',settings:false,query:'',thread:'',favorite:false,rulerPositions:{}})}if(v==='schedule'&&view!==v){const todos=entryTarget==='personal-todos';beRoleScheduleSelection=todos?'@self':null;beSchedulePersonalTab=todos?'todos':'courses'}if((v==='inspectphone'||v==='linkedphone')&&view!==v){beInspectCommissionOpen=false;beInspectThread=null;if(v==='inspectphone'){beRolePhoneFull=false;beRolePhoneSelection=null;beRolePhoneApp=null;beRolePhoneThread=null}}if((v==='cognitivehub'||v==='memorybucket')&&view!=='cognitivehub')beCognitiveSelection=null;if(v==='presets')window.__beModelTasks?.cancelAutomatic('正在编辑 API 预设',false,{legacyOnly:true});if(['research','researchdetail','dia','persona','corpus'].includes(v))v='cognitivehub';if(v==='chat'&&v!==view){beChatWindowKey='';beChatWindowLimit=60}if(v!==view){presetBackToSettings=v==='presets'&&view==='settings';if(v==='presets')beOnlinePresetTarget=null;}if(v==='couplespace'&&view!=='couplespace'&&!coupleDirectEntry){coupleSelection=null;coupleSection='home'}if(v==='homestead')void window.__beRequestIslandMotion?.();cancelBubbleHold();chatSelection=null;if(chatQuote&&chatQuote.pair!==pair())chatQuote=null;if(v==='masks')maskEditorId=db.mid;if(v==='individual'){Object.assign(individualSelection,{root:null,cid:db.cid,mid:db.mid,tab:'identity',query:''});relationEditing=null}if(v==='cognition'){v='individual';Object.assign(individualSelection,{root:null,cid:db.cid,mid:db.mid,tab:'belief',query:''})}view=v;if(v==='chat')$('generationNotice').hidden=true;shell.style.display='block';document.querySelector('main').style.display='none';try{renderApp()}catch(e){window.__beApplyPageLayout(shell,'error');shell.innerHTML=header('页面错误')+'<p class="error">'+esc(e.name+': '+e.message)+'</p><p>请保留本地数据并反馈此错误。</p>'}}
 function header(name){if(view==='presets'&&presetBackToSettings)return '<div class="bar"><button onclick="openApp(\'settings\')">‹ 设置</button><span>'+name+'</span><span></span></div>';const settings=view==='usage';return '<div class="bar"><button onclick="openApp(\''+(settings?'settings':'home')+'\')">‹ '+(settings?'设置':'桌面')+'</button><span>'+name+'</span><span></span></div>'}
 
 const diaDefaults={enabled:false,persona:true,belief:false,fact:false,meaning:false,manualFact:false,manualBelief:false,reaction:false,format:'json',trace:true,factText:'',beliefText:'',reactionText:''};
@@ -1159,7 +1159,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.895',
+      '导航栏位置检测 · V0.10.1.896',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -3418,6 +3418,13 @@ function beBeautifyPage(){
 let beDesktopPageIndex=0,beDesktopPageAnchor,beDesktopDrag;
 // Start imports on contact. Keep the desktop alive until the selected module is ready.
 let beDesktopSlowLaunch=false;
+const beDesktopEffects=new Set(),beWarmedForms=new Set();
+function beStopDesktopEffects(){
+ for(const controller of beDesktopEffects){
+  try{controller?.stop?.()}catch(error){console.warn('桌面组件清理失败',error)}
+ }
+ beDesktopEffects.clear();
+}
 function beDesktopLaunch(root){
  const loaders=new Map([
   ['cards',window.__beLoadProfilePage],['masks',window.__beLoadProfilePage],
@@ -3427,7 +3434,13 @@ function beDesktopLaunch(root){
   ['creation',window.__beLoadWorkshop],
   ['homestead',()=>import('./homestead/island-atlas.mjs?v=2')]
  ]);
- let pending;
+ let pending,idleId,stopped=false;
+ const useIdle=!!(window.requestIdleCallback&&window.cancelIdleCallback);
+ beDesktopEffects.add({stop(){
+  stopped=true;
+  pending?.cancel();
+  if(idleId!==undefined){if(useIdle)window.cancelIdleCallback(idleId);else clearTimeout(idleId)}
+ }});
  const warm=key=>loaders.get(key)?.().catch(()=>{});
  root.addEventListener('pointerdown',e=>{
   const btn=e.target.closest('[data-be-app]');
@@ -3435,13 +3448,19 @@ function beDesktopLaunch(root){
  },{passive:true});
  // Warm only small, frequently used forms, one per idle slot.
  if(typeof navigator!=='undefined'&&!navigator.connection?.saveData&&!/2g/.test(navigator.connection?.effectiveType||'')){
-  const idle=window.requestIdleCallback?fn=>window.requestIdleCallback(fn):fn=>setTimeout(fn,850);
-  const queue=['settings','cards','chatsettings'];
+  const idle=useIdle?fn=>window.requestIdleCallback(fn):fn=>setTimeout(fn,850);
+  const queue=['settings','cards','chatsettings'].filter(key=>!beWarmedForms.has(key));
   loaders.set('chatsettings',window.__beLoadChatSettings);
-  const next=()=>idle(()=>{
-   if(!root.isConnected||document.hidden||pending||view!=='home')return;
-   Promise.resolve(warm(queue.shift())).then(()=>{if(queue.length)next()});
-  });
+  const next=()=>{
+   if(stopped||!queue.length)return;
+   idleId=idle(()=>{
+    idleId=undefined;
+    if(stopped||!root.isConnected||document.hidden||pending||view!=='home')return;
+    const key=queue.shift(),load=loaders.get(key);
+    if(!load)return next();
+    Promise.resolve().then(()=>load()).then(()=>beWarmedForms.add(key),()=>{}).then(next);
+   });
+  };
   next();
  }
  return (btn,open)=>{
@@ -3469,6 +3488,7 @@ function beDesktopLaunch(root){
  };
 }
 function beHomePage(){
+ beStopDesktopEffects();
  beDesktopDrag?.dispose();beDesktopDrag=undefined;
  beLyricWidgetController?.dispose();beLyricWidgetController=undefined;
  window.__beWeather?.unmountAll();
@@ -3544,16 +3564,16 @@ function beHomePage(){
   await beSaveDesktop(latest);
  }});
  beLyricWidgetController=window.__beDesktop.mountLyricWidgets(root,state.lyricWidgets,()=>window.__beMusic?.getState());
- root.querySelectorAll('.bePageCalendarTile').forEach(t=>{const open=()=>{openApp('schedule');beRoleScheduleSelection='@self';beSchedulePersonalTab='todos';beSchedulePage()};t.onclick=open;t.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}}});
+ root.querySelectorAll('.bePageCalendarTile').forEach(t=>{const open=()=>{openApp('schedule','personal-todos')};t.onclick=open;t.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}}});
  root.querySelectorAll('.beTimeSlitTile,.beFoldedLetterTile').forEach(t=>{const open=()=>beArtWidgetEditor(t.dataset.desktopItem);t.onclick=open;t.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}}});
  root.querySelectorAll('.beDualClockTile').forEach(t=>{t.onclick=beDualClockEditor;t.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();beDualClockEditor()}}});
  root.querySelectorAll('.beFoldWidgetTile').forEach(t=>{t.onclick=()=>beFoldWidgetEditor(t.dataset.desktopItem);t.onkeydown=e=>{if(e.key==='Enter')beFoldWidgetEditor(t.dataset.desktopItem)}});
  root.querySelectorAll('.beLyricWidgetTile').forEach(t=>{t.onclick=()=>beLyricWidgetEditor(t.dataset.desktopItem);t.onkeydown=e=>{if(e.key==='Enter')beLyricWidgetEditor(t.dataset.desktopItem)}});
  root.querySelectorAll('.beFloatingProfileTile').forEach(t=>{t.onclick=()=>beFloatingProfileEditor(t.dataset.desktopItem);t.onkeydown=e=>{if(e.key==='Enter')beFloatingProfileEditor(t.dataset.desktopItem)}});
  window.__beFloatingProfile.mountFloatingProfiles(root);
- root.querySelectorAll('.beTerrariumTile').forEach(t=>{window.__beTerrarium.mountTerrarium(t,state.terrariums[t.dataset.desktopItem]);t.ondblclick=()=>beTerrariumEditor(t.dataset.desktopItem);t.onkeydown=e=>{if(e.key==='Enter')beTerrariumEditor(t.dataset.desktopItem)}});
- root.querySelectorAll('.beAppleTile').forEach(t=>window.__bePeaceApple.mountPeaceApple(t,state.peaceApples[t.dataset.desktopItem]));
- root.querySelectorAll('.beSnowTile').forEach(t=>window.__beSnowflake.mountSnowflake(t,state.snowflakes[t.dataset.desktopItem],{onTap:()=>beSnowflakeEditor(t.dataset.desktopItem)}));
+ root.querySelectorAll('.beTerrariumTile').forEach(t=>{beDesktopEffects.add(window.__beTerrarium.mountTerrarium(t,state.terrariums[t.dataset.desktopItem]));t.ondblclick=()=>beTerrariumEditor(t.dataset.desktopItem);t.onkeydown=e=>{if(e.key==='Enter')beTerrariumEditor(t.dataset.desktopItem)}});
+ root.querySelectorAll('.beAppleTile').forEach(t=>beDesktopEffects.add(window.__bePeaceApple.mountPeaceApple(t,state.peaceApples[t.dataset.desktopItem])));
+ root.querySelectorAll('.beSnowTile').forEach(t=>beDesktopEffects.add(window.__beSnowflake.mountSnowflake(t,state.snowflakes[t.dataset.desktopItem],{onTap:()=>beSnowflakeEditor(t.dataset.desktopItem)})));
  root.querySelectorAll('.bePhotoTile').forEach(t=>{t.onclick=()=>bePhotoTileEditor(t.dataset.desktopItem);t.onkeydown=e=>{if(e.key==='Enter')bePhotoTileEditor(t.dataset.desktopItem)}});
  root.querySelectorAll('.beStripTile').forEach(t=>{t.onclick=()=>beStripEditor(t.dataset.desktopItem);t.onkeydown=e=>{if(e.key==='Enter')beStripEditor(t.dataset.desktopItem)}});
  root.querySelectorAll('.bcTile').forEach(t=>{t.onclick=()=>beCandyEditor(t.dataset.desktopItem);t.onkeydown=e=>{if(e.key==='Enter')beCandyEditor(t.dataset.desktopItem)}});
@@ -6966,7 +6986,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.895'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.896'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
@@ -6980,7 +7000,7 @@ if(view==='usage'){const u=usageFor(),sum=k=>u.reduce((a,v)=>a+(v[k]||0),0),know
 if(view==='cards'){beProfilePage('card');return}
 return beRenderPrivateChatPage()}
 // Keep existing teardown order; isolate it from page rendering before introducing per-app lifecycles.
-function bePrepareAppRender(){window.__beChatImageSources.dispose();beClearWallpaper(document.documentElement);beSetBackgroundTone();if(view!=='home'){beDesktopDrag?.dispose();beDesktopDrag=undefined;beLyricWidgetController?.dispose();beLyricWidgetController=undefined}if(view!=='chat'){beChatMemoPage=null;beChatRowMemo.clear()}if(view!=='home'){clearTimeout(beHomeClockTimer);beHomeClockTimer=0;clearTimeout(beHomeToastTimer);beHomeToastTimer=0;window.__beWeather?.unmountAll()}beDisposeWindAvatars();if(beChatLayoutFrame)cancelAnimationFrame(beChatLayoutFrame);beChatLayoutFrame=0;if(beSocialLayoutFrame)cancelAnimationFrame(beSocialLayoutFrame);beSocialLayoutFrame=0;paintGeneration();window.__beApplyPageLayout(shell,view);if(view!=='multiplayer')beMultiplayer?.unmount();if(view!=='music')window.__beMusic?.unmount();if(view!=='reading')beReader?.unmount();beTodoWidget?.dispose();beTodoWidget=undefined;beCourseWidget?.dispose();beCourseWidget=undefined;activeHomestead?.abort();activeHomestead=null;activeChatContrast?.dispose();activeChatContrast=null;activeChatWeather?.dispose();activeChatWeather=null;}
+function bePrepareAppRender(){window.__beChatImageSources.dispose();beClearWallpaper(document.documentElement);beSetBackgroundTone();if(view!=='home'){beStopDesktopEffects();beDesktopDrag?.dispose();beDesktopDrag=undefined;beLyricWidgetController?.dispose();beLyricWidgetController=undefined}if(view!=='chat'){beChatMemoPage=null;beChatRowMemo.clear()}if(view!=='home'){clearTimeout(beHomeClockTimer);beHomeClockTimer=0;clearTimeout(beHomeToastTimer);beHomeToastTimer=0;window.__beWeather?.unmountAll()}beDisposeWindAvatars();if(beChatLayoutFrame)cancelAnimationFrame(beChatLayoutFrame);beChatLayoutFrame=0;if(beSocialLayoutFrame)cancelAnimationFrame(beSocialLayoutFrame);beSocialLayoutFrame=0;paintGeneration();window.__beApplyPageLayout(shell,view);if(view!=='multiplayer')beMultiplayer?.unmount();if(view!=='music')window.__beMusic?.unmount();if(view!=='reading')beReader?.unmount();beTodoWidget?.dispose();beTodoWidget=undefined;beCourseWidget?.dispose();beCourseWidget=undefined;activeHomestead?.abort();activeHomestead=null;activeChatContrast?.dispose();activeChatContrast=null;activeChatWeather?.dispose();activeChatWeather=null;}
 function beRenderPrivateChatPage(){const p=preset(),c=card(),theme=beChatTheme(c,mask()),mono=theme==='monochrome';shell.innerHTML='<div class="chatpage normalchat" data-chat-theme="'+theme+'"><div class="chatTop"><header class="chathead"><button type="button" class="chatHeadWord" aria-label="返回消息" onclick="socialTab=\'messages\';socialQuery=\'\';openApp(\'social\')">forever</button><div class="chatheading"><strong>'+esc(c.name)+'</strong><small id="status" role="status" aria-live="polite">'+esc(bePrivateChatStatus())+'</small></div><button type="button" class="chatHeadWord" aria-label="聊天设置" onclick="openChatSettings()">always</button></header><div id="memoryWarningArea">'+memoryWarning(c,mask())+'</div></div><div id="messages"><div id="chatRows" class="chatRows"></div></div><footer class="composer"><div class="chatQuoteDraft" id="chatQuoteDraft" hidden><span></span><button type="button" aria-label="取消引用" onclick="clearChatQuote()">×</button></div><div class="chatSelectionBar" id="chatSelectionBar" hidden><button type="button" onclick="cancelChatSelection()">取消</button><span role="status"></span><button type="button" onclick="beOpenChatShot(null,null,chatSelection)">截图</button><button type="button" data-delete onclick="deleteChatMessages(chatSelection)">删除</button></div><button type="button" class="chatComposerAction" id="chatMore" aria-label="更多功能" aria-haspopup="dialog" onclick="openChatMorePicker(this)">'+chatComposerIcon('more')+'</button><textarea id="message" rows="1" aria-label="输入消息" enterkeyhint="send" placeholder="My dearest，" oncompositionstart="composerComposing=true" oncompositionend="composerComposing=false" onkeydown="chatComposerKey(event)" onbeforeinput="chatComposerBeforeInput(event)"></textarea><button type="button" class="chatComposerAction" id="chatStickers" aria-label="表情包" title="表情包" aria-haspopup="dialog" onclick="openChatStickerPicker(this)">'+chatComposerIcon('sticker')+'</button><button type="button" class="chatComposerAction" id="reply" aria-label="让角色回复" title="让角色回复" onclick="beChatComposerSubmit()">'+chatComposerIcon('reply')+'</button></footer></div>';const page=shell.querySelector('.normalchat');
 if(mono){const heads=page.querySelectorAll('.chatHeadWord');heads[0].innerHTML=beMonoIcon('back');heads[1].innerHTML=beMonoIcon('settings');page.querySelector('#message').placeholder='Message...';for(const [id,name] of [['chatMore','more'],['chatStickers','sticker'],['reply','reply']])page.querySelector('#'+id).innerHTML=beMonoIcon(name);page.querySelector('#status').textContent=bePrivateChatStatus()||beMonoTime(c)}
 bePatchPrivateChatRows(page.querySelector('#chatRows'),c,mask());
