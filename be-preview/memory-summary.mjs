@@ -122,6 +122,11 @@ function recalledClarification(w,end,query){
  }
  return null;
 }
+function n3ExcerptRows(rows,query){
+ const best=rankSummaryText(rows,query,row=>String(row.content??''))[0];
+ const start=Math.max(1,Math.min(rows.length-7,(best?.index??3)-2));
+ return [rows[0],...rows.slice(start,start+6),rows.at(-1)];
+}
 export function hybridHistory(w,query,profile,core,modelHistory,scope,{includeSummaries=true}={}){
  const recentRaw=w.history.slice(w.cutoff);
  const selection=core.budgetChatHistory(modelHistory(recentRaw),query,profile);
@@ -129,13 +134,15 @@ export function hybridHistory(w,query,profile,core,modelHistory,scope,{includeSu
  const start=w.starts[Math.max(0,w.starts.length-Math.max(0,selection.stats.retainedGroups-pending))]??w.completedEnd;
  const recentStart=Math.max(w.cutoff,start);
  const old=[],exactQuote=/原话|原文|逐字|一字不差|具体说了什么|怎么说的|exact words|verbatim|quote/i.test(String(query??''));
+ // Use summaries as an index, then recover evidence from the original exchange.
+ const indexed=new Set(!includeSummaries&&!exactQuote&&query.trim()?rankSummaryText(w.summaries.filter(s=>s.end<=recentStart),query,undefined,{scope:scope?'n3:'+scope:undefined}).filter(x=>x.lexical>0).slice(0,profile.olderRounds).map(x=>x.row):[]);
  let archiveIndex=0;
  if(query.trim())for(let i=0;i<w.starts.length&&w.starts[i]<recentStart;i++){
   const a=w.starts[i],b=w.starts[i+1]??w.completedEnd;
   if(b>recentStart)break;
   while(archiveIndex<w.summaries.length&&w.summaries[archiveIndex].end<=a)archiveIndex++;
   const covered=w.summaries[archiveIndex];
-  if(!includeSummaries&&!exactQuote&&covered&&covered.start<=a&&covered.end>=b)continue;
+  if(!includeSummaries&&!exactQuote&&covered&&covered.start<=a&&covered.end>=b&&!indexed.has(covered))continue;
   const rows=w.history.slice(a,b);
   old.push({start:a,end:b,text:rows.map(r=>String(r.content??'')).join('\n'),rows});
  }
@@ -146,7 +153,7 @@ export function hybridHistory(w,query,profile,core,modelHistory,scope,{includeSu
   raw.push(clarification);
  }
  const summaries=includeSummaries?selectSummaries(w.summaries.filter(r=>r.end<=recentStart&&!raw.some(x=>x.start<r.end&&x.end>r.start)),query,{max:profile.summaryCount,budget:profile.summaryChars,scope:scope?'archive:'+scope:undefined}):[];
- return {...selection,recentStart,summaries,older:raw.sort((a,b)=>a.start-b.start).map(r=>r.source&&r.messages?r:({start:r.start,end:r.end,messages:(r.rows.length<=8?r.rows:[...r.rows.slice(0,4),...r.rows.slice(-4)]).map(h=>({id:h.id,role:h.role,time:h.time,content:summaryExcerpt(h.content,query,1000)}))}))};
+ return {...selection,recentStart,summaries,older:raw.sort((a,b)=>a.start-b.start).map(r=>r.source&&r.messages?r:({start:r.start,end:r.end,messages:(r.rows.length<=8?r.rows:n3ExcerptRows(r.rows,query)).map(h=>({id:h.id,role:h.role,time:h.time,content:summaryExcerpt(h.content,query,1000)}))}))};
 }
 // Trigger from material leaving the actual contiguous prompt window, not a periodic
 // rewrite of still-visible history. A batch can contain multiple natural episodes.
