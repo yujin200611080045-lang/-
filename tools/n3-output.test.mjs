@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {checkOutput,outputGuide} from '../be-preview/online-n3-output.mjs';
+import {wordingFor} from '../be-preview/online-n3.mjs';
+import {CognitiveCore,splitCognitiveReply} from '../be-preview/cognitive-core.mjs';
+
+const src=readFileSync(new URL('../be-preview/phone-core-legacy.js',import.meta.url),'utf8');
+function section(from,to){
+ const a=src.indexOf('function '+from+'('),b=src.indexOf('function '+to+'(',a);
+ assert.ok(a>=0&&b>a,from);
+ return src.slice(a,b).trimEnd().replace(/async$/, '')+'\n';
+}
+const code=section('beCheckN3Wording','beVoiceEndingCue')+section('beLiveVoiceRules','buildChatInput')+
+ section('beStripSimulatedAttachment','quoteChatMessage')+section('beTranslationSourceKey','beToggleChatTranslation');
+const api=runInNewContext(code+'\n({parsePlainChatVoice,beCheckN3Wording,beAttachGeneratedTranslations,beTranslationMarkup,beFlipTranslation,beLiveVoiceRules})',{
+ window:{__onlineN3:{checkOutput,outputGuide},__beCognitive:{CognitiveCore}},esc:String
+});
+const rules=wordingFor({},'a','m');
+function submit(input,latest=''){
+ const {reply}=splitCognitiveReply(JSON.stringify(input),{inline:true});
+ const envelope=api.beCheckN3Wording({wording:rules},api.parsePlainChatVoice(reply),latest);
+ const message={role:'assistant',content:envelope.reply,bubbleFormat:'line-v2',n3RequestId:'new'};
+ api.beAttachGeneratedTranslations(message,envelope);
+ return {message,envelope};
+}
+const base={innerVoice:'好吧',reply:'晚安'};
+test('short private thoughts and emoji replies need no translations',()=>{
+ const {message,envelope}=submit({...base,reply:'😶',innerVoiceZh:'多余',unspokenWordsZh:'多余',zhTranslations:[{source:'😶',text:'多余'}]});
+ assert.equal(message.zhTranslations.length,0);assert.equal(message.innerVoiceZh,'');assert.equal(message.unspokenWordsZh,'');
+ assert.equal(envelope.innerVoice,'好吧');assert.equal(envelope.reply,'😶');
+});
+for(const innerVoice of ['…','...','  ','[占位符]','null',false,{}])test('invalid voice '+JSON.stringify(innerVoice),()=>{
+ assert.throws(()=>submit({...base,innerVoice}),/心声/);
+});
+test('same source in two different bubbles keeps both translations and independent visibility',()=>{
+ const {message}=submit({...base,reply:'Right\n中文\nRight',zhTranslations:[{source:'Right',text:'对'},{source:'Right',text:'右边'}]});
+ const c={id:'a'},m={},render=i=>api.beTranslationMarkup(c,m,message,'Right',0,i);
+ assert.match(render(0),/>对</);assert.match(render(2),/>右边</);
+ api.beFlipTranslation(c,m,message,'Right',0);
+ assert.match(render(0),/展开译文/);assert.match(render(2),/>右边</);
+});
+test('mixed bubbles, voice and unspoken have independent same-turn translations',()=>{
+ const {message}=submit({innerVoice:'Oops',innerVoiceZh:'糟了',reply:'你好\r\nOui\n明天 meeting',unspokenWords:'À bientôt',unspokenWordsZh:'回见',
+  zhTranslations:[{source:'明天 meeting',text:'明天开会'},{source:'你好',text:'你好'},{source:'Oui',text:'好'}]});
+ assert.equal(message.innerVoiceZh,'糟了');assert.equal(message.unspokenWordsZh,'回见');
+ assert.equal(message.zhTranslations.length,2);assert.equal(message.zhTranslations[0].bubbleIndex,1);assert.equal(message.zhTranslations[1].text,'明天开会');
+});
+for(const [key,patch] of Object.entries({
+ missing:{reply:'OK'},mismatch:{reply:'OK',zhTranslations:[{source:'NO',text:'不'}]},
+ duplicate:{reply:'Hi\nHi',zhTranslations:[{source:'Hi',text:'嗨'}]},unchanged:{reply:'今天 meeting',zhTranslations:[{source:'今天 meeting',text:'今天 meeting'}]},
+ private:{innerVoice:'Oui'},unsaid:{unspokenWords:'No'},empty:{innerVoice:'Hi',innerVoiceZh:'…'}
+}))test('reject invalid translation '+key,()=>assert.throws(()=>submit({...base,...patch}),/译文/));
+test('remove duplicate unspoken and translation together, even beside a marker',()=>{
+ for(const unspokenWords of ['好吧！','晚安。']){
+  const {envelope}=submit({...base,reply:'晚安 [VOICE_CALL]',unspokenWords,unspokenWordsZh:'重复'});
+  assert.equal(envelope.unspokenWords,undefined);assert.equal(envelope.unspokenWordsZh,undefined);
+ }
+});
+test('definite quote is exempt while self-authored words fail in all fields',()=>{
+ for(const field of ['reply','innerVoice','unspokenWords'])assert.throws(()=>submit({...base,[field]:'听你这么说我才想起来'}),/禁用表达/);
+ const {envelope}=submit({...base,reply:'“听你这么说”是什么意思'},'听你这么说');
+ assert.equal(envelope.reply,'“听你这么说”是什么意思');
+});
+test('do not translate or change tool arguments',()=>{
+ const reply='晚安\n[[COUPLE_ACTION:{"caption":"听你这么说 Hi"}]]';
+ const {envelope}=submit({...base,reply});assert.equal(envelope.reply,reply);assert.equal(envelope.zhTranslations.length,0);
+});
+test('old translations without index still render',()=>{
+ const entry={role:'assistant',zhTranslations:[{source:'Hi',text:'嗨'}]};
+ assert.match(api.beTranslationMarkup({id:'a'},{},entry,'Hi',0,2),/>嗨</);
+});
+test('N3 guide is independent of legacy voice examples and keeps required order',()=>{
+ const guide=api.beLiveVoiceRules(true,rules);
+ assert.ok(guide.indexOf('innerVoice')<guide.indexOf('reply'));assert.doesNotMatch(guide,/I01|I05/);
+ assert.match(guide,/重复气泡/);assert.match(guide,/unspokenWordsZh/);
+});
+
+import * as n3 from '../be-preview/online-n3.mjs';
+test('real persona presets fuse once, independent of the intensity switch and mask',()=>{
+ const start=src.indexOf('const onlinePresetEntries='),end=src.indexOf('async function beToggleStrongPersonaFidelity',start);
+ const run=runInNewContext(src.slice(start,end)+'\n;({beOnlinePresetPlan,beTraitPriority,renderOnlinePreset})',{window:{__onlineN3:n3}});
+ const c={id:'a',name:'甲'},m={onlinePresetSwitches:{a:{'gentle-daddy':true,'insecure-self':true,'emotional-gravity':true}}};
+ function packet(mask){
+  const context={n3:true,current:'今天下雨了'},plan=run.beOnlinePresetPlan(c,mask,context);
+  const base=[{role:'system',content:'原设唯一\n'+run.renderOnlinePreset(c,mask,context,plan)}];
+  return n3.assemble(base,{layout:'single-v1',traitPriority:run.beTraitPriority(plan,true)},'','')[0].content;
+ }
+ const joint=packet(m);
+ for(const term of ['原设唯一','启用的特质属于同一个人','【温柔引导型 Daddy】','【自卑】','【重力系】'])assert.equal(joint.split(term).length,2,term);
+ assert.doesNotMatch(joint,/【情绪浓度强化】/);
+ const single=packet({onlinePresetSwitches:{a:{'insecure-self':true}},chatStrongPersonaFidelity:{a:true}});
+ assert.match(single,/【情绪浓度强化】/);assert.doesNotMatch(single,/启用的特质属于同一个人|【重力系】/);
+ assert.doesNotMatch(packet({}),/【自卑】|【温柔引导型 Daddy】|【重力系】|【情绪浓度强化】/);
+});

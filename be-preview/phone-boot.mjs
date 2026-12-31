@@ -1,3 +1,4 @@
+import {checkOutput,outputGuide} from "./online-n3-output.mjs?v=1";
 import {fitRequest,protectedText} from "./online-n3-budget.mjs?v=1";
 import * as onlineN3 from './online-n3.mjs?v=2';
 import {createX} from './phone-x.mjs?v=4';
@@ -425,7 +426,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  }:undefined;
  window.__beLoadMultiplayer=lazyApp(()=>import('./phone-multiplayer.mjs?v=11'),m=>window.__beCreateMultiplayer=options=>m.createMultiplayer({...options,api,uidMode:localOnly,onUnauthorized:localOnly?revokeLocalSession:undefined,onInboxChange:socialNotices?.update,onConsentChange:socialNotices?.setConsent,connectOwnerTest}));
  window.__beLife=roleLife;
- window.__onlineN3={...onlineN3,fitRequest,protectedText};
+ window.__onlineN3={...onlineN3,fitRequest,protectedText,checkOutput,outputGuide};
  window.__beCognitive={archiveVoice,cognitivePerspective,behaviorMessages,parseBehaviorDecision,behaviorInstruction,CognitiveCore,acknowledgementCue,sharingInvitation,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages,initializationMessages};
  window.__beExperimentExport={buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport};
  window.__beMemorySummary=memorySummary;
@@ -502,7 +503,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=963',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=964',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);

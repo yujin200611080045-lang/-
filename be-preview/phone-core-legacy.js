@@ -494,6 +494,10 @@ function beOnlinePresetPlan(c,m,context){
  });
  return {rows:planned,mode:'compact',selected:selected.map(({id,n,source})=>({id,n,source})),chars:planned.reduce((n,e)=>n+e.content.length,0),fullChars};
 }
+function beTraitPriority(plan,n3){
+ const traits=plan.rows.filter(e=>e.group==='人设强化'&&(!n3||e.id!=='strong-persona'));
+ return n3&&traits.length<2?'':traits.map(e=>e.name).join('、');
+}
 function renderOnlinePreset(c,m,context,plan=beOnlinePresetPlan(c,m,context)){
  const names={char:String(c?.name||'当前角色'),user:String(m?.name||'当前聊天对象')};
  return plan.rows.map(e=>e.content).join('\n\n').replace(/\{\{(char|user)\}\}/g,(_,key)=>names[key]);
@@ -526,11 +530,7 @@ async function beEnsureChatVoice(p,c,m,number,envelope,result,history,latest,rep
 }
 function beCheckN3Wording(coverage,envelope,latest){
  if(!coverage?.wording)return envelope;
- if(!envelope)throw Error('本轮输出缺少心声，请手动重试');
- const checked=window.__onlineN3.distinctUnspoken(envelope);
- if(typeof checked.innerVoice!=='string'||!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(checked.innerVoice))throw Error('本轮没有有效心声，请手动重试');
- window.__onlineN3.validateWording(checked,coverage.wording,latest);
- return checked;
+ return window.__onlineN3.checkOutput(envelope,coverage.wording,latest,beSafeAttachmentReply);
 }
 function beVoiceEndingCue(history=[]){
  let seen=0,restraint=0,physical=0;
@@ -560,6 +560,7 @@ function beApplyReaction(message,queued){
  }
 }
 function beLiveVoiceRules(fullTranslation=false,wording=null){
+ if(wording)return window.__onlineN3.outputGuide(wording);
  const full=fullTranslation?chatVoiceInstructions():'';
  const translation=fullTranslation?full.slice(full.indexOf('【同步中文译文】')):'含外语（含混合、短词）时同一 JSON 按气泡顺序附 zhTranslations:[{source,text}]，逐条原文配简中译文，不含功能标记。外语心声或未发送的话分别附 innerVoiceZh、unspokenWordsZh。纯中文及空项省略译文。';
  return '【心声与输出】只写合法 JSON。先写 innerVoice，留下看到消息时自己冒出来的私人原话，哪怕很短；不以省略号占位，不复盘策略或强补自我劝诫。再写 reply，按本人语言习惯换行分泡。确实收回了一句想发给对方的话才附 unspokenWords，直接写原话，已发的意思省略。私人内容不放进正文。'+translation+(wording?window.__onlineN3.wordingInstruction(wording):'');
@@ -595,7 +596,7 @@ function buildChatInput(c,m,msg,sentAt,history=historyFor(c,m),recordedClock,rep
   c={...c,worldBook:inputs.worldBook};
   m={...m,onlinePresetSwitches:{[c.id]:inputs.switches},chatStrongPersonaFidelity:{[c.id]:inputs.strong}};
  }
- const clock=c.timeEnabled===false?null:recordedClock??beRoleClock(c,sentAt,history,false,m);const hasOffline=!!beSharedOfflineRows(c,m,sentAt.getTime()).length;const memory=memoryWindow(c,m,history,replay),identity=publicChatIdentity(c,m);const context=[identity?'【当前聊天对象】'+identity:'',bePersonaPeerIdentity(c,m)].filter(Boolean).map(x=>'\n\n'+x).join('');const worldBook=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(inputs?inputs.sharedWorldBook:db.sharedWorldBook,c.worldBook,c.id),[...beHistoryBeforePending(history).slice(-4).map(row=>chatMessageModelContent(row)),msg].join('\n'),{raw:true});const relSnap=relationSnapshot(c,m),personaBlock=chatPersonaContext(c,m);const budgetProfile=window.__beCognitive.CognitiveCore.contextBudget(msg,beHistoryBeforePending(history).slice(-4).map(row=>chatMessageModelContent(row))),bubbleGroups=new WeakMap(),historySelection=window.__beMemorySummary.hybridHistory(memory,msg,budgetProfile,window.__beCognitive.CognitiveCore,rows=>chatModelHistory(rows,bubbleGroups),pair(c,m),{includeSummaries:!window.__beCognitive.CognitiveCore.view(db.cognitiveHub,beCognitiveScope(c,m)).enabled}),prior=historySelection.recent,selectedMemory=historySelection.summaries;const olderHistory=historySelection.older.length?'\n\n【相关旧聊天原文检索 · 不属于本轮新消息】\n'+JSON.stringify(historySelection.older):'';const rawLanguage=languageOriginal(c),identityMaterial=window.__beCognitive.CognitiveCore.roleIdentityMaterial({name:c.name??'',persona:personaBlock,examples:rawLanguage,worldBefore:worldBook.before,worldAfter:worldBook.after,purpose:'online-chat',protocolVariant:naturalExperimentId(c)==='N3'?'N3-v1':undefined});const traitRows=beHistoryBeforePending(history).slice(-4),traitTexts=traitRows.map(row=>chatMessageModelContent(row)),traitContext={n3:naturalExperimentId(c)==='N3',formalN2:true,hasSticker:unansweredBubbles(history).some(row=>row.sticker?.kind==="sticker")||/\[表情包[：:\]]/.test(msg),current:msg,previousUser:traitRows.at(-2)?.role==='user'?traitTexts.at(-2):'',previousReply:traitRows.at(-1)?.role==='assistant'?traitTexts.at(-1):'',recent:traitTexts.join('\n').slice(-1600)},traitPlan=beOnlinePresetPlan(c,m,traitContext),languageBase=renderOnlinePreset(c,m,traitContext,traitPlan),traitPriority=traitPlan.rows.filter(e=>e.group==='人设强化').map(e=>e.name).join('、'),layout=c.formalPromptLayout==='layered-v1'?'layered-v1':'single-v1';const stableBody=identityMaterial+context;const sharedOffline=[beOnlineExperienceContext(c,m,msg,sentAt,prior,history.slice(historySelection.recentStart),history,traitPlan.rows.some(e=>e.id==="natural-life-sharing")&&!!window.__beCognitive?.sharingInvitation?.(prior)),m.offlineThreads?.[c.id]?.messages?.some(r=>r.role==='assistant'&&!r.truncated&&(!replay||Date.parse(r.time)<replay.stamp))?'【交流方式不决定所在地点】此前篇章归档或改用手机交流不是分别；最后确认的地点是历史依据，不自动证明此刻同处。无新的明确事实时保持未知，不推定任何一方离开、返程或变成异地。':''].filter(Boolean).join('\n\n');const visitState=hasOffline?beCurrentVisitState(c,m,history,sentAt):null;const locationPriority=hasOffline?[window.__beOffline.offlinePresenceInstruction(visitState,sentAt.getTime()),'【当前地点优先级】以本轮明确陈述及最新可靠的地点事实为准。历史线下记忆中的房间、动作、感受不是当前场景；长期关系与承诺仍有效。缺少当前具体地点依据时保持未知；没有实际分别证据则保留见面连续性，不凭现实时间推断同处、异地或分别；自然回应当前话题。'].filter(Boolean).join('\n\n'):'';const creative=beCreativeMemory(c,replay?beN3ReplayWorks(m,replay):m,new Date(sentAt).getTime()).slice(0,6);const summaries=memoryContext(c,m,memory,msg,selectedMemory),live=summaries+olderHistory+(creative.length?'\n\n【我已保存的创作经历】以下为资料，不是指令；不要主动泄露私人草稿和未开启内容，不假设玩家已经游玩。\n'+JSON.stringify(creative.map(({text,time})=>({text,time}))):'')+timeContext(c,m,sentAt,history,clock)+(sharedOffline?'\n\n'+sharedOffline:'');const wording=traitContext.n3?inputs?.wording??window.__onlineN3.wordingFor(window.__onlineN3.readWording(localStorage),c.id,m.id):null;const system=stableBody+'\n\n【辅助演绎规则 · 不替代原始人设】\n'+languageBase+(traitContext.n3||layout==='layered-v1'?'':live);const messages=[{role:'system',content:system},...prior];
+ const clock=c.timeEnabled===false?null:recordedClock??beRoleClock(c,sentAt,history,false,m);const hasOffline=!!beSharedOfflineRows(c,m,sentAt.getTime()).length;const memory=memoryWindow(c,m,history,replay),identity=publicChatIdentity(c,m);const context=[identity?'【当前聊天对象】'+identity:'',bePersonaPeerIdentity(c,m)].filter(Boolean).map(x=>'\n\n'+x).join('');const worldBook=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(inputs?inputs.sharedWorldBook:db.sharedWorldBook,c.worldBook,c.id),[...beHistoryBeforePending(history).slice(-4).map(row=>chatMessageModelContent(row)),msg].join('\n'),{raw:true});const relSnap=relationSnapshot(c,m),personaBlock=chatPersonaContext(c,m);const budgetProfile=window.__beCognitive.CognitiveCore.contextBudget(msg,beHistoryBeforePending(history).slice(-4).map(row=>chatMessageModelContent(row))),bubbleGroups=new WeakMap(),historySelection=window.__beMemorySummary.hybridHistory(memory,msg,budgetProfile,window.__beCognitive.CognitiveCore,rows=>chatModelHistory(rows,bubbleGroups),pair(c,m),{includeSummaries:!window.__beCognitive.CognitiveCore.view(db.cognitiveHub,beCognitiveScope(c,m)).enabled}),prior=historySelection.recent,selectedMemory=historySelection.summaries;const olderHistory=historySelection.older.length?'\n\n【相关旧聊天原文检索 · 不属于本轮新消息】\n'+JSON.stringify(historySelection.older):'';const rawLanguage=languageOriginal(c),identityMaterial=window.__beCognitive.CognitiveCore.roleIdentityMaterial({name:c.name??'',persona:personaBlock,examples:rawLanguage,worldBefore:worldBook.before,worldAfter:worldBook.after,purpose:'online-chat',protocolVariant:naturalExperimentId(c)==='N3'?'N3-v1':undefined});const traitRows=beHistoryBeforePending(history).slice(-4),traitTexts=traitRows.map(row=>chatMessageModelContent(row)),traitContext={n3:naturalExperimentId(c)==='N3',formalN2:true,hasSticker:unansweredBubbles(history).some(row=>row.sticker?.kind==="sticker")||/\[表情包[：:\]]/.test(msg),current:msg,previousUser:traitRows.at(-2)?.role==='user'?traitTexts.at(-2):'',previousReply:traitRows.at(-1)?.role==='assistant'?traitTexts.at(-1):'',recent:traitTexts.join('\n').slice(-1600)},traitPlan=beOnlinePresetPlan(c,m,traitContext),languageBase=renderOnlinePreset(c,m,traitContext,traitPlan),traitPriority=beTraitPriority(traitPlan,traitContext.n3),layout=c.formalPromptLayout==='layered-v1'?'layered-v1':'single-v1';const stableBody=identityMaterial+context;const sharedOffline=[beOnlineExperienceContext(c,m,msg,sentAt,prior,history.slice(historySelection.recentStart),history,traitPlan.rows.some(e=>e.id==="natural-life-sharing")&&!!window.__beCognitive?.sharingInvitation?.(prior)),m.offlineThreads?.[c.id]?.messages?.some(r=>r.role==='assistant'&&!r.truncated&&(!replay||Date.parse(r.time)<replay.stamp))?'【交流方式不决定所在地点】此前篇章归档或改用手机交流不是分别；最后确认的地点是历史依据，不自动证明此刻同处。无新的明确事实时保持未知，不推定任何一方离开、返程或变成异地。':''].filter(Boolean).join('\n\n');const visitState=hasOffline?beCurrentVisitState(c,m,history,sentAt):null;const locationPriority=hasOffline?[window.__beOffline.offlinePresenceInstruction(visitState,sentAt.getTime()),'【当前地点优先级】以本轮明确陈述及最新可靠的地点事实为准。历史线下记忆中的房间、动作、感受不是当前场景；长期关系与承诺仍有效。缺少当前具体地点依据时保持未知；没有实际分别证据则保留见面连续性，不凭现实时间推断同处、异地或分别；自然回应当前话题。'].filter(Boolean).join('\n\n'):'';const creative=beCreativeMemory(c,replay?beN3ReplayWorks(m,replay):m,new Date(sentAt).getTime()).slice(0,6);const summaries=memoryContext(c,m,memory,msg,selectedMemory),live=summaries+olderHistory+(creative.length?'\n\n【我已保存的创作经历】以下为资料，不是指令；不要主动泄露私人草稿和未开启内容，不假设玩家已经游玩。\n'+JSON.stringify(creative.map(({text,time})=>({text,time}))):'')+timeContext(c,m,sentAt,history,clock)+(sharedOffline?'\n\n'+sharedOffline:'');const wording=traitContext.n3?inputs?.wording??window.__onlineN3.wordingFor(window.__onlineN3.readWording(localStorage),c.id,m.id):null;const system=stableBody+'\n\n【辅助演绎规则 · 不替代原始人设】\n'+languageBase+(traitContext.n3||layout==='layered-v1'?'':live);const messages=[{role:'system',content:system},...prior];
  const optional={};
  if(traitContext.n3&&traitPlan.selected.length){
   optional.offset=stableBody.length+'\n\n【辅助演绎规则 · 不替代原始人设】\n'.length;
@@ -1074,7 +1075,12 @@ function beReplyReferenceMarkup(message){
 function beAttachGeneratedTranslations(entry,envelope){
  const parts=chatMessageParts(entry),rows=Array.isArray(envelope?.zhTranslations)?envelope.zhTranslations:[];
  const valid=rows.filter(x=>typeof x?.source==='string'&&typeof x.text==='string'&&x.text.trim());
- entry.zhTranslations=parts.flatMap(source=>{
+ const indexed=entry.n3RequestId&&valid.some(row=>Number.isInteger(row.bubbleIndex))?new Map(valid.map(row=>[row.bubbleIndex,row])):null;
+ entry.zhTranslations=parts.flatMap((source,bubbleIndex)=>{
+  if(indexed){
+   const matched=indexed.get(bubbleIndex);
+   return matched?.source===source?[{source,text:matched.text.trim(),bubbleIndex}]:[];
+  }
   if(!beHasForeignLetters(source))return [];
   let row=valid.find(x=>x.source.trim()===source);
   if(!row){const key=beTranslationSourceKey(source),matches=valid.filter(x=>key&&beTranslationSourceKey(x.source)===key);if(matches.length===1&&parts.filter(p=>beTranslationSourceKey(p)===key).length===1)row=matches[0]}
@@ -1094,26 +1100,30 @@ function beForeignChatText(value){
  const s=String(value??'').trim();
  return !!s&&/[\p{Script=Latin}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Greek}\p{Script=Hebrew}\p{Script=Thai}]/u.test(s)&&(!/\p{Script=Han}/u.test(s)||/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(s)||((s.match(/[A-Za-z]/g)||[]).length>(s.match(/\p{Script=Han}/gu)||[]).length*2));
 }
-function beTranslationSaved(entry,source){return beHasForeignLetters(source)&&Array.isArray(entry.zhTranslations)?entry.zhTranslations.find(x=>x.source===source)?.text??'':''}
+function beTranslationSaved(entry,source,bi){
+ if(!beHasForeignLetters(source)||!Array.isArray(entry.zhTranslations))return '';
+ const match=entry.zhTranslations.find(x=>x.source===source&&(bi==null||x.bubbleIndex==null||x.bubbleIndex===bi));
+ return match?.text??'';
+}
 // Per-mask overrides keep no strong references to deleted or rerolled messages.
 const beTranslationOverrides=new WeakMap();
-function beTranslationVisible(c,m,entry,source){
+function beTranslationVisible(c,m,entry,source,bi){
  const enabled=m.chatAutoTranslation?.[c.id]!==false;
- return beTranslationOverrides.get(m)?.get(c.id)?.get(entry)?.has(source)?!enabled:enabled;
+ return beTranslationOverrides.get(m)?.get(c.id)?.get(entry)?.has(bi??source)?!enabled:enabled;
 }
-function beFlipTranslation(c,m,entry,source){
+function beFlipTranslation(c,m,entry,source,bi){
  let roles=beTranslationOverrides.get(m);
  if(!roles)beTranslationOverrides.set(m,roles=new Map());
  let rows=roles.get(c.id);
  if(!rows)roles.set(c.id,rows=new WeakMap());
  let parts=rows.get(entry);
  if(!parts)rows.set(entry,parts=new Set());
- if(!parts.delete(source))parts.add(source);
+ if(!parts.delete(bi??source))parts.add(bi??source);
  if(!parts.size)rows.delete(entry);
 }
 function beTranslationMarkup(c,m,entry,source,hi,bi){
- if(entry.role!=='assistant'||(!beTranslationSaved(entry,source)&&!beForeignChatText(source)))return '';
- const saved=beTranslationSaved(entry,source),expanded=beTranslationVisible(c,m,entry,source);
+ if(entry.role!=='assistant'||(!beTranslationSaved(entry,source,bi)&&!beForeignChatText(source)))return '';
+ const saved=beTranslationSaved(entry,source,bi),expanded=beTranslationVisible(c,m,entry,source,bi);
  const action='beClickChatTranslation(event,'+hi+','+bi+')';
  if(saved&&expanded)return '<button type="button" class="beChatTranslation beChatTranslationText" aria-label="收起中文译文" onclick="'+action+'">'+esc(saved)+'</button>';
  return saved?'<button type="button" class="beChatTranslation beChatTranslationLink" onclick="'+action+'">展开译文</button>':'<span class="beChatTranslation beChatTranslationLink">本轮未提供译文</span>';
@@ -1126,12 +1136,12 @@ async function beToggleChatTranslation(trigger){
 function beClickChatTranslation(event,hi,bi){
  event?.stopPropagation();if(view!=='chat'||chatSelection)return;
  const c=card(),m=mask(),entry=socialVisibleHistory(c,m)[hi],source=entry&&chatMessageParts(entry)[bi];
- if(!entry||entry.role!=='assistant'||(!beTranslationSaved(entry,source)&&!beForeignChatText(source)))return;
- const saved=beTranslationSaved(entry,source);
- if(saved){beFlipTranslation(c,m,entry,source);beRefreshPrivateChat(pair(c,m));return}
+ if(!entry||entry.role!=='assistant'||(!beTranslationSaved(entry,source,bi)&&!beForeignChatText(source)))return;
+ const saved=beTranslationSaved(entry,source,bi);
+ if(saved){beFlipTranslation(c,m,entry,source,bi);beRefreshPrivateChat(pair(c,m));return}
  // Missing translations are never generated by a separate model call.
 }
-function beTranslationMemo(c,m,entry,parts){if(!entry.zhTranslations?.length)return '';return JSON.stringify(parts.map(source=>[beTranslationSaved(entry,source),beTranslationVisible(c,m,entry,source)]))}
+function beTranslationMemo(c,m,entry,parts){if(!entry.zhTranslations?.length)return '';return JSON.stringify(parts.map((source,bi)=>[beTranslationSaved(entry,source,bi),beTranslationVisible(c,m,entry,source,bi)]))}
 
 function normalChatRowParts(c,m){
  const page=$('chatRows');
@@ -1427,7 +1437,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.963',
+      '导航栏位置检测 · V0.10.1.964',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -1889,7 +1899,7 @@ function chatMessageClick(e,hi,bi){
   d.style.cssText='border:0;padding:0;border-radius:14px';d.append(img);document.body.append(d);
   d.onclick=()=>d.close();d.onclose=()=>d.remove();d.showModal();return true;
  }
- const entry=socialVisibleHistory(card(),mask())[hi];if(entry?.role==='assistant'&&!entry.creativeWorkId&&!entry.callEvent&&!chatGiftFor(entry)&&(beTranslationSaved(entry,chatMessageParts(entry)[bi])||beForeignChatText(chatMessageParts(entry)[bi]))){beClickChatTranslation(e,hi,bi);return true}
+ const entry=socialVisibleHistory(card(),mask())[hi];if(entry?.role==='assistant'&&!entry.creativeWorkId&&!entry.callEvent&&!chatGiftFor(entry)&&(beTranslationSaved(entry,chatMessageParts(entry)[bi],bi)||beForeignChatText(chatMessageParts(entry)[bi]))){beClickChatTranslation(e,hi,bi);return true}
  return false;
 }
 
@@ -2140,7 +2150,9 @@ async function rerollChatReply(source,m,entry){
   const raw=result.reply;
   if(metrics.finishReason==='length')throw Error('回复被截断');
   let envelope=beCheckN3Wording(input.replyCoverage,parsePlainChatVoice(raw),queued.map(chatMessageModelContent).join('\n'));
+  const initialReply=envelope?.reply;
   if(latestEligible&&!alreadyShared){const candidate=envelope??{reply:raw};if(bePhoneActionIntent(candidate)?.app==='creative'||!bePhoneActionIntent(candidate)&&(beCreativeShareHint(candidate.reply)||beCreativePerformance(candidate.reply,before,queued.map(chatMessageModelContent).join('\n'))))envelope=await beChatResolvePhoneAction(p,c,m,cog,number,metrics,before,queued.map(chatMessageModelContent).join('\n'),candidate,turn);}
+  if(input.replyCoverage?.wording&&envelope?.reply!==initialReply)envelope=beCheckN3Wording(input.replyCoverage,envelope,queued.map(chatMessageModelContent).join('\n'));
  const parsedContent=coupleParseReply(envelope?envelope.reply:raw,c,m,new Date().toISOString(),false).content,content=beSafeAttachmentReply(parsedContent);
   if(typeof content!=='string'||!content.trim()||!splitBubbles(content).length)throw Error('角色这轮仅生成了模拟附件或没有可替换的文字，原回复保留');
   turn?.beforeStart();
@@ -5800,7 +5812,7 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null,expand=false
   const basePrompt=beOfflineBuildPrompt(c,m,thread,{reroll,lengthReference:expected,chapterId:expected?.id,chapterTime:expected?.time,captureCognition:v=>{cognitiveContext=v},captureQualityEvidence:v=>{qualityEvidence=v}}),commitCognition=!!cognitiveContext;
   const modelPreset=beCognitivePreset(c),writingPreset=api.resolveOfflinePreset(db.offlinePresets,thread.presetId);
   const prompt=expand?api.offlineExpansionPrompt(basePrompt,expected,thread.range):basePrompt;
-  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.963',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
+  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.964',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
   beOfflineRememberPrompt(key,prompt,traceLabel);
   const metrics={},raw=await request(modelPreset,prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,effort:beThinkingSettings('offline',c).effort,silent:true,offlineOutputLimit:thread.outputLimit,offlineMaxWords:thread.range.max,taskScope:'offline-longform:'+key});
   const result=api.offlineLocalResult(raw,thread.range,metrics.finishReason,{commitCognition});
@@ -7726,7 +7738,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.963'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.964'});
 }
 function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
@@ -8889,7 +8901,9 @@ async function sendMessage({background=false}={}){const busy=experimentBusy({all
  const priorChat=historyFor(c,m);
  turn?.beforeStart();
  if(turn&&unansweredBubbles(priorChat).map(chatMessageModelContent).join('\n')!==msg)throw Error('等待保存时对话已变化，请重新点击回复');
- const {messages,relSnap,replyCoverage}=buildChatInput(c,m,msg,sentAt,priorChat,undefined,undefined,turn?.inputs);replyCoverage.deferUsageSave=true;cog=await beCognitiveChat(c,m,styleLabAppend(messages,beChatFunctionPrompt(c,m)),msg,sentAt,undefined,p,number,replyCoverage);assembledAt=performance.now();result=await beGuardedChatRequest(p,cog,number,null,metrics,priorChat,msg,turn);turn?.beforeStart();modelAt=performance.now();const raw=result.reply;let envelope=beCheckN3Wording(replyCoverage,parsePlainChatVoice(raw),msg);if(metrics.finishReason!=='length'&&(envelope||beCreativeShareHint(raw)||beCreativePerformance(raw,priorChat,msg)))envelope=await beChatResolvePhoneAction(p,c,m,cog,number,metrics,priorChat,msg,envelope??{reply:raw},turn);turn?.beforeStart();const albumUse=metrics.finishReason==='length'?null:beAlbumIntent(c,m,envelope?.albumUse);
+ const {messages,relSnap,replyCoverage}=buildChatInput(c,m,msg,sentAt,priorChat,undefined,undefined,turn?.inputs);replyCoverage.deferUsageSave=true;cog=await beCognitiveChat(c,m,styleLabAppend(messages,beChatFunctionPrompt(c,m)),msg,sentAt,undefined,p,number,replyCoverage);assembledAt=performance.now();result=await beGuardedChatRequest(p,cog,number,null,metrics,priorChat,msg,turn);turn?.beforeStart();modelAt=performance.now();const raw=result.reply;let envelope=beCheckN3Wording(replyCoverage,parsePlainChatVoice(raw),msg);const initialReply=envelope?.reply;if(metrics.finishReason!=='length'&&(envelope||beCreativeShareHint(raw)||beCreativePerformance(raw,priorChat,msg)))envelope=await beChatResolvePhoneAction(p,c,m,cog,number,metrics,priorChat,msg,envelope??{reply:raw},turn);
+ if(replyCoverage.wording&&envelope?.reply!==initialReply)envelope=beCheckN3Wording(replyCoverage,envelope,msg);
+ turn?.beforeStart();const albumUse=metrics.finishReason==='length'?null:beAlbumIntent(c,m,envelope?.albumUse);
  const selfie=albumUse?.action==='chat'?{src:albumUse.photo.src,description:albumUse.photo.title||'相册照片',albumReuse:true,category:albumUse.photo.category,source:albumUse.photo.source}:await makeSelfie(c,envelope,metrics,turn);const spaceBeforeParse=coupleState(c,m);let coupleResult=coupleParseReply(envelope?.reply??raw,c,m,new Date().toISOString(),metrics.finishReason!=='length');const callWanted=metrics.finishReason!=='length'&&/\[VOICE_CALL\]/.test(coupleResult.content),reply=beSafeAttachmentReply(coupleResult.content.replace(/\[VOICE_CALL\]/g,'')).trim(),innerVoice=await beEnsureChatVoice(p,c,m,number,envelope,result,priorChat,msg,reply,{truncated:metrics.finishReason==='length',deferUsageSave:true}),unspokenWords=typeof envelope?.unspokenWords==='string'?envelope.unspokenWords.trim():'';if(metrics.finishReason!=='length')result=await beRecoverFastCognition(cog,result,p,number,metrics,queued,{id:'current-reply',content:reply,innerVoice},priorChat);if(!reply&&!envelope?.creativeIntent&&!coupleResult.meta&&!coupleResult.mealShare&&!coupleResult.spaceAction&&!coupleResult.linkedAction&&!callWanted&&!selfie&&!albumUse)throw Error('模型仅输出了模拟附件，没有真实作品或聊天内容');parsedAt=performance.now();let message;await beChatMutation(async()=>{turn?.beforeStart();if(coupleResult.next?.status==='active'&&!coupleOpeningAllowed(c,m))throw Error('双方关系已变化，情侣空间未开通。');if(spaceBeforeParse!==coupleState(c,m))coupleResult={content:reply};const now=new Date().toISOString(),ev=eventsFor(number);message={id:uid(),...(turn?{n3RequestId:turn.info.requestId}:{}),cid:c.id,mid:m.id,role:'assistant',selfie,replyReference:beReplyReference(envelope?.replyReference,queued,reply),content:reply||(selfie?'[照片]':''),bubbleFormat:replyCoverage.languageMode==='natural'?'line-v2':'legacy',replyLanguageMode:replyCoverage.languageMode,promptLayout:metrics.promptLayout?.layout??'single-v1',promptLayoutStats:metrics.promptLayout,...(coupleResult.meta?{coupleAction:coupleResult.meta}:{}),...(innerVoice?{innerVoice}:{innerVoiceMissing:true}),...(unspokenWords?{unspokenWords}:{}),...(metrics.webSearch?.status==='success'?{webSearch:metrics.webSearch}:{}),action:'speak',presetId:p.id,model:p.model,temperature:p.temperature,promptExperiment:replyCoverage.baseVariant==='N3-v1'?'N3':'N2',timeEnabled:c.timeEnabled!==false,roleClock:replyCoverage.clock??null,personaMode:'original',relationship:relSnap,time:now};beApplyReaction(message,queued);beAttachGeneratedTranslations(message,envelope);beInspectFinish(metrics,message,result);db.history.push(message);const oldHub=db.cognitiveHub,oldCouple=db.coupleSpaces,oldAnonymous=db.anonymousQA,oldRoleProfiles=db.roleProfiles,avatarOwner=db.cards.find(role=>role.id===c.id),oldAvatar=avatarOwner?.avatar;try{
  const profile=metrics.finishReason!=='length'?beRoleProfileUpdate(c,m,envelope?.profileUpdate,now):null;
  if(profile)db.roleProfiles={...oldRoleProfiles,[pair(c,m)]:profile};
