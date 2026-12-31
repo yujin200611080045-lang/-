@@ -199,11 +199,20 @@ export function parseCognitivePayload(raw){
  }catch(error){return {delta:null,raw:raw.slice(0,16000),parse:'invalid',error:error.message}}
 }
 export function splitCognitiveReply(raw){
- const start=raw.indexOf(open),end=raw.indexOf(close);
- if(start<0)return {reply:end<0?raw:raw.slice(0,end).trimEnd(),delta:null,parse:'missing',error:'模型未返回认知数据块'};
- const reply=raw.slice(0,start).trimEnd(),payload=raw.slice(start+open.length,end<start?undefined:end);
- if(end<start||raw.slice(end+close.length).trim())return {reply,delta:null,raw:payload.slice(0,16000),parse:'invalid',error:'认知数据块的边界不完整'};
- const parsed=parseCognitivePayload(payload);
+ const tag=/<be_cognitive_v1\s*>/i.exec(raw);
+ if(!tag){
+  const end=raw.search(/<\/be_cognitive_v1\s*>/i);
+  return {reply:end<0?raw:raw.slice(0,end).trimEnd(),delta:null,parse:'missing',error:'模型未返回认知数据块'};
+ }
+ const reply=raw.slice(0,tag.index).trimEnd().replace(/(?:^|\n)\x60{3}(?:json|xml)?\s*$/i,s=>s.trim().length>3?'':s).trimEnd();
+ const tail=raw.slice(tag.index+tag[0].length).trim();
+ // Accept one complete object only. Never merge multiple updates or infer a missing value.
+ if(tail.length>16500)return {reply,delta:null,parse:'invalid',error:'认知结构化数据过长'};
+ const clean=tail.replace(/^<(think|thinking)>[\s\S]*?<\/\1>\s*/i,'');
+ const match=/^(?:(?:<be_cognitive_v1\s*>|<json>|<data>|\x60{3}(?:json|xml)?)\s*){0,4}(\{[\s\S]*\})(?:\s*(?:<\/be_cognitive_v1\s*>|<\/json>|<\/data>|\x60{3}|<\/?think(?:ing)?>)){0,5}$/i.exec(clean);
+ if(!match)return {reply,delta:null,raw:tail.slice(0,16000),parse:'invalid',error:'认知数据块不完整或含额外内容，未写入本轮变化'};
+ const payload=match[1],parsed=parseCognitivePayload(payload);
+ if(parsed.parse==='invalid'&&/JSON|token|position|unexpected/i.test(parsed.error))parsed.error='认知数据格式异常，未写入本轮变化';
  if(parsed.parse==='ok'&&!parsed.delta.life_update&&reply.includes('"life_update"')){
   try{
    const first=JSON.parse(reply);
@@ -1485,7 +1494,7 @@ function turnMetricSnapshot(state,changes=[]){
  };
  return {emotion:rows('emotion',4),relationships:rows('relationships',4,['好感度','好感','信任度','信任','熟悉度','熟悉','亲密度','亲密']),motivation:rows('motivation',3),mood:rows('mood',2)};
 }
-const liveN2Schema="【认知更新】正式 JSON 后另起一行写 <be_cognitive_v1>{\"event_update\":{\"importance\":0}}</be_cognitive_v1>，按实际意义填0–100。无变化到此为止。以下字段有新依据才加在该块，省略空项。主观记录用第一人称，长期变化留给反思。actor 为 role 本人或 mask 对方，quote 逐字引对应方本轮发言。\n双方明确达成关系变更必须写 relationship_confirmation:{stage,maskQuote,roleQuote}，stage 选普通朋友/亲近的朋友/恋人/伴侣/家人/已分开，双方原话为证。单方意愿、称呼、开通空间不算。主观新感受可填 relationship_feeling、relationship_stage。\nemotion_delta、motivation_delta 各≤3项 {label,delta,reason}，复用 dimensionRegistry，按补算后变化计一次，-30至30。动机可附 horizon:immediate/sustained/goal。理解有变化才写 appraisal 或 appraisal_revision。\nevent_update 默认 closed:true。未决或承诺用 false 并在 appraisal 记期待、约定和时间。有依据才附 anticipation:{dueInMinutes,actor,quote}，当地时间起0–43200整数分钟。未决不重复建，有结果才写 resolveEventId，改期先结旧项。\nexperience_candidates 最多4条 {text,quote,actor,focus,person?}，focus 选 self/social/experience，明确第三人填原名。explicit_signals:[{kind,quote}] 仅对方明示的 relationship/boundary/uncertainty/preference。\nlife_update 仅真实新变化，自主计划无需等人询问。activity:{action:start,name,expectedMinutes?}，切换附旧 id 和 previousOutcome:complete/cancel；更新 {action:continue/pause/resume/complete/cancel,id,expectedMinutes?}。plans 最多2条 {action:create,text,dueInMinutes?} 或 {action:reschedule/complete/cancel,id,dueInMinutes?}。按当地时间及已知进展复用ID，预计结束不等于完成。personalEvent 记新亲历，body 记新身体感受。social 最多3条 {action:meet,name,context,encounter,impression?} 或 {action:interact,id,encounter,impression?}，排除玩家、面具与联机对象，不能编造共同经历。\nlife_update.share 限当前对象一项 {action:keep,topic,why,parentId?} 或 {action:sent,id,quote}（正文至少4字符，即兴用topic代id）或 {action:defer/drop,id}。已有sent有进展才另记，附parentId。shareFeedback:{id,quote,signal} 仅对方明确回应sent，完整原话，invite/later/stop/neutral；短应答和沉默不算反馈，尊重暂停。\nsocial_edges 数组 {from,to,type,label,note,action,edgeId?,kind,actor,quote,eventId?}。两端用self/peer/已有ID/引文原名，同名分开，可附原文fromContext/toContext。type:family/friend/romance/work/study/mentor/rival/acquaintance/shared/other；label实际联系，不写阶段。action:record/challenge/end，后两者需edgeId。kind:observed/reported/subjective/inferred；actor:role/mask，或life逐字引本轮encounter。不凭称谓猜关系。";
+const liveN2Schema="【认知更新】正式 JSON 后另起一行只写一个认知块，标签内仅放一个完整 JSON 对象，无嵌套标签或代码围栏，闭合后结束。最小格式为 <be_cognitive_v1>{\"event_update\":{\"importance\":0}}</be_cognitive_v1>，按实际意义填0–100。无变化到此为止。以下字段有新依据才加在该块，省略空项。主观记录用第一人称，长期变化留给反思。actor 为 role 本人或 mask 对方，quote 逐字引对应方本轮发言。\n双方明确达成关系变更必须写 relationship_confirmation:{stage,maskQuote,roleQuote}，stage 选普通朋友/亲近的朋友/恋人/伴侣/家人/已分开，双方原话为证。单方意愿、称呼、开通空间不算。主观新感受可填 relationship_feeling、relationship_stage。\nemotion_delta、motivation_delta 各≤3项 {label,delta,reason}，复用 dimensionRegistry，按补算后变化计一次，-30至30。动机可附 horizon:immediate/sustained/goal。理解有变化才写 appraisal 或 appraisal_revision。\nevent_update 默认 closed:true。未决或承诺用 false 并在 appraisal 记期待、约定和时间。有依据才附 anticipation:{dueInMinutes,actor,quote}，当地时间起0–43200整数分钟。未决不重复建，有结果才写 resolveEventId，改期先结旧项。\nexperience_candidates 最多4条 {text,quote,actor,focus,person?}，focus 选 self/social/experience，明确第三人填原名。explicit_signals:[{kind,quote}] 仅对方明示的 relationship/boundary/uncertainty/preference。\nlife_update 仅真实新变化，自主计划无需等人询问。activity:{action:start,name,expectedMinutes?}，切换附旧 id 和 previousOutcome:complete/cancel；更新 {action:continue/pause/resume/complete/cancel,id,expectedMinutes?}。plans 最多2条 {action:create,text,dueInMinutes?} 或 {action:reschedule/complete/cancel,id,dueInMinutes?}。按当地时间及已知进展复用ID，预计结束不等于完成。personalEvent 记新亲历，body 记新身体感受。social 最多3条 {action:meet,name,context,encounter,impression?} 或 {action:interact,id,encounter,impression?}，排除玩家、面具与联机对象，不能编造共同经历。\nlife_update.share 限当前对象一项 {action:keep,topic,why,parentId?} 或 {action:sent,id,quote}（正文至少4字符，即兴用topic代id）或 {action:defer/drop,id}。已有sent有进展才另记，附parentId。shareFeedback:{id,quote,signal} 仅对方明确回应sent，完整原话，invite/later/stop/neutral；短应答和沉默不算反馈，尊重暂停。\nsocial_edges 数组 {from,to,type,label,note,action,edgeId?,kind,actor,quote,eventId?}。两端用self/peer/已有ID/引文原名，同名分开，可附原文fromContext/toContext。type:family/friend/romance/work/study/mentor/rival/acquaintance/shared/other；label实际联系，不写阶段。action:record/challenge/end，后两者需edgeId。kind:observed/reported/subjective/inferred；actor:role/mask，或life逐字引本轮encounter。不凭称谓猜关系。";
 // Filter unambiguous stage coaching from the live projection only. Stored voices stay intact.
 function voiceForRecall(value){
  if(typeof value!=='string')return value;
