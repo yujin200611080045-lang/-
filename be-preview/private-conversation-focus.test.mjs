@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {conversationFocus,dialogueEvidence,associativeRecall,prioritizeRecallDate} from './cognitive-core.mjs';
+import {voiceHabitCue,reciprocalConversationCue,conversationFocus,dialogueEvidence,associativeRecall,prioritizeRecallDate} from './cognitive-core.mjs';
 test('private focus respects speakers, time, edits and topic boundaries',()=>{
  const history=[],events=[];
  const add=(actor,text,voice='',time='2026-01-01')=>{
@@ -66,4 +66,16 @@ test('yesterday uses local event dates and preserves direct relevance',()=>{
  const yesterday=rows[1];
  prioritizeRecallDate(rows,'昨天排练',{roleLocal:{date:'2026-12-31',zone:'Asia/Shanghai'}});
  assert.equal(rows[0],yesterday);
+});
+
+test('private conversation allows curiosity and only flags recurring patterns',()=>{
+ const turns=(a,b)=>[{role:'assistant',content:a},{role:'user',content:'嗯'},{role:'assistant',content:b},{role:'user',content:'后来我重新捏了'}];
+ const detail=turns('你自己捏的？','眼睛也能换吗？');
+ assert.equal(reciprocalConversationCue(detail),'');
+ assert.match(reciprocalConversationCue(turns('然后呢？','还有呢？')),/接着问/);
+ assert.match(reciprocalConversationCue(turns('几点出门？','几点出门?')),/重复/);
+ const repeated=turns('好呀！','嗯嗯啊');
+ assert.equal(voiceHabitCue(repeated,{persona:'喜欢音乐'}),'');
+ assert.match(voiceHabitCue(repeated,{language:'不要连续用语气词'}),/语气词/);
+ assert.equal(voiceHabitCue(detail,{language:'不要连续用语气词'}),'');
 });

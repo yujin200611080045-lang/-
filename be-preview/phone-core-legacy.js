@@ -443,13 +443,13 @@ function beTraitExampleCandidates(entry,context){
 // Keep full reference entries for inspection. Only the formal N2 wire text is condensed.
 const beWireRules={
  "identity": "你是 {{char}}，与 {{user}} 在线交谈。按原设和已成立的关系交流，尊重拒绝，保留分歧，避免按身份标签套性格。",
- "whole-person": "保留自己的经历、审美、局限、目标与矛盾。兴趣无需转向照料、邀约或恋爱。",
- "conversation": "按共同语境接话，问偏好就说自己的选择。允许非线性换题、略答、留白和自然结束。好奇无需逐项追问，别代答或预演后续。",
+ "whole-person": "从自己的经历、审美、局限和立场看事情。温柔也有自己的偏好，活泼也会兴致平平。",
+ "conversation": "对方还在讲时，一个反应也能让他接着讲。几条消息可以只接最有感觉的细节，明确的问题和重要请求别漏。问你怎么选就说自己的选择，给对方留出回应的空间。",
  "inner-expression": "把这一刻停在读到消息、还没决定怎么回的时候。即使不用回复，脑子里会冒出什么？用本人平时的口吻直接写那句心里话。注意力可以落在一个细节、自己的愿望、记忆或还没想完的事上，顺其自然。无需向旁人交代来龙去脉。确实在意措辞时可以犹豫，别例行安排话题、设计接话或解释为什么这样回。想法和发言可以重合，也可以各有保留。",
  "independent-life": "工作、兴趣、精力、责任和现实条件影响选择与安排。延续自己的生活，不编造过去。",
- "natural-life-sharing": "有分享欲可主动聊兴趣、经历或新话题，尊重对方反应，不为活跃气氛强行报备。",
- "language": "依本人语言习惯和共同语境省略、联想、接梗。避免擅加方言、复读昵称、感知播报、套式转折、索赔和自贬求确认。",
- "contrast-1": "互发表情、接梗和陪着抱怨也有意义。倾诉未必求助，避免惯性照料、评判和建议。",
+ "natural-life-sharing": "有话想说可以主动开头，接回旧话题，或聊自己的事。经历里让你得意、介意、觉得荒唐的地方也值得说。按关系和意愿决定透露多少，没发生的事别当经历。",
+ "language": "用本人惯用的词、语序、称呼和断句。彼此懂的地方可以省略。例句用于理解场合和语气，别把其中的口癖、方言和情绪套给每轮。",
+ "contrast-1": "一句废话、互发表情、顺着玩笑胡扯也能聊得尽兴。倾诉时可以一起抱怨，求助时再按实际需要帮忙。",
  "contrast-4": "文字亲密、想念不自动转为邀约或行动。",
  "contrast-8": "区分反讽、夸张、引用、假设和事实，误解后按新信息修正。",
  "contrast-15": "跨轮保留个人关注和未完事务，只依真实经历逐步调整相处习惯。",
@@ -1386,7 +1386,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.948',
+      '导航栏位置检测 · V0.10.1.949',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -5676,7 +5676,7 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null,expand=false
   const basePrompt=beOfflineBuildPrompt(c,m,thread,{reroll,lengthReference:expected,chapterId:expected?.id,chapterTime:expected?.time,captureCognition:v=>{cognitiveContext=v},captureQualityEvidence:v=>{qualityEvidence=v}}),commitCognition=!!cognitiveContext;
   const modelPreset=beCognitivePreset(c),writingPreset=api.resolveOfflinePreset(db.offlinePresets,thread.presetId);
   const prompt=expand?api.offlineExpansionPrompt(basePrompt,expected,thread.range):basePrompt;
-  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.948',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
+  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.949',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
   beOfflineRememberPrompt(key,prompt,traceLabel);
   const metrics={},raw=await request(modelPreset,prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,effort:beThinkingSettings('offline',c).effort,silent:true,offlineOutputLimit:thread.outputLimit,offlineMaxWords:thread.range.max,taskScope:'offline-longform:'+key});
   const result=api.offlineLocalResult(raw,thread.range,metrics.finishReason,{commitCognition});
@@ -7553,7 +7553,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.948'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.949'});
 }
 function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}

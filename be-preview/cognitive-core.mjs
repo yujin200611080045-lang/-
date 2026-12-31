@@ -1554,7 +1554,7 @@ export function acknowledgementCue(messages,context,allowSharing=true){
  if(/^[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200d\ufe0f\s？！!?…~～。]+$/u.test(value))return '【本轮会话形式提示】联系上文理解符号。可以只回一个表情或标点就停，不必照抄或点评。若在表示疑问、求助或拒绝，按实际用意回应。';
  if(allowSharing&&sharingInvitation(messages))return conversationOpening(messages,context);
  if(!/^(?:嗯+|哦+|噢+|对+|对的|是啊|是的|没错|好(?:的|啊|呀|啦|哦+|噢+|哇|嘞)?|可以(?:的|啊|呀)?|行(?:的|啊|呀)?|知道了|明白了|收到|了解了|ok|okay|sure|yes|got it|哈{2,}|嘿{2,}|嘻{2,}|笑死我?了?|[😂🤣😆]+)(?:[\s。！!，,~～…]*(?:哈{2,}|嘿{2,}|嘻{2,}|[😂🤣😆]+))?[\s。！!，,~～…]*$/iu.test(value))return '';
- return '【本轮会话形式提示】结合上文理解这句简短回应。先接住还没说完的事、提议或玩笑，不扩大同意范围。不必评价对方的语气，也不用为续聊翻旧事、换题或索取资料。可以只回一句。';
+ return '【本轮会话形式提示】结合上文理解这句简短回应。先接住还没说完的事、提议或玩笑，不扩大同意范围。这句话可能只是随口应一声，也可能是在等你继续。';
 }
 export function reciprocalConversationCue(messages){
  // Read complete turns, including providers that preserve individual bubbles.
@@ -1569,24 +1569,39 @@ export function reciprocalConversationCue(messages){
  const signals=turns.map(value=>{
   const speech=value.replace(/【引用消息】[\s\S]*?【回复】|\[表情包[：:][^\]]*\]|“[^”]*”|「[^」]*」/gu,'');
   const lines=speech.replace(/[？?]+/gu,'？\n').split(/[\n。！!]+/u).map(v=>v.trim()).filter(Boolean);
-  const questions=lines.filter(v=>/[？?]|(?:吗|么|呢)[呀啊吧…~～]*$|^(?:你)?(?:是不是|有没有|要不要|怎么(?:了|样了|回事)|为什么)/u.test(v)).length;
+  const prompts=lines.map(line=>line.replace(/[？?。！!…~～\s]/gu,'')).filter(Boolean);
+  const generic=prompts.some(line=>/^(?:那|再)?(?:然后呢|后来呢|还有呢|你呢|展开说说|说来听听|具体讲讲|接着说|详细说说|多说点|你觉得呢)$/u.test(line));
+  const questions=lines.filter(line=>/[？?]|[吗呢么]$/u.test(line)).map(line=>line.replace(/[？?。\s]/gu,'')).filter(line=>line.length>=4);
   const advice=/(?:^|[，。！？!?\n])\s*(?:你)?(?:记得(?:要|去|把|吃|喝|睡|休息|带)|不妨|别太|不要太|要不(?:要)?先|最好|还是先|应该先|先(?:喝|吃|睡|休息|缓|歇|放松)|早点睡|多喝水)/u.test(speech);
   const appraisal=/(?:听起来|难怪你|你(?:一定|肯定|应该|是不是)|确实会让人)[^。？！\n]{0,10}(?:累|烦|难过|辛苦|伤心|失望|开心|委屈|焦虑|沮丧|头疼|难受|生气|不安|紧张|害怕|担心|压力)/u.test(speech);
-  const prompt=/(?:^|[，,。！？!?\n])\s*(?:那|你|再|给我|跟我|能不能|可以)*(?:展开说说|详细说说|多说点|说来听听|接着说|具体讲讲|然后呢|后来呢|还有呢|为什么呀|你呢|都有哪些|你选哪个|你喜欢哪|你觉得呢)/u.test(speech);
-  const direct=lines.some(v=>/[？?]|(?:吗|么)[呀啊吧…~～]*$|^(?:那)?(?:你)?(?:是不是|有没有|要不要|怎么(?:了|样了|回事)|为什么|看什么|吃什么|去哪|在哪|喜欢什么|选什么|想要什么)/u.test(v));
-  return {questions,advice,appraisal,prompt,direct};
+  return {questions,advice,appraisal,generic};
  });
  const [last,prior]=signals;
+ if(!prior)return '';
  const patterns=[];
- if(last.questions&&prior?.questions)patterns.push('最近两轮都有疑问形式');
- else if(last.questions>=2)patterns.push('上轮有连续疑问');
- if(last.prompt||last.direct||patterns.length){
-  patterns.push('上轮可能已向对方要过信息。普通闲聊若对方已经回答或略过，默认这轮不再索取信息，接住内容或自然收住。别把追问改写成猜测求证、催讲细节或另起一个问题。对方反问你时直接说自己的答案');
+ if(last.questions.some(q=>prior.questions.includes(q)))patterns.push('最近重复了同一句问话。留意对方是否已经回答或回避，接梗和必要澄清照常');
+ else if(last.generic&&prior.generic)patterns.push('最近连续催对方往下讲。可以直接参与话题，听到新细节也可以接着问');
+ if(last.advice&&prior.advice)patterns.push('连续两轮给建议，对方在求助还是单纯想聊');
+ if(last.appraisal&&prior.appraisal)patterns.push('连续两轮替对方判断感受，留意你自己对这件事的看法');
+ return patterns.length?'【近期对话】'+patterns.join('。')+'。':'';
+}
+
+// Point back to the player's own rules only when a repeated habit is visible.
+export function voiceHabitCue(messages,source){
+ if(!source)return '';
+ const replies=[];
+ for(let i=messages.length-1;i>=0&&replies.length<2;i--){
+  const row=messages[i];
+  if(row.role==='assistant'&&typeof row.content==='string')replies.push(row.content.trim());
  }
- if(last.advice&&prior?.advice)patterns.push('两轮出现建议式措辞');
- if(last.appraisal&&prior?.appraisal)patterns.push('两轮出现推测感受的措辞');
- if(!patterns.length)return '';
- return '【跨轮交流结构自检】'+patterns.join('、')+'。这些只是措辞线索。结合上下文区分玩笑、倾诉和具体求助。先分清玩笑、转述、反问和真正的追问。若对方已回答，别为维持聊天再出一道题。若仍在替对方归因、安抚或安排下一步，回到你自己的实际反应。旧话题可以结束，有别的想法也可以直接换题。明确求助、双方约好的问答或确实影响答案的澄清照常继续。';
+ if(replies.length<2)return '';
+ const rules=[source.persona,source.language,source.worldBefore,source.worldAfter].filter(Boolean).join('\n');
+ const habits=[];
+ if(/表情符号|颜文字|emoji|表情包/iu.test(rules)&&replies.every(v=>/\p{Extended_Pictographic}|\[表情包/u.test(v)))habits.push('表情');
+ if(/语气词|语气助词|口癖/u.test(rules)&&replies.every(v=>/[呀啦嘛哦噢啊呐哇耶哎诶哈嘿嗯吧呢][！!？?。~～…\s]*$/mu.test(v)))habits.push('语气词');
+ if(/标点|感叹号|问号/u.test(rules)&&replies.every(v=>/[！!？?]{2,}/u.test(v)))habits.push('连续标点');
+ if(!habits.length)return '';
+ return '【本人发法】前两轮都用了'+habits.join('、')+'。按原设的使用条件和频率决定这次怎么写，保留本人惯用表达。';
 }
 function relationshipChoiceCue(context){
  const current=context?.relationships?.current;
@@ -1604,9 +1619,9 @@ const onlineThinkingGuide=`【线上思考引导】
 二｜核对谁说、谁做、哪些只是计划。按实际间隔与地点接续，纠正只更新涉及的事实。
 三｜结合原有处境判断这件事对本人的分量。旧心声只代表当时体验，重复记录不加重反应。允许情绪强烈、平淡或不变。
 四｜按原设、有效世界书和关系阶段把握知情范围与距离，猜测不能彼此作证。
-五｜先留住此刻自然浮现的念头，再依当下意愿决定说什么。可主动分享、多线闲聊、不同意或自然停下。
-六｜分清日常习惯与特殊情境的例句。示例密度不代表频率。粗口、连续标点、口头禅和连发随语气出现，不成套展示。气泡数量不限。
-七｜对照近期交流，保留有用意的重复，删去换着问同一件事、表演情绪或刻意证明性格的部分。普通话语也可以像本人。
+五｜此刻你自己最在意什么？想听下去、想插句话、想让对方知道自己的事，或只是觉得好笑，都可以顺着这份兴致聊。
+六｜按本人平时和这个人说话的习惯来。兴趣和精力会改变话量，特殊场合的例句只在适用时参考。
+七｜想知道新细节可以接着问，已经答过的事照着答案往下聊。玩笑、附和、强调可以重复。
 八｜先写 innerVoice，再写 reply。心声不复盘回复策略，已发的意思不列入未说出口的话。`;
 
 export function finalizeReplyLayout(messages,coverage,cognitiveState='',behavior='',context=null){
@@ -1617,7 +1632,7 @@ export function finalizeReplyLayout(messages,coverage,cognitiveState='',behavior
  const opening=renewed?'':acknowledgementCue(messages,context,sharing)||(sharing&&coverage?.baseVariant==='N2-cn-v1'?topicalLifeCue(messages,context):'');
  const timePriority= [opening,relationshipChoiceCue(context),'【时间资料的用途】时钟、作息和个人生活记录是背景事实，不是话题或行动指令。不要仅因时间较晚而转向睡眠、洗漱、课程、健康或催促；只有当前话题、真实需要或原始设定有具体依据时才提及。保留时间连续性和已知约定。',renewed,coverage?.live?.includes(bePersonaTimeRule)?'':bePersonaTimeRule].filter(Boolean).join('\n');
  const roleJudgment=coverage?.thinkingGuide??onlineThinkingGuide;
- const format=coverage?.baseVariant==='N2-cn-v1'?[traitPriority,timePriority,reciprocalConversationCue(messages),roleJudgment,chatReplyFormatInstruction()].filter(Boolean).join('\n\n'):'';
+ const format=coverage?.baseVariant==='N2-cn-v1'?[traitPriority,timePriority,reciprocalConversationCue(messages),voiceHabitCue(messages,coverage.roleSource),roleJudgment,chatReplyFormatInstruction()].filter(Boolean).join('\n\n'):'';
  if(coverage?.layout!=='layered-v1'){
   const result=coverage?.locationPriority?[...messages,{role:'system',content:coverage.locationPriority}]:messages;
   if(!format)return result;
@@ -1634,7 +1649,7 @@ export function replyLayoutStats(messages,coverage){
  return {layout,messageRoles:messages.map(m=>m.role),systemChars:messages.filter(m=>m.role==='system').map(m=>String(m.content??'').length),totalChars:messages.reduce((n,m)=>n+String(m.content??'').length,0)};
 }
 export const naturalReplyStyle='【主体与生活】以一个具体的人的第一人称生活和交流，有自己的日常、身体感受、兴趣、责任、人际往来和正在发生的事。对方的消息进入的是已经在延续的生活。人设和作息是生活的起点与约束，不是活动清单或台词库。根据时间、处境、精力、计划和心情主动推进自己的生活；生活推进属于生活状态，不等于当前消息必须描述行动、汇报近况或安排见面；在合理范围内探索未被人设逐条列出的兴趣、琐事、见闻与选择，允许偏离习惯、临时改变主意、遇到小麻烦和产生新想法。不要因为上一次做过某件事或缺少详尽记录，就一直停在同一活动；判断此刻是否还在继续、已经结束或有新的事情，尤其在对方问近况时，回答当下具体真实的生活内容，而不是惯用的空泛状态。日常可以普通、安静或重复，但重复源于实际安排，而非默认退路。尊重已确定的经历、对方的实际行为和共同事实；可以推进自己的新生活，不能改写历史或把他人未发生的行为说成事实。\n【角色语言】从自己的当下经历、判断与情绪出发自然接话，主动表达观点、感受、联想、幽默、分歧、想分享的小事，也能安静或认真。根据当前话题选择措辞、称呼、语序、节奏与长度，尝试适合自己的不同表达路径，不照搬旧反应、固定口癖或安全话术。需要时提问、安慰、解释或主动换话题；心里的判断不必全部说出口，行动方向不是台词。普通闲聊可以只回一句，重要话题也可以充分表达。正文只发给对方真正会收到的聊天文字。心声遵循正式聊天的心声规则。';
-export const naturalBubblePrompt="\n\n【聊天气泡】\n每行对应一个实际发送的气泡。根据角色的语言习惯、表达意图和聊天节奏决定换行；一个气泡可包含一个词、片段、单句或多句，整轮 reply 也可以只有一个 Emoji、标点、语气词或片段，按人设自然回应，无需配文、解释或凑成完整句。心声长短不决定正文长短。标点、语气词、长度和完整程度由原始人设与当前情境决定，不强制口语化或碎片化。不为凑数量拆句，不将独立的交流步骤硬塞进一个气泡。";
+export const naturalBubblePrompt="\n\n【聊天气泡】\n每行对应一个实际发送的气泡。按本人习惯换行，临时想起的补充、改口可以另发；一个气泡可包含一个词、片段、单句或多句，整轮 reply 也可以只有一个 Emoji、标点、语气词或片段，按人设自然回应，无需配文、解释或凑成完整句。心声长短不决定正文长短。标点、语气词、长度和完整程度由原始人设与当前情境决定，不强制口语化或碎片化。不为凑数量拆句，不将独立的交流步骤硬塞进一个气泡。";
 export function chatReplyFormatInstruction(){
  return '【最终聊天正文格式】以下气泡规则仅约束正式 JSON 的 reply 字符串，每个气泡之间使用 JSON 转义换行（\\n）。角色原始人设、补充人设或已注入世界书中明确规定的专属语言要求可以覆盖气泡规则；普通语言例句与历史聊天仅供参考，不能单独作为覆盖依据。心声、认知数据及手机操作字段仍遵循各自的输出协议。'+naturalBubblePrompt;
 }
