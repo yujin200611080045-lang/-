@@ -35,3 +35,36 @@ test('explicit search keeps evidence before dialogue',async()=>{
  const f=fixture('layered-v1','search',true);await f.go();assert.equal(f.sent.length,2);
  assert.match(f.sent[1][1].content,/公开结果/);assert.equal(f.metrics.n3Calls.searchFollowup,1);
 });
+
+const section=(from,to)=>src.slice(src.indexOf(from),src.indexOf(to,src.indexOf(from)));
+const replayCode=section('function beCreativeRerollEligible(', 'function favoriteParts(');
+const past='2026-12-01T10:00:00Z',target='2026-12-01T11:00:00Z',future='2026-12-02T11:00:00Z';
+test('reroll entry keeps original clock and excludes the replaced answer and later history',async()=>{
+ const user={role:'user',time:past,content:'你好'},entry={role:'assistant',time:target,content:'旧答'},history=[user,entry,{role:'user',time:future,content:'未来'}];
+ const seen={},noop=()=>{};
+ const ctx={experimentBusy:()=>false,historyFor:()=>history,unansweredBubbles:rows=>rows,formalChatConfig:c=>({c}),preset:noop,experimentNumber:noop,naturalExperimentId:()=>'N3',pair:()=>1,beChatStatuses:new Map(),updateChatControls:noop,chatMessageModelContent:r=>r.content,beRoleClock:noop,view:'chat',alert:msg=>seen.error=msg,beRefreshPrivateChat:noop,
+ buildChatInput:(c,m,msg,when,rows)=>{seen.when=when.toISOString();seen.rows=rows;return {messages:[],replyCoverage:{}}},
+ styleLabAppend:rows=>rows,beCognitiveChat:async(c,m,rows,msg,when,index,p,n,coverage)=>{seen.index=index;seen.cutoff=coverage.replay.stamp;return {}},
+ beGuardedChatRequest:async(p,cog,n,t,metrics,rows)=>{seen.history=rows;throw Error('模拟中止')}};
+ const reroll=runInNewContext(replayCode+'\nrerollChatReply',ctx);
+ await reroll({}, {}, entry);
+ assert.match(seen.error,/模拟中止/);
+ assert.equal(seen.index,1);assert.equal(seen.cutoff,Date.parse(target));assert.equal(Date.parse(seen.when),Date.parse(target));
+ assert.deepEqual(seen.rows,[user]);assert.deepEqual(seen.history,[user]);assert.equal(history.length,3);
+ entry.webSearch={status:"success",query:"旧查询"};
+ Object.assign(ctx,{db:{history},beGuardedChatRequest:async()=>({reply:"新答"}),beCheckN3Wording:(_,e)=>e,parsePlainChatVoice:reply=>({reply}),coupleParseReply:content=>({content}),beSafeAttachmentReply:x=>x,splitBubbles:x=>[x],beReplyReference:noop,makeSelfie:noop,uid:()=>"id",beEnsureChatVoice:()=>"心声",beApplyReaction:noop,beAttachGeneratedTranslations:noop,beRecoverFastCognition:noop,beInspectFinish:noop,beChatMutation:fn=>fn(),saveChatMessageEdit:async(c,m,rows)=>{seen.saved=rows[1]},beResumeEditedCognition:noop});
+ await reroll({}, {},entry);
+ assert.equal(seen.saved.content,"新答");assert.equal(seen.saved.time,target);assert.equal(seen.saved.webSearch,undefined);assert.equal(entry.webSearch.query,"旧查询");
+});
+test('historical works, album and edited summaries respect the cutoff',()=>{
+ const ctx={beAlbumRows:()=>[{id:'p',time:past,title:'旧图'},{id:'chat:r',time:target,title:'原回复'},{id:'f',time:future,title:'新图'}],beAlbumCategories:{},db:{memorySummaries:{k:[{end:1},{end:2},{end:1,editedAt:future}]}},pair:()=>'k',MEMORY_RECENT_ROUNDS:1,window:{__beMemorySummary:{memoryRanges:(_,rows)=>rows}}};
+ const api=runInNewContext(replayCode+section('function beAlbumOffer(','function beAlbumIntent(')+section('function memoryWindow(','function memoryContext(')+'\n({beN3ReplayBoundary,beN3ReplayWorks,beAlbumOffer,memoryWindow})',ctx);
+ assert.throws(()=>api.beN3ReplayBoundary({},[]),/时间/);
+ const boundary=api.beN3ReplayBoundary({id:'r',time:target},[]);
+ const owner={creativeWorks:[{createdAt:past,completedAt:future},{createdAt:future},{createdAt:past,sourceId:'r'}],creativeDrafts:[{createdAt:past,updatedAt:future}]};
+ const filtered=api.beN3ReplayWorks(owner,boundary);
+ assert.equal(filtered.creativeWorks.length,1);assert.equal(filtered.creativeWorks[0].completedAt,undefined);
+ assert.equal(owner.creativeWorks[0].completedAt,future);assert.equal(filtered.creativeDrafts.length,0);
+ const album=api.beAlbumOffer({}, {},boundary);assert.match(album,/旧图/);assert.doesNotMatch(album,/新图|原回复/);
+ assert.equal(api.memoryWindow({}, {},[{}],boundary).length,1);
+});
