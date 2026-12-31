@@ -198,7 +198,22 @@ export function parseCognitivePayload(raw){
   return {delta:validateFastDelta(JSON.parse(payload)),raw,parse:'ok'};
  }catch(error){return {delta:null,raw:raw.slice(0,16000),parse:'invalid',error:error.message}}
 }
-export function splitCognitiveReply(raw){
+export function splitCognitiveReply(raw,{inline=false}={}){
+ if(inline && !/<\/?be_cognitive_v1\s*>/i.test(raw)){
+  let envelope;
+  try{
+   envelope=JSON.parse(raw.trim().replace(/^\x60{3}(?:json)?\s*/i,'').replace(/\s*\x60{3}$/,''));
+  }catch{/* Preserve the existing malformed reply handling below. */}
+  if(typeof envelope?.reply==='string' && envelope.reply.trim()){
+   const {cognition,...message}=envelope;
+   const reply=JSON.stringify(message);
+   if(cognition===undefined){
+    // Record the exchange without inventing a score or closing an earlier event.
+    return {reply,parse:'ok',delta:{event_update:{closed:true}}};
+   }
+   return {reply,...parseCognitivePayload(JSON.stringify(cognition))};
+  }
+ }
  const tag=/<be_cognitive_v1\s*>/i.exec(raw);
  if(!tag){
   const end=raw.search(/<\/be_cognitive_v1\s*>/i);
@@ -1041,7 +1056,7 @@ export function reflectionMessages(plan,roleVoice=null){
  }else{
   rules.push('整理这个人自身的长期经验。只输出一个 JSON 对象，不续写对话或复述私密细节。fastAnalysis=missing 时根据原文及已有记录的主观体验整合，不追造当时心声或即时数值。必须含 summary、belief_ops、self_review、relationship_delta、mood_delta；无长期变化填空数组。',selfRule,
    'relationship_delta 与 mood_delta 各为 [{label,delta,reason,sourceIds}]，复用 prior 对应已有维度，delta -30至30。熟悉、信任、主观好感、实际关系身份独立；亲密、顺从或短时兴奋不等于信任。持续心境仅有跨事件趋势才变化。每批只计一次。熟悉度根据已了解的新事实、日常活动、价值观、自述和共同经历评价，不依赖恋爱进展；没有实质新增认识则不变。好感变化可以为零或下降，不能因为聊天轮数自动增长。区分感情强度、实际了解、探索意愿与关系投入。好感不证明了解、信任、照料责任、占有欲、控制欲或承诺；欲望与行为意愿分别依原始人设判断。短确认只在共同语境中确定具体对象和范围，不能推断顺从、纵容、天真、依赖、许可扩大或未来必然同意。同一约定的反复确认不构成新经历、稳定性格或新的长期关系证据。',
-   'memory_candidates 可为空数组：[{text,basis,sourceIds,whyRemembered,feeling,replacesMemoryKeys}]。已有即时 experienceCandidates 优先复用：无遗漏或新整合不必重复输出。仅当新记忆完整保留原条目的重要内容、且属于同一具体事件时，使用 replacesMemoryKeys 列出被整合的 memoryKey；不同人物或不同事件不合并，没有完整覆盖则保留原条目。，每项只记录一件独立经历，最多6项，按经历发生先后拆分，每项引用实际支持该经历的 sourceIds；不要把不相关的话题、跨时段事件、不同人的事实挤进同一条。时间由程序按原始事件推导，不生成日期。旧协议 memory_candidate 单项仅作兼容，不与新数组同时返回。记录有意义的经历与主观感受，日常活动、个人信息、真实约定与情感事件同样值得记忆，不因戏剧性高而优先；勿编造过去情绪。belief_ops:[{action:create/support/challenge/revise/resolve,id,text,scope:person/relationship/self/general,basis,confidence,evidence:[{eventId,quote,actor}]}]。每条信念只记录一个具体判断，可独立修订，不把无关判断合并。引用本批原文，程序生成 sourceIds；actor 仅在引文双方都有或需指定主体时填写。confidence 0–100。明确的新澄清与旧认知冲突时优先 challenge 或 revise 原条目，不创建相反的并行信念。已有条目使用原ID，修订提供新text；支持需新的对方表达或完成的App事件。角色生成自述仅支持低置信自我推测或修订，不独立证实他人意愿或旧信念。');
+   'memory_candidates 可为空数组：[{text,basis,sourceIds,whyRemembered,feeling,replacesMemoryKeys}]。逐条检查本批 observed 的重要经历和社交关系，按对应事件原文整理记忆与 social_edges；已有即时 experienceCandidates 优先复用：无遗漏或新整合不必重复输出。仅当新记忆完整保留原条目的重要内容、且属于同一具体事件时，使用 replacesMemoryKeys 列出被整合的 memoryKey；不同人物或不同事件不合并，没有完整覆盖则保留原条目。，每项只记录一件独立经历，最多6项，按经历发生先后拆分，每项引用实际支持该经历的 sourceIds；不要把不相关的话题、跨时段事件、不同人的事实挤进同一条。时间由程序按原始事件推导，不生成日期。旧协议 memory_candidate 单项仅作兼容，不与新数组同时返回。记录有意义的经历与主观感受，日常活动、个人信息、真实约定与情感事件同样值得记忆，不因戏剧性高而优先；勿编造过去情绪。belief_ops:[{action:create/support/challenge/revise/resolve,id,text,scope:person/relationship/self/general,basis,confidence,evidence:[{eventId,quote,actor}]}]。每条信念只记录一个具体判断，可独立修订，不把无关判断合并。引用本批原文，程序生成 sourceIds；actor 仅在引文双方都有或需指定主体时填写。confidence 0–100。明确的新澄清与旧认知冲突时优先 challenge 或 revise 原条目，不创建相反的并行信念。已有条目使用原ID，修订提供新text；支持需新的对方表达或完成的App事件。角色生成自述仅支持低置信自我推测或修订，不独立证实他人意愿或旧信念。');
   rules.push('relationship_snapshot 可选：{feeling,perceivedStage,sourceIds,confirmed:{stage,evidence:[{actor,eventId,quote}]}}。仅有本批相处证据且形成新的认识时更新。feeling 是角色自己第一人称的具体感觉，遵循其性格与语言习惯，不写观察报告、不自动甜言蜜语；perceivedStage 是我主观上觉得我们相处到了哪一步，不等于双方确认身份。没有变化可省略。confirmed 仅在双方明确达成同一关系约定或明确结束关系时提供；优先核对本批，亦可从 relationshipEvidence 中补录过去遗漏的双方确认原文，不用旧约定覆盖更新的身份，stage 选普通朋友/亲近的朋友/恋人/伴侣/家人/已分开，分别引用 mask 和 role 的真实原话，当前批引文 ID 必须在 sourceIds 中，历史引文 ID 必须在 relationshipEvidence 中；sourceIds 仍为本批事件。不能根据好感数值、称呼、身体亲密、单方提议、互诉好感、情侣空间操作、沉默或玩笑推定身份。');
   rules.push(relationshipDevelopmentRule,networkRule);if(plan.developmentPolicy===1){rules.push(developmentRule);if(plan.selfDevelopment?.length)rules.push(developmentVerificationRule);}
   if(!plan.evidencePolicy)rules.push('旧协议 belief_ops 仍须显式提供 sourceIds（本批事件 ID）。');
@@ -1494,7 +1509,10 @@ function turnMetricSnapshot(state,changes=[]){
  };
  return {emotion:rows('emotion',4),relationships:rows('relationships',4,['好感度','好感','信任度','信任','熟悉度','熟悉','亲密度','亲密']),motivation:rows('motivation',3),mood:rows('mood',2)};
 }
-const liveN2Schema="【认知更新】正式 JSON 后另起一行只写一个认知块，标签内仅放一个完整 JSON 对象，无嵌套标签或代码围栏，闭合后结束。最小格式为 <be_cognitive_v1>{\"event_update\":{\"importance\":0}}</be_cognitive_v1>，按实际意义填0–100。无变化到此为止。以下字段有新依据才加在该块，省略空项。主观记录用第一人称，长期变化留给反思。actor 为 role 本人或 mask 对方，quote 逐字引对应方本轮发言。\n双方明确达成关系变更必须写 relationship_confirmation:{stage,maskQuote,roleQuote}，stage 选普通朋友/亲近的朋友/恋人/伴侣/家人/已分开，双方原话为证。单方意愿、称呼、开通空间不算。主观新感受可填 relationship_feeling、relationship_stage。\nemotion_delta、motivation_delta 各≤3项 {label,delta,reason}，复用 dimensionRegistry，按补算后变化计一次，-30至30。动机可附 horizon:immediate/sustained/goal。理解有变化才写 appraisal 或 appraisal_revision。\nevent_update 默认 closed:true。未决或承诺用 false 并在 appraisal 记期待、约定和时间。有依据才附 anticipation:{dueInMinutes,actor,quote}，当地时间起0–43200整数分钟。未决不重复建，有结果才写 resolveEventId，改期先结旧项。\nexperience_candidates 最多4条 {text,quote,actor,focus,person?}，focus 选 self/social/experience，明确第三人填原名。explicit_signals:[{kind,quote}] 仅对方明示的 relationship/boundary/uncertainty/preference。\nlife_update 仅真实新变化，自主计划无需等人询问。activity:{action:start,name,expectedMinutes?}，切换附旧 id 和 previousOutcome:complete/cancel；更新 {action:continue/pause/resume/complete/cancel,id,expectedMinutes?}。plans 最多2条 {action:create,text,dueInMinutes?} 或 {action:reschedule/complete/cancel,id,dueInMinutes?}。按当地时间及已知进展复用ID，预计结束不等于完成。personalEvent 记新亲历，body 记新身体感受。social 最多3条 {action:meet,name,context,encounter,impression?} 或 {action:interact,id,encounter,impression?}，排除玩家、面具与联机对象，不能编造共同经历。\nlife_update.share 限当前对象一项 {action:keep,topic,why,parentId?} 或 {action:sent,id,quote}（正文至少4字符，即兴用topic代id）或 {action:defer/drop,id}。已有sent有进展才另记，附parentId。shareFeedback:{id,quote,signal} 仅对方明确回应sent，完整原话，invite/later/stop/neutral；短应答和沉默不算反馈，尊重暂停。\nsocial_edges 数组 {from,to,type,label,note,action,edgeId?,kind,actor,quote,eventId?}。两端用self/peer/已有ID/引文原名，同名分开，可附原文fromContext/toContext。type:family/friend/romance/work/study/mentor/rival/acquaintance/shared/other；label实际联系，不写阶段。action:record/challenge/end，后两者需edgeId。kind:observed/reported/subjective/inferred；actor:role/mask，或life逐字引本轮encounter。不凭称谓猜关系。";
+const liveN2Schema=`【即时变化】只输出一个正式 JSON。普通闲聊写 reply、innerVoice 和需要的功能字段即可。确有即时变化才在同一个 JSON 加 cognition 对象，仅填发生变化的项。原文、时间和事件由程序保存，经历整理和社交关系归档交给后台。
+双方明确变更关系时写 relationship_confirmation:{stage,maskQuote,roleQuote}，stage 选普通朋友/亲近的朋友/恋人/伴侣/家人/已分开，逐字引双方本轮同意的原话。新感受可写 relationship_feeling、relationship_stage。对方明示的偏好、边界等用 explicit_signals:[{kind,quote}]，kind 为 preference/boundary/relationship/uncertainty。
+明显情绪或动机变化才写 emotion_delta、motivation_delta:[{label,delta,reason}]，沿用已有维度，变化量±30以内。未决约定用 event_update:{closed:false,anticipation:{dueInMinutes,actor,quote}}，actor 为 mask 或 role，时间不明省略 anticipation，appraisal 简记约定。解决旧事填 event_update.resolveEventId。
+本人生活有实际变化才写 life_update。activity:{action:start,name,expectedMinutes?} 或 {action:continue/pause/resume/complete/cancel,id}，切换附旧 id 和 previousOutcome。plans:[{action:create,text,dueInMinutes?}] 或用 id 改期、完成、取消。新亲历用 personalEvent，身体感受用 body，交往用 social:[{action:meet,name,context,encounter}] 或 interact 加 id。分享用 share:{action:keep,topic,why} 或 {action:sent/defer/drop,id,quote?}，明确反馈用 shareFeedback:{id,quote,signal:invite/later/stop/neutral}。`;
 // Filter unambiguous stage coaching from the live projection only. Stored voices stay intact.
 function voiceForRecall(value){
  if(typeof value!=='string')return value;
@@ -1587,9 +1605,11 @@ export const CognitiveCore={
   if(n2){
    liveProtocol=[liveN2Schema,ctx.clock&&lifeTimeContinuityRule,ctx.intervalAffectTrace?.length&&'未联系时长不等于等待或情绪变化。',...contextNotes.filter(([present])=>present(ctx)).map(([,note])=>note)].filter(Boolean).join('\n')+'\n';
   }
-  const memoryRule=!n2||prepared.context.memory?.length?'可选 memory_use:[{id,effect,channel,quote,reason}]，最多2条。仅记录确实影响本轮的 memory ID；effect 选 understanding/feeling/choice/expression，channel 选 reply/innerVoice，quote 逐字引对应的正式回复或心声，reason 简述关联。无明确影响省略，不为留证改变表达。':'';
-  const actions='实际落实且需追踪的意图可附 action_intentions:[{label,quote,intention}] 至多3项，沿用动机标签，逐字引正式回复。表达不等于满足。';
-  const protocolBlock=liveProtocol+notice+(prepared.context.networkSeedAllowed?networkSeedRule+'\n':'')+(n2?memoryRule+actions+'\n':'认知数据块可选 memory_use:[{id,effect,channel,quote,reason}]，最多2条；仅记录本轮确实参考的 memory ID，effect 为 understanding/feeling/choice/expression（理解/感受/选择/表达），channel 为 reply/innerVoice，quote 必须逐字引用本轮正式回复或心声里与该影响对应的短句，reason 简短说明关联。没有可明确指出的影响就省略；不要为了记录而修改回复或心声，不因注入资料就标记使用。可选 action_intentions:[{label,quote,intention}]，仅当本轮真实回复明确实施了值得后续追踪的自身意图时填写（最多3条）；label 使用已有或本轮实际更新的动机维度，quote 逐字引用实际角色回复，intention 简述自身目的。普通闲聊无需填写，发出回复不代表目的已实现。不要为满足高分动机而在正常闲聊中追加行动建议；未表达的意愿可继续存在，不需要转成承诺、邀约或待办。若本人有实际需要、计划或原则与眼下相处发生冲突，先按人设决定是否表达、调整安排或暂缓；不要默认放弃自己的需要，也不要为证明主体性而强行提出要求。若已有安排落空，按真实经过与人物在意程度理解其影响；接受对方决定、调整自己的安排、表达失望与需求满足分别判断，不凭回复礼貌或提出新安排而自动消除原有需要。若真实回复已经实施自身意图，按上述字段记录；只有心里想过、没有实施则不填。\n');
+  const memoryRule=!n2||prepared.context.memory?.length?'cognition 可选 memory_use:[{id,effect,channel,quote,reason}]，最多2条。仅记录确实影响本轮的 memory ID；effect 选 understanding/feeling/choice/expression，channel 选 reply/innerVoice，quote 逐字引对应的正式回复或心声，reason 简述关联。无明确影响省略，不为留证改变表达。':'';
+  const actions='在 cognition 中，实际落实且需追踪的意图可附 action_intentions:[{label,quote,intention}] 至多3项，沿用动机标签，逐字引正式回复。表达不等于满足。';
+  const seedNetwork=prepared.context.networkSeedAllowed&&(!n2||!messages.some(row=>row.role==='assistant')&&!ctx.recentSituations?.length);
+  const seedRule=seedNetwork?(n2?'仅首次可在 cognition.social_edges 写 [{from,to,type,label,action:"record",kind:"configured",actor:"setting",quote}]，本人用 self，其他人用原名。':'')+networkSeedRule+'\n':'';
+  const protocolBlock=liveProtocol+notice+seedRule+(n2?memoryRule+actions+'\n':'认知数据块可选 memory_use:[{id,effect,channel,quote,reason}]，最多2条；仅记录本轮确实参考的 memory ID，effect 为 understanding/feeling/choice/expression（理解/感受/选择/表达），channel 为 reply/innerVoice，quote 必须逐字引用本轮正式回复或心声里与该影响对应的短句，reason 简短说明关联。没有可明确指出的影响就省略；不要为了记录而修改回复或心声，不因注入资料就标记使用。可选 action_intentions:[{label,quote,intention}]，仅当本轮真实回复明确实施了值得后续追踪的自身意图时填写（最多3条）；label 使用已有或本轮实际更新的动机维度，quote 逐字引用实际角色回复，intention 简述自身目的。普通闲聊无需填写，发出回复不代表目的已实现。不要为满足高分动机而在正常闲聊中追加行动建议；未表达的意愿可继续存在，不需要转成承诺、邀约或待办。若本人有实际需要、计划或原则与眼下相处发生冲突，先按人设决定是否表达、调整安排或暂缓；不要默认放弃自己的需要，也不要为证明主体性而强行提出要求。若已有安排落空，按真实经过与人物在意程度理解其影响；接受对方决定、调整自己的安排、表达失望与需求满足分别判断，不凭回复礼貌或提出新安排而自动消除原有需要。若真实回复已经实施自身意图，按上述字段记录；只有心里想过、没有实施则不填。\n');
   return {instruction:protocolBlock+stateBlock,protocolBlock,stateBlock,stats:{...projection.stats,baseVariant:coverage?.baseVariant??'unspecified',budget:prepared.context.contextBudget,history:coverage?.historyBudget}};
  },
  editableRecords(hub,scope,when){return editableRecords(StateStore.read(hub,scope),when)},
