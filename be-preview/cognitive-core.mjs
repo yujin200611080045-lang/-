@@ -1491,6 +1491,43 @@ function voiceForRecall(value){
  if(typeof value!=='string')return value;
  return value.split(/(?<=[。！？\n])/u).map(part=>{const match=/(?:好感|初识|暧昧|热恋|暗恋|追求|恋爱|友达|相识)(?:期|阶段)[…，、：:。 \t]*(?:我|现在|还|就){0,3}(?:得|必须|应该|不能|不该|要|别|需)(?:表现|忍|克制|收敛|太|让|保持|注意|急|慢|控制|吓|黏|遵守|主动)/u.exec(part);if(!match||/[“「『]/u.test(part))return part;return part.slice(0,match.index).replace(/(?:不过|但是|现在|毕竟|还在|处于|因为|可是|只是|[，、 ])+$/u,'');}).join('').trim();
 }
+// Select evidence only on the outgoing copy. Keep full events for reflection and edits.
+export function focusChatContext(ctx,query){
+ const q=String(query??'').trim();
+ if(!q)return ctx;
+ const out={...ctx};
+ const pending=new Set((ctx.unresolved??[]).map(row=>row.id).filter(Boolean));
+ const keys=['recentSituations','recentSubjectiveExperiences'];
+ const rows=keys.flatMap(key=>ctx[key]??[]).filter(row=>row.pastInnerVoice||row.pastUnspokenWords);
+ const ranked=rankCognitiveRecords(rows,q,row=>[row.user,row.received,row.role,row.sent,row.pastUnspokenWords,row.pastInnerVoice].filter(Boolean).join(' '));
+ const keep=new Set(ranked.filter(hit=>hit.lexical>=2||hit.topics.length||hit.lexical&&q.length<=5).slice(0,2).map(hit=>hit.row));
+ const follow=/^(?:嗯+|好[的啊呀]?|然后呢?|为什么|怎么了|你呢|那呢|还有呢|继续|真的吗|什么意思|是吗|后来呢|and then|why|really)[？?!！。…~～\s]*$/i.test(q);
+ const latest=rows.reduce((last,row)=>!last||Date.parse(row.time)>=Date.parse(last.time)?row:last,null);
+ if(follow&&latest)keep.add(latest);
+ const recall=/刚才|刚刚|刚想|刚说|没说完|没说出口|你在想|心里想|之前|那时候|上次|还记得|earlier|remember/i.test(q);
+ for(const key of keys){
+  if(!Array.isArray(ctx[key]))continue;
+  out[key]=ctx[key].map(row=>{
+   if(recall||keep.has(row)||pending.has(row.id)||row.source==='offline')return row;
+   const copy={...row};
+   for(const name of ['pastInnerVoice','pastUnspokenWords','voiceProvenance','interpretation','interpretationProvenance','uncertainty','finalAppraisal','revision'])delete copy[name];
+   return copy;
+  });
+ }
+ // Keep all numerical axes and labels, plus the strongest and newest evidence.
+ for(const key of ['emotion','mood','motivation']){
+  const axes=ctx[key];
+  if(!Array.isArray(axes)||axes.length<3||recall||follow)continue;
+  const relevant=new Set(rankCognitiveRecords(axes,q,row=>[row.label,row.basis].join(' ')).map(hit=>hit.row));
+  out[key]=axes.map((row,index)=>{
+   if(index===0||!row.basis||relevant.has(row)||pending.has(row.id)||row.id===ctx.previous?.eventId)return row;
+   const copy={...row};
+   delete copy.basis;
+   return copy;
+  });
+ }
+ return out;
+}
 export function replyState(ctx){
  // Only omit transport diagnostics and known empty containers, never prune indexed data.
  const out={...ctx};
@@ -1521,19 +1558,22 @@ export function replyState(ctx){
 export const CognitiveCore={
  hasRelationshipScope(preset){return preset.includes(n2RelationshipScope)},
  includesN2Rule(line){return line===bePersonaTimeRule},
- onlineThinkingGuide,finalizeReplyLayout,replyLayoutStats,naturalReplyStyle,naturalBubblePrompt,splitNaturalBubbles,originalLanguageMaterial,roleIdentityMaterial,
+ focusChatContext,onlineThinkingGuide,finalizeReplyLayout,replyLayoutStats,naturalReplyStyle,naturalBubblePrompt,splitNaturalBubbles,originalLanguageMaterial,roleIdentityMaterial,
  validRoleZone,deviceRoleZone,localRoleTime,roleClock,roleClockInstruction,
  contextBudget,budgetChatHistory,skipAdvisoryForChat,recentSubjectiveExperiences,mergeRecentSubjectiveExperiences,subjectiveContinuityRule,affectContinuityRule,
  cognitiveReplyStyle,
  legacyRelationshipMaterial,
  recentBeforeInput,
- replyPrompt(prepared,coverage,messages=[]){
+ replyPrompt(prepared,coverage,messages=[],query){
   finalizeLiveCognitionBudget(prepared.context);
   const projection=compactReplyContext(prepared.context,coverage),marker='【本轮认知上下文】\n';
   const at=prepared.instruction.lastIndexOf(marker);
   if(at<0)return {instruction:prepared.instruction,stats:null};
   const notice=projection.stats.references.length?'上文 Ref 字段指向同一请求中已提供的资料，不是新增证据；按对应来源理解，不重复计分。\n':'';
-  const n2=coverage?.baseVariant==='N2-cn-v1',ctx=n2&&messages.length?referenceChatHistory(projection.context,messages):projection.context,stateBlock=marker+JSON.stringify(n2?replyState(ctx):ctx);
+  const n2=coverage?.baseVariant==='N2-cn-v1';
+  const focused=n2?focusChatContext(projection.context,query):projection.context;
+  const ctx=n2&&messages.length?referenceChatHistory(focused,messages):focused;
+  const stateBlock=marker+JSON.stringify(n2?replyState(ctx):ctx);
   let liveProtocol=prepared.instruction.slice(0,at);
   if(n2){
    liveProtocol=[liveN2Schema,ctx.clock&&lifeTimeContinuityRule,ctx.intervalAffectTrace?.length&&'未联系时长不等于等待或情绪变化。',...contextNotes.filter(([present])=>present(ctx)).map(([,note])=>note)].filter(Boolean).join('\n')+'\n';
