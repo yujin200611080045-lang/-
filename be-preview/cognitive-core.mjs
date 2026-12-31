@@ -1,3 +1,4 @@
+import {cognition as n3Protocol} from './online-n3.mjs?v=1';
 import {normalizeRoleSchedule} from './role-schedule.mjs?v=2';
 import {offstageTags,offstageQualities,validOffstageKind,offstageLifeUpdate,directorEntry,directorRecords,dueDirector,directorResolution} from './offstage-data.mjs?v=3';
 import {phoneSocialThreads,phoneSocialContext,livePhoneSocialContext,phoneSocialMessages,parsePhoneSocial} from './cognitive-phone-social.mjs?v=5';
@@ -1901,9 +1902,10 @@ export const CognitiveCore={
   finalizeLiveCognitionBudget(prepared.context);
   const projection=compactReplyContext(prepared.context,coverage),marker='【本轮认知上下文】\n';
   const at=prepared.instruction.lastIndexOf(marker);
+  if(at<0&&coverage?.baseVariant==='N3-v1')throw Error('N3 认知数据缺少边界');
   if(at<0)return {instruction:prepared.instruction,stats:null};
   const notice=projection.stats.references.length?'上文 Ref 字段指向同一请求中已提供的资料，不是新增证据；按对应来源理解，不重复计分。\n':'';
-  const n2=coverage?.baseVariant==='N2-cn-v1';
+  const n3=coverage?.baseVariant==='N3-v1',n2=n3||coverage?.baseVariant==='N2-cn-v1';
   const focused=n2?focusChatContext(projection.context,query):projection.context;
   const ctx=n2&&messages.length?referenceChatHistory(focused,messages):focused;
   const disclosure=n2&&coverage?.sharingEnabled!==false?prepared.disclosure?.(messages,query):'';
@@ -1911,14 +1913,14 @@ export const CognitiveCore={
   const todayNote=today.length?'【今日经历节选】mask 是对方，role 是你。仅作回忆，计划不代表完成，按后续更正和最新消息理解。没有关联就略过，不必追问。\n'+JSON.stringify(today):'';
   const stateBlock=[n2?prepared.focus:'',disclosure,todayNote,marker+JSON.stringify(n2?replyState(ctx):ctx)].filter(Boolean).join('\n');
   let liveProtocol=prepared.instruction.slice(0,at);
-  if(n2){
+  if(n2&&!n3){
    liveProtocol=[liveN2Schema,ctx.clock&&lifeTimeContinuityRule,ctx.intervalAffectTrace?.length&&'未联系时长不等于等待或情绪变化。',...contextNotes.filter(([present])=>present(ctx)).map(([,note])=>note)].filter(Boolean).join('\n')+'\n';
   }
   const memoryRule=!n2||prepared.context.memory?.length?'cognition 可选 memory_use:[{id,effect,channel,quote,reason}]，最多2条。仅记录确实影响本轮的 memory ID；effect 选 understanding/feeling/choice/expression，channel 选 reply/innerVoice，quote 逐字引对应的正式回复或心声，reason 简述关联。无明确影响省略，不为留证改变表达。':'';
   const actions='在 cognition 中，实际落实且需追踪的意图可附 action_intentions:[{label,quote,intention}] 至多3项，沿用动机标签，逐字引正式回复。表达不等于满足。';
   const seedNetwork=prepared.context.networkSeedAllowed&&(!n2||!messages.some(row=>row.role==='assistant')&&!ctx.recentSituations?.length);
   const seedRule=seedNetwork?(n2?'仅首次可在 cognition.social_edges 写 [{from,to,type,label,action:"record",kind:"configured",actor:"setting",quote}]，本人用 self，其他人用原名。':'')+networkSeedRule+'\n':'';
-  const protocolBlock=liveProtocol+notice+seedRule+(n2?memoryRule+actions+'\n':'认知数据块可选 memory_use:[{id,effect,channel,quote,reason}]，最多2条；仅记录本轮确实参考的 memory ID，effect 为 understanding/feeling/choice/expression（理解/感受/选择/表达），channel 为 reply/innerVoice，quote 必须逐字引用本轮正式回复或心声里与该影响对应的短句，reason 简短说明关联。没有可明确指出的影响就省略；不要为了记录而修改回复或心声，不因注入资料就标记使用。可选 action_intentions:[{label,quote,intention}]，仅当本轮真实回复明确实施了值得后续追踪的自身意图时填写（最多3条）；label 使用已有或本轮实际更新的动机维度，quote 逐字引用实际角色回复，intention 简述自身目的。普通闲聊无需填写，发出回复不代表目的已实现。不要为满足高分动机而在正常闲聊中追加行动建议；未表达的意愿可继续存在，不需要转成承诺、邀约或待办。若本人有实际需要、计划或原则与眼下相处发生冲突，先按人设决定是否表达、调整安排或暂缓；不要默认放弃自己的需要，也不要为证明主体性而强行提出要求。若已有安排落空，按真实经过与人物在意程度理解其影响；接受对方决定、调整自己的安排、表达失望与需求满足分别判断，不凭回复礼貌或提出新安排而自动消除原有需要。若真实回复已经实施自身意图，按上述字段记录；只有心里想过、没有实施则不填。\n');
+  const protocolBlock=n3?n3Protocol(ctx,query,{notice,seedRule,memoryRule,actions}):liveProtocol+notice+seedRule+(n2?memoryRule+actions+'\n':'认知数据块可选 memory_use:[{id,effect,channel,quote,reason}]，最多2条；仅记录本轮确实参考的 memory ID，effect 为 understanding/feeling/choice/expression（理解/感受/选择/表达），channel 为 reply/innerVoice，quote 必须逐字引用本轮正式回复或心声里与该影响对应的短句，reason 简短说明关联。没有可明确指出的影响就省略；不要为了记录而修改回复或心声，不因注入资料就标记使用。可选 action_intentions:[{label,quote,intention}]，仅当本轮真实回复明确实施了值得后续追踪的自身意图时填写（最多3条）；label 使用已有或本轮实际更新的动机维度，quote 逐字引用实际角色回复，intention 简述自身目的。普通闲聊无需填写，发出回复不代表目的已实现。不要为满足高分动机而在正常闲聊中追加行动建议；未表达的意愿可继续存在，不需要转成承诺、邀约或待办。若本人有实际需要、计划或原则与眼下相处发生冲突，先按人设决定是否表达、调整安排或暂缓；不要默认放弃自己的需要，也不要为证明主体性而强行提出要求。若已有安排落空，按真实经过与人物在意程度理解其影响；接受对方决定、调整自己的安排、表达失望与需求满足分别判断，不凭回复礼貌或提出新安排而自动消除原有需要。若真实回复已经实施自身意图，按上述字段记录；只有心里想过、没有实施则不填。\n');
   return {instruction:protocolBlock+stateBlock,protocolBlock,stateBlock,stats:{...projection.stats,dayRecallCount:today.length,baseVariant:coverage?.baseVariant??'unspecified',budget:prepared.context.contextBudget,history:coverage?.historyBudget}};
  },
  editableRecords(hub,scope,when){return editableRecords(StateStore.read(hub,scope),when)},
