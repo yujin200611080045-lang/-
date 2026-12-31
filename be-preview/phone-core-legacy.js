@@ -1340,7 +1340,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.933',
+      '导航栏位置检测 · V0.10.1.934',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -5628,7 +5628,7 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null,expand=false
   const basePrompt=beOfflineBuildPrompt(c,m,thread,{reroll,lengthReference:expected,chapterId:expected?.id,chapterTime:expected?.time,captureCognition:v=>{cognitiveContext=v},captureQualityEvidence:v=>{qualityEvidence=v}}),commitCognition=!!cognitiveContext;
   const modelPreset=beCognitivePreset(c),writingPreset=api.resolveOfflinePreset(db.offlinePresets,thread.presetId);
   const prompt=expand?api.offlineExpansionPrompt(basePrompt,expected,thread.range):basePrompt;
-  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.933',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
+  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.934',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
   beOfflineRememberPrompt(key,prompt,traceLabel);
   const metrics={},raw=await request(modelPreset,prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,silent:true,offlineOutputLimit:thread.outputLimit,offlineMaxWords:thread.range.max,taskScope:'offline-longform:'+key});
   const result=api.offlineLocalResult(raw,thread.range,metrics.finishReason,{commitCognition});
@@ -6482,12 +6482,23 @@ function coupleParseReply(reply,c,m,time,allow=true){
  const label={invite:'发送情侣空间邀请',accept:'接受情侣空间邀请',decline:'拒绝情侣空间邀请',cancel:'撤回情侣空间邀请'}[action];
  return {content:clean||'['+label+']',meta:{action,inviteId:next.inviteId},next};
 }
-function coupleCardMarkup(entry,hi){
- const meta=entry.coupleAction,s=coupleState(),action=meta.action,isInvite=action==='invite',current=s?.inviteId===meta.inviteId;
+function coupleCardMarkup(entry,hi,{c=card(),m=mask(),mono=beChatTheme(c,m)==='monochrome',cardOnly=false}={}){
+ const meta=entry.coupleAction,s=coupleState(c,m),action=meta.action,isInvite=action==='invite',current=!!s&&s.inviteId===meta.inviteId;
  const state=current?coupleLabels[s.status]:'历史邀请';
  const label=isInvite?'建立属于我们的空间':({accept:'已接受情侣空间邀请',decline:'已拒绝情侣空间邀请',cancel:'已撤回情侣空间邀请'}[action]||'情侣空间');
  const canRespond=isInvite&&current&&s.status==='pending'&&s.inviter==='assistant';
  const canCancel=isInvite&&current&&s.status==='pending'&&s.inviter==='user';
+ if(mono){
+  const active=current&&s.status==='active';
+  const status=isInvite?(current&&s.status==='pending'?(canCancel?'已发送邀请':'邀请你加入'):state):({accept:'邀请已接受',decline:'邀请已拒绝',cancel:'邀请已撤回'}[action]||'');
+  const messageTarget=cardOnly?' role="button"'+chatMessageAttributes(hi,0)+' onclick="chatMessageClick(event,'+hi+',0)"':'';
+  const privacy=isInvite&&current&&s.status==='pending'?'<p class="beMonoCoupleNotice">开通后，双方的手机账号将互通。</p>':'';
+  const controls=canRespond
+   ?'<button type="button" class="beMonoCouplePrimary" onclick="coupleUserAction(\'accept\')">接受邀请</button><button type="button" onclick="coupleUserAction(\'decline\')">拒绝</button>'
+   :canCancel?'<button type="button" onclick="coupleUserAction(\'cancel\')">撤回邀请</button>'
+   :active?'<button type="button" class="beMonoCoupleOpen" onclick="couplePageOpenCurrent()">进入空间 <span aria-hidden="true">›</span></button>':'';
+  return '<article class="beMonoCoupleCard"><div class="beMonoCoupleHeading"'+messageTarget+'><span class="beMonoCoupleIcon" aria-hidden="true">♥</span><div><strong>情侣空间</strong><small>'+esc(status||'情侣空间通知')+'</small></div></div>'+privacy+(controls?'<div class="beMonoCoupleControls">'+controls+'</div>':'')+'</article>';
+ }
  return '<div class="beCoupleInvite"><div class="beCoupleInviteHead">♡ <small>COUPLE SPACE</small></div><strong>'+label+'</strong><small>'+esc(isInvite?state+' · 开通即互通角色手机账号':'关系空间通知')+'</small>'+
  (canRespond?'<div class="beCoupleInviteActions"><button onclick="coupleUserAction(\'accept\')">接受</button><button onclick="coupleUserAction(\'decline\')">拒绝</button></div>':canCancel?'<button onclick="coupleUserAction(\'cancel\')">撤回邀请</button>':'')+
  (current&&s.status==='active'?'<button onclick="couplePageOpenCurrent()">进入情侣空间 ›</button>':'')+'</div>';
@@ -7452,7 +7463,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.933'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.934'});
 }
 function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}

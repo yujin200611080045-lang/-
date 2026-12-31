@@ -97,7 +97,9 @@ export function renderChatRows(
           '</small></span></button></div></div>'
         );
       const parts = chatMessageParts(x);
-      if (!parts.length) return '';
+      const couplePlaceholder = mono && x.coupleAction && !x.quote && !x.selfie && !x.sticker &&
+        /^\[(?:发送|接受|拒绝|撤回)情侣空间邀请\]$/.test(String(x.content ?? '').trim());
+      if (!parts.length && !(mono && x.coupleAction)) return '';
       const photo=x.selfie?.src && /^data:image\/(jpeg|png|webp);base64,/.test(x.selfie.src)
         ? '<div class="beChatPhoto" data-photo-message="'+esc(x.id)+'"><img alt="角色照片" src="'+esc(images.get(x.selfie.src))+'"><div class="beChatPhotoActions"><button type="button" onclick="event.stopPropagation();beChatPhotoAction(this,false)">保存到相册</button>'+'<button type="button" onclick="event.stopPropagation();beChatPhotoAction(this,true)">重新生成</button></div></div>'
         : '';
@@ -135,7 +137,7 @@ export function renderChatRows(
           '">' +
           (gift
             ? chatGiftMarkup(x, gift, hi)
-            : parts
+            : couplePlaceholder ? '' : parts
                 .map(
                   (v, bi) =>
                     (mono && x.quote && bi === 0
@@ -158,7 +160,7 @@ export function renderChatRows(
                     (!sticker ? beTranslationMarkup(c, m, x, v, hi, bi) : ''),
                 )
                 .join('')) +
-          (x.coupleAction ? coupleCardMarkup(x, hi) : '') +
+          (x.coupleAction ? coupleCardMarkup(x, hi, {c, m, mono, cardOnly: couplePlaceholder}) : '') +
           '</div></div>';
       if (gift || x.coupleAction) return build();
       return beChatRowMemo.render(

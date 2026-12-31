@@ -155,3 +155,19 @@ test('role moments post once with scoped NPC conversations and respect automatic
  assert.equal(api.beRoleMomentReady(role,mask),false);
  assert.equal(requests,3);
 });
+
+test('monochrome Couple Space cards retain invitation actions and disclosure',()=>{
+ const render=Function('coupleState','coupleLabels','esc','chatMessageAttributes',take('function coupleCardMarkup(','async function coupleUserAction(')+'return coupleCardMarkup;');
+ let state={inviteId:'i',status:'pending',inviter:'assistant'};
+ const markup=render(()=>state,{pending:'等待回应',active:'已开通'},String,()=> ' data-chat-message="3:0"');
+ const invitation={coupleAction:{inviteId:'i',action:'invite'}};
+ const options={c:{id:'c'},m:{id:'m'},mono:true,cardOnly:true};
+ assert.match(markup(invitation,3,options),/beMonoCoupleCard.*data-chat-message.*账号将互通.*coupleUserAction\('accept'\).*coupleUserAction\('decline'\)/);
+ state={...state,inviter:'user'};
+ assert.match(markup(invitation,3,options),/coupleUserAction\('cancel'\)/);
+ state={...state,status:'active'};
+ assert.match(markup(invitation,3,options),/已开通.*couplePageOpenCurrent/);
+ assert.match(markup({coupleAction:{inviteId:'i',action:'accept'}},3,options),/邀请已接受/);
+ assert.doesNotMatch(markup({coupleAction:{inviteId:'old',action:'invite'}},3,options),/onclick="couple/);
+ assert.match(markup(invitation,3,{...options,mono:false}),/beCoupleInvite.*COUPLE SPACE/);
+});
