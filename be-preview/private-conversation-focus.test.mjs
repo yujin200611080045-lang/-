@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {conversationFocus,dialogueEvidence} from './cognitive-core.mjs';
+import {conversationFocus,dialogueEvidence,associativeRecall,prioritizeRecallDate} from './cognitive-core.mjs';
 test('private focus respects speakers, time, edits and topic boundaries',()=>{
  const history=[],events=[];
  const add=(actor,text,voice='',time='2026-01-01')=>{
@@ -49,4 +49,21 @@ test('archived private thoughts stay private and respect closure, edits and time
  assert.doesNotMatch(read(),/私人疑问/);
  branch.history[0].invalidated=true;
  assert.equal(read(),'');
+});
+
+test('scene focus preserves conditional sections and limits associative recall',()=>{
+ const persona='【热恋期】\n听见琴声就要拥抱对方\n【日常】\n排练时习惯先检查乐谱';
+ const result=conversationFocus({history:[],events:[]},'今天弹钢琴',persona,{},'2026-12-31');
+ assert.match(result.prompt,/检查乐谱/);
+ assert.doesNotMatch(result.prompt,/拥抱/);
+ assert.match(associativeRecall('又听到雨声',[],''),/淋雨/);
+ assert.equal(associativeRecall('别再提上次下雨',[],''),'');
+ assert.equal(associativeRecall('上次答应的呢',[{text:'周末寄明信片'}],''),'周末寄明信片');
+ assert.equal(associativeRecall('答应的呢',[{text:'买猫粮'},{text:'去旅行'}],''),'');
+});
+test('yesterday uses local event dates and preserves direct relevance',()=>{
+ const rows=['2026-12-30T18:00Z','2026-12-29T18:00Z'].map(occurredAt=>({occurredAt,primaryScore:3}));
+ const yesterday=rows[1];
+ prioritizeRecallDate(rows,'昨天排练',{roleLocal:{date:'2026-12-31',zone:'Asia/Shanghai'}});
+ assert.equal(rows[0],yesterday);
 });

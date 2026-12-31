@@ -631,8 +631,9 @@ export const CognitiveContextBuilder={
   const situations=recentSituations(branch,when,events);
   const cue=Array.isArray(recallSituations)?buildRecallCue(query,recallSituations.length?recallSituations:situations,state):'';
   const recallPool=liveReply?projectRevisedMemory(pool,branch,when):pool;
-  const ranked=rankMemory(recallPool,branch,current,query,when,events,memoryIndexScope,[cue,attentionCue].filter(Boolean).join('\n'));
+  const ranked=rankMemory(recallPool,branch,current,query,when,events,memoryIndexScope,[cue,liveReply?associativeRecall(query,pending,attentionCue):attentionCue].filter(Boolean).join('\n'));
   const budget=budgetProfile?.policy===1&&budgetProfiles[budgetProfile.tier]?{policy:1,tier:budgetProfile.tier,...budgetProfiles[budgetProfile.tier]}:contextBudget(query,situations);
+  if(liveReply)prioritizeRecallDate(ranked,query,clock);
   const recalled=directMemory(ranked,budget.directMemory,{includePinned:liveReply});
   const roleCue=liveReply?roleCognitionCue(query,cue,recalled):'';
   const selfCue=liveReply?[roleCue,affectSelfRecallCue(current.emotion,events)].filter(Boolean).join('\n').slice(0,760):roleCue;
@@ -1196,7 +1197,69 @@ function lifeKeys(query){
  for(const word of '今天 明天 昨天 刚才 最近 现在 一直 好像 感觉 这个 那个 真的 有点 什么 怎么 喜欢 我想 我也 我在 你在 想要 觉得 一个 还是 可以 时候 一下 一起 没有 我的 你的 了吧 的话 但是 因为 with this that have from like want'.split(' '))keys.delete(word);
  return keys;
 }
-// Rebuild from the rewound branch so edits, reset and rerolls cannot leak later evidence.
+// Topic neighbours are retrieval keys only. Never add them to the character's history.
+const sceneFamilies=[
+ ['钢琴','琴键','曲子','乐谱','作曲','旋律','音乐','编曲','排练','演奏'],
+ ['画画','画布','速写','构图','绘画','颜料','素描'],
+ ['争执','吵架','争吵','矛盾','冷战','道歉','和好','误会'],
+ ['紧张','怯场','焦虑','不安','忐忑'],
+ ['雨天','雨声','下雨','雨伞','淋雨'],
+ ['香味','气味','闻到','香水','味道'],
+ ['海边','海浪','海风','沙滩','海滩']
+];
+const sceneMatches=value=>sceneFamilies.filter(group=>group.some(term=>value.includes(term)));
+function personaFocus(persona,query,score){
+ const groups=sceneMatches(query);
+ const guarded=/示例|例句|假设|如果|假如|除非|一旦|以后|之后|阶段|热恋|婚后|恋爱|交往|好感|确认关系|告白后|表白后|暧昧|初识|未来|台词|前提|仅当|只有|触发|例如|再三|在一起后|恋人|示范|example|when\b|if\b/iu;
+ const candidates=[];
+ let restricted=false;
+ for(const raw of String(persona??'').split(/\n/u)){
+  const line=raw.trim();
+  if(!line)continue;
+  if(/^(?:#{1,6}\s|【[^】]+】$|\[[^\]]+\]$)|[：:]$/u.test(line)){
+   restricted=guarded.test(line);
+   continue;
+  }
+  if(restricted||guarded.test(line)||line.length<6||line.length>140)continue;
+  const lexical=score(line);
+  const scene=groups.some(group=>group.some(word=>line.includes(word)));
+  if(!lexical&&!scene)continue;
+  const weight=lexical*3+Number(scene)*2+Number(/习惯|往往|更愿意|通常|在意|偏爱|总会|倾向|不擅长/u.test(line));
+  candidates.push({line,weight});
+ }
+ return candidates.sort((a,b)=>b.weight-a.weight)[0]?.line;
+}
+export function associativeRecall(query,pending,attention){
+ const q=String(query??'').replace(/^【引用消息】[\s\S]*?\n【回复】/u,'').trim().slice(-500);
+ if(!q||/别问|不要再|别再|不想聊|不想说|别提|不方便说|晚安|再见|记错|说错|更正|其实不是|已经不/u.test(q))return '';
+ const cues=[attention];
+ if(/说好|答应|约好|还欠|兑现|上次那件事|后来怎么样/u.test(q)){
+  const choices=pending.filter(r=>r.text);
+  const hit=rankCognitiveRecords(choices,q,r=>r.text,1)[0];
+  const selected=hit?.lexical?hit.row:choices.length===1?choices[0]:null;
+  if(selected)cues.push(text(selected.text,100));
+ }
+ if(/想起|记得|以前|那次|上次|又听|又闻|又看|还记|当时/u.test(q)){
+  for(const group of sceneMatches(q).slice(0,2))cues.push(group.join(' '));
+ }
+ return cues.filter(Boolean).join('\n').slice(0,320);
+}
+export function prioritizeRecallDate(ranked,query,clock){
+ const dates=String(query??'').match(/昨天|前天/gu);
+ const local=clock?.roleLocal;
+ if(dates?.length!==1||!local?.zone||!local.date||/不是昨天|不是前天|记错|更正/u.test(query))return;
+ const today=Date.parse(local.date+'T00:00:00Z');
+ if(!Number.isFinite(today))return;
+ const target=new Date(today-(dates[0]==='昨天'?1:2)*86400000).toISOString().slice(0,10);
+ const hits=new Set();
+ for(const row of ranked){
+  if(!row.occurredAt||row.match==='context'||!(row.primaryScore>0))continue;
+  const end=localRoleTime(row.occurredAt,local.zone)?.date;
+  if(end===target&&(!row.occurredFrom||localRoleTime(row.occurredFrom,local.zone)?.date===target))hits.add(row);
+ }
+ if(hits.size)ranked.sort((a,b)=>Number(hits.has(b))-Number(hits.has(a)));
+}
+// Read only valid evidence from the rewound branch.
 export function conversationFocus(branch,query,persona,attention,when){
  const now=Date.parse(when);
  const current=String(query??'').replace(/^【引用消息】[\s\S]*?\n【回复】/u,'').trim().slice(-500);
@@ -1271,8 +1334,7 @@ export function conversationFocus(branch,query,persona,attention,when){
   const active=rows=>relevant(rows.values()).find(r=>now-Date.parse(r.time)<30*86400000);
   const interest=active(personal);
   if(interest)facts.曾私下惦记未必说过=interest.quote;
-  const lines=String(persona??'').split(/\n/u).map(v=>v.trim()).filter(v=>v.length>=6&&v.length<=140);
-  const anchor=best(lines.filter(v=>!/示例|例句|假设|热恋期|婚后|未来|台词/u.test(v)));
+  const anchor=personaFocus(persona,current,score);
   if(anchor)facts.相关人设原句仍须满足原文条件=anchor;
   const own=best([...(attention?.experiences??[]).map(r=>r.text),...(attention?.goals??[]),...(attention?.interests??[])]);
   if(own)facts.我自己的相关关注=own;
@@ -1283,7 +1345,7 @@ export function conversationFocus(branch,query,persona,attention,when){
   const shared=best([...phrases].filter(([,v])=>v.mask.size>=2&&v.role.size>=2).map(([line])=>line));
   if(shared)facts.双方曾反复用过的原话无需复读=shared;
  }
- return {recall:facts.我自己的相关关注??'',prompt:Object.keys(facts).length?'【本轮相关线索】仅供理解，各自的原话不推及其他信息。以最新纠正、实际关系及完整人设为准。\n'+JSON.stringify(facts):''};
+ return {recall:[facts.我自己的相关关注,facts.曾私下惦记未必说过].filter(Boolean).join('\n'),prompt:Object.keys(facts).length?'【本轮相关线索】仅供理解，各自的原话不推及其他信息。以最新纠正、实际关系及完整人设为准。\n'+JSON.stringify(facts):''};
 }
 
 export function independentAttention(foundation,life,when,query=''){
