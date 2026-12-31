@@ -189,3 +189,57 @@ test('an invalidated branch receives no failure record after waiting for the wri
  await log(turn.info.scope,'聊天',{},Error('late failure'),{},turn);
  assert.equal(writes,0);
 });
+
+import * as cognition from '../be-preview/cognitive-core.mjs';
+test('native N3 preparation does not build or depend on legacy instruction text',()=>{
+ const api=cognition.CognitiveCore,scope={roleId:'a',maskId:'m',branchId:'c'};
+ const hub=api.enableForChat({},scope);
+ const prepare=protocolVariant=>api.prepare(hub,scope,'明天见',target,undefined,{persona:'人设',memory:[],liveReply:true,protocolVariant});
+ const native=prepare(n3.variant),old=prepare('N2-cn-v1');
+ assert.ok(!('instruction' in native));assert.match(old.instruction,/认知中枢实验/);
+ assert.throws(()=>api.replyPrompt(native,{baseVariant:'N2-cn-v1'}),/协议不一致/);
+ const oldResult=api.replyPrompt(old,{baseVariant:'N2-cn-v1'},[],'明天见');
+ assert.match(oldResult.protocolBlock,/【即时变化】/);
+});
+for(const layout of ['single-v1','layered-v1'])for(const roll of [false,true])test('real cognitive preparation through final request '+layout+' reroll='+roll,async()=>{
+ const f=fixture(layout,'好',roll),{ctx,cog}=f;
+ const api=cognition.CognitiveCore;
+ const history=[{role:'user',content:'前文',time:past},{role:'assistant',content:'好',time:past},{role:'user',content:'一',time:past},{role:'user',content:'二',time:past}];
+ if(roll)history.push({role:'assistant',content:'作废回答',time:target});
+ const identity=api.roleIdentityMaterial({purpose:'online-chat',protocolVariant:n3.variant,name:'甲',worldBefore:'前置原文',persona:'生日相识已有数月',worldAfter:'后置原文',examples:'专属示例'});
+ cog.messages[0].content=identity+'\n【辅助演绎规则 · 不替代原始人设】';
+ cog.replyCoverage.roleSource={roleId:'a',maskId:'m',identityMaterial:identity,persona:'生日相识已有数月',language:'专属示例',worldBefore:'前置原文',worldAfter:'后置原文'};
+ const prep=runInNewContext(section('async function beCognitiveChat(','function beUserBubbleTransport(')+'\nbeCognitiveChat',{
+  db:{cognitiveHub:{}},window:{__beCognitive:{...cognition,behaviorInstruction(){throw Error('old behavior')}}},
+  beCognitiveScope:()=>cog.scope,historyFor:()=>history,beInitialRelationshipPrompt:()=>'',beCognitiveMaterials:()=>({persona:'生日相识已有数月',memory:[]}),beAuditProtocols:ctx.beAuditProtocols,
+  styleLabAppend:(rows,text)=>[{...rows[0],content:rows[0].content+'\n'+text},...rows.slice(1)]
+ });
+ const prepared=await prep({}, {},cog.messages,'一\n二',new Date(target),roll?4:undefined,{},1,cog.replyCoverage);
+ Object.assign(cog,prepared,{unpack:reply=>({reply})});
+ await f.go();
+ const rows=f.sent[0],text=rows.map(r=>r.content).join('\n');
+ assert.match(text,/前置原文[\s\S]*生日相识已有数月[\s\S]*专属示例[\s\S]*后置原文/);
+ assert.doesNotMatch(text,/认知中枢实验|【即时变化】|作废回答/);
+ assert.equal(text.split('【本轮认知上下文】').length,2);
+ assert.equal(text.split('确有变化才附 cognition').length,2);
+ assert.equal(rows.at(-1).content,'【气泡序列】["一","二"]');
+});
+test('turn captures nested role, world book and guide options without sharing mutable references',()=>{
+ const {db,start}=activeTurn(),role=db.cards[0],mask=db.masks[0];
+ db.sharedWorldBook=[{body:'shared'}];role.worldBook=[{body:'role'}];
+ mask.onlinePresetSwitches={a:{identity:true}};db.thinkingSettings={online:{shared:{text:'guide'}}};
+ const t=start();db.sharedWorldBook[0].body='changed';role.worldBook.length=0;
+ mask.onlinePresetSwitches.a.identity=false;db.thinkingSettings.online.shared.text='changed';
+ assert.equal(t.inputs.sharedWorldBook[0].body,'shared');assert.equal(t.inputs.worldBook[0].body,'role');
+ assert.equal(t.inputs.switches.identity,true);assert.equal(t.inputs.thinking.shared.text,'guide');
+ role.webSearchEnabled=false;assert.throws(t.beforeStart,/权限/);
+});
+test('revoking selfie permission during generation blocks late album insertion',async()=>{
+ const {db,start}=activeTurn(),role=db.cards[0];role.selfieEnabled=true;
+ const t=start();let saved=0;
+ const make=runInNewContext(section('async function makeSelfie(','function beProfilePage(')+'\nmakeSelfie',{
+  db,window:{__beImageService:{ready:()=>true}},beGenerateChatPhoto:async()=>{role.selfieEnabled=false;return {src:'late'}},
+  beAlbumCapture:async()=>{saved++}
+ });
+ await assert.rejects(make(role,{selfie:'照片'},{},t),/权限/);assert.equal(saved,0);
+});

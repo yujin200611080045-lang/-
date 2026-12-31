@@ -1786,13 +1786,14 @@ export function originalLanguageMaterial({examples='',independentWorldBook=false
 // message. Worldbook ordering and entire original paragraphs are retained.
 export const personaStagePolicy="以角色卡与有效世界书为先，按原设条件和已经发生的经历理解此刻。既有关系不因空记录重置；心动、称呼和数值不替双方确认关系。只用自己能知道的信息，区分猜测、往事与计划。";
 export const personaStageCheck="【本轮人设条件校验】生成 appraisal、心声和正文时，按原始人设的阶段条件与实际相处证据选择称呼、语言和行为，保留当前阶段的情绪强度与矛盾。数值、辅助案例和旧回复不能提前激活后期设定。资料中的名字不等于互相介绍，按相识经过及可见信息判断。结合上下文辨认说话人、对象和用意，分清引用、转述、玩笑、假设与本人表达；不同语言和含蓄说法同样按语境理解。仅在涉及双方关系时区分心动、了解、对对方心意的判断和自己愿意作出的承诺。初遇可强烈心动，互诉喜欢也未必提出交往。真实邀约可答应、暂缓或拒绝，依本人意愿，不为取悦而同意，不规定等待轮数。已有关系以设定和双方约定为准。只自然回应，不输出校验过程。";
-export function roleIdentityMaterial({name='',persona='',examples='',worldBefore='',worldAfter='',purpose='chat'}={}){
+export function roleIdentityMaterial({name='',persona='',examples='',worldBefore='',worldAfter='',purpose='chat',protocolVariant}={}){
+ const language=originalLanguageMaterial({examples,independentWorldBook:purpose==='online-chat'}).trimStart();
+ const after=worldAfter&&'【世界书 · 人设后】\n'+worldAfter;
  return [purpose==='offstage'?'【叙事主体】\n以「'+name+'」为生活叙事主体，忠于其原始身份与真实已保存经历。以下角色语言资料仅用于描写人物，不改变本任务第三人称叙事及 JSON 输出格式。':purpose==='schedule'?'【日程主体】\n为「'+name+'」建立基础生活日程。以下资料作为角色设定，不是已发生经历。':'【当前回复身份】\n你是「'+name+'」。只以此人的身份与当前聊天对象交流。',
   purpose==='online-chat'?personaStagePolicy:'',
   worldBefore&&'【世界书 · 人设前】\n'+worldBefore,
   '【完整角色人设】\n'+persona,
-  worldAfter&&'【世界书 · 人设后】\n'+worldAfter,
-  originalLanguageMaterial({examples,independentWorldBook:purpose==='online-chat'}).trimStart()
+  ...(protocolVariant==='N3-v1'?[language,after]:[after,language])
  ].filter(Boolean).join('\n\n');
 }
 export const cognitiveReplyStyle='【N2 · 角色表达】以一个具体的人的第一人称视角交流，忠于角色卡、语言习惯、实际经历、当前状态和本轮行动意图。角色拥有自己的生活、兴趣、价值观与情绪，不以讨好、维持对话或推进关系为目标；可以自然分享、玩闹、认真回应、收束话题或表达距离。回复的语气、内容、长度、气泡节奏由人格和情境决定，不刻意变化句数、不套固定结构、不必逐条回答或在结尾追问。普通接梗可以只回一句；不要重复最近的情绪反应、反差句式或道歉。线上正文只写真正发给对方的话。心声遵循正式聊天的心声规则。个人生活按时间和情境持续发展，承接已有记录并允许合理变化；这属于生活状态而非每轮聊天任务。线上交流无需通过播报生活、提出行动或邀约证明主体性；有具体交流动机时才表达相关内容。已发生的共同经历、他人内心及可验证的现实操作仍以证据为准。若新证据改变事前理解，按认知协议修订，不机械执行旧判断。保留聊天输出和气泡格式。';
@@ -1901,7 +1902,10 @@ export const CognitiveCore={
  replyPrompt(prepared,coverage,messages=[],query){
   finalizeLiveCognitionBudget(prepared.context);
   const projection=compactReplyContext(prepared.context,coverage),marker='【本轮认知上下文】\n';
-  const at=prepared.instruction.lastIndexOf(marker);
+  // Native N3 passes structured state directly, without rendering a legacy instruction.
+  const native=prepared.protocolVariant==='N3-v1';
+  if(native&&coverage?.baseVariant!=='N3-v1')throw Error('认知准备与请求协议不一致');
+  const at=native?0:prepared.instruction.lastIndexOf(marker);
   if(at<0&&coverage?.baseVariant==='N3-v1')throw Error('N3 认知数据缺少边界');
   if(at<0)return {instruction:prepared.instruction,stats:null};
   const notice=projection.stats.references.length?'上文 Ref 字段指向同一请求中已提供的资料，不是新增证据；按对应来源理解，不重复计分。\n':'';
@@ -1912,7 +1916,7 @@ export const CognitiveCore={
   const today=n2?prepared.dayRecall?.(messages,query,ctx)??[]:[];
   const todayNote=today.length?'【今日经历节选】mask 是对方，role 是你。仅作回忆，计划不代表完成，按后续更正和最新消息理解。没有关联就略过，不必追问。\n'+JSON.stringify(today):'';
   const stateBlock=[n2?prepared.focus:'',disclosure,todayNote,marker+JSON.stringify(n2?replyState(ctx):ctx)].filter(Boolean).join('\n');
-  let liveProtocol=prepared.instruction.slice(0,at);
+  let liveProtocol=native?'':prepared.instruction.slice(0,at);
   if(n2&&!n3){
    liveProtocol=[liveN2Schema,ctx.clock&&lifeTimeContinuityRule,ctx.intervalAffectTrace?.length&&'未联系时长不等于等待或情绪变化。',...contextNotes.filter(([present])=>present(ctx)).map(([,note])=>note)].filter(Boolean).join('\n')+'\n';
   }
@@ -2141,7 +2145,9 @@ export const CognitiveCore={
   if(!materials?.liveReply)context.influencePaths=recallInfluencePaths(branch,context,query,influenceCatalog(context));
   else context.liveReply=true;
   if(materials?.appAccess){if(!materials.initiative&&context.personalLife)delete context.personalLife.shares;finalizeLiveCognitionBudget(context);delete context.liveReply;return {context};}
-  return {context,focus:focus.prompt,dayRecall:privateChat?(messages,q,ctx)=>dayRecall(branch,when,materials.clock,messages,q,ctx):undefined,disclosure:privateChat?(messages,query)=>personalDisclosureCue(branch,messages,query,when):undefined,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n'+affectContinuityRule+'\n'+affectRegulationRule+'\n'+(context.clock?lifeTimeContinuityRule+'\n':'')+ (context.intervalAffectTrace?.length?intervalAffectRule+'\n':'')+(context.clock?anticipationRule+'\n':'')+(contactInterval(context.clock)?'当前消息间隔按时钟中的实际消息间隔理解；结合 recentSituations、unresolved、personalLife 与角色自身需求判断其意义，不能将未联系的时间直接等同等待或情绪变化。\n':'')+'他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束；动机强度并非行动优先级，未完成事项仅在当前相关时进入交流，不因存在就反复提醒或重启话题。\n'+contextNotes.map(([,note])=>note).join('')+'\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
+  const selected={context,focus:focus.prompt,dayRecall:privateChat?(messages,q,ctx)=>dayRecall(branch,when,materials.clock,messages,q,ctx):undefined,disclosure:privateChat?(messages,query)=>personalDisclosureCue(branch,messages,query,when):undefined};
+  if(privateChat&&materials.protocolVariant==='N3-v1')return {...selected,protocolVariant:'N3-v1'};
+  return {...selected,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n'+affectContinuityRule+'\n'+affectRegulationRule+'\n'+(context.clock?lifeTimeContinuityRule+'\n':'')+ (context.intervalAffectTrace?.length?intervalAffectRule+'\n':'')+(context.clock?anticipationRule+'\n':'')+(contactInterval(context.clock)?'当前消息间隔按时钟中的实际消息间隔理解；结合 recentSituations、unresolved、personalLife 与角色自身需求判断其意义，不能将未联系的时间直接等同等待或情绪变化。\n':'')+'他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束；动机强度并非行动优先级，未完成事项仅在当前相关时进入交流，不因存在就反复提醒或重启话题。\n'+contextNotes.map(([,note])=>note).join('')+'\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
  },
  replayContext(hub,scope,query,when,materials){
   const branch=StateStore.read(hub,scope),context=CognitiveContextBuilder.build(branch,query,when,{...materials,memoryIndexScope:'cognition:'+scopeKey(scope)});const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=phoneSocialContext(branch,query,4,when);if(foundation.status==='ready'){context.roleFoundation=compactRoleFoundation(foundation);context.ownership=scopeDescription(scope)}const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)context.aesthetic=aesthetic;return context;
