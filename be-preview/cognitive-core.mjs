@@ -610,7 +610,7 @@ export function recallLiveBeliefs(rows,query,contextQuery='',max=5){
  });
 }
 export const CognitiveContextBuilder={
- build(branch,query,when,{persona,relationship,initialRelationship,memory=[],budgetProfile,clock,offlineElapsedMinutes,memoryIndexScope,recallSituations,liveReply=false}={}){
+ build(branch,query,when,{persona,relationship,initialRelationship,memory=[],budgetProfile,clock,offlineElapsedMinutes,memoryIndexScope,recallSituations,liveReply=false,attentionCue=''}={}){
   const {state}=branch;
   const initialSetting=text(initialRelationship,500),confirmed=state.relationshipSnapshot?.confirmed;
   const currentIdentity=confirmed;
@@ -631,7 +631,7 @@ export const CognitiveContextBuilder={
   const situations=recentSituations(branch,when,events);
   const cue=Array.isArray(recallSituations)?buildRecallCue(query,recallSituations.length?recallSituations:situations,state):'';
   const recallPool=liveReply?projectRevisedMemory(pool,branch,when):pool;
-  const ranked=rankMemory(recallPool,branch,current,query,when,events,memoryIndexScope,cue);
+  const ranked=rankMemory(recallPool,branch,current,query,when,events,memoryIndexScope,[cue,attentionCue].filter(Boolean).join('\n'));
   const budget=budgetProfile?.policy===1&&budgetProfiles[budgetProfile.tier]?{policy:1,tier:budgetProfile.tier,...budgetProfiles[budgetProfile.tier]}:contextBudget(query,situations);
   const recalled=directMemory(ranked,budget.directMemory,{includePinned:liveReply});
   const roleCue=liveReply?roleCognitionCue(query,cue,recalled):'';
@@ -1177,6 +1177,55 @@ function lifeKeys(query){
  for(const word of '今天 明天 昨天 刚才 最近 现在 一直 好像 感觉 这个 那个 真的 有点 什么 怎么 喜欢 我想 我也 我在 你在 想要 觉得 一个 还是 可以 时候 一下 一起 没有 我的 你的 了吧 的话 但是 因为 with this that have from like want'.split(' '))keys.delete(word);
  return keys;
 }
+// Rebuild from the rewound branch so edits, reset and rerolls cannot leak later evidence.
+export function conversationFocus(branch,query,persona,attention,when){
+ const now=Date.parse(when);
+ const current=String(query??'').replace(/^【引用消息】[\s\S]*?\n【回复】/u,'').trim().slice(-500);
+ const rows=branch.history.slice(-160).filter(r=>!r.invalidated&&!r.discarded&&Number.isInteger(r.chatIndex));
+ const ids=new Set(rows.map(r=>r.eventId));
+ const turns=branch.events.slice(-240).filter(e=>ids.has(e.id)&&e.source==='chat'&&Date.parse(e.time)<=now).slice(-100);
+ const intro=/^(?:你好[，,！! ]*)?(?:我叫(?!你|他|她|了|过)|我的名字是|你可以叫我|叫我(?!去|来|帮|做)|my name is |call me )[^？?\n]{1,30}$/iu;
+ const names={},phrases=new Map(),interests=[];
+ const closedTopics=[];
+ const stop=/别再问|不想聊|别再提|不想说|先不说|别问|不方便说/u;
+ for(const turn of turns){
+  for(const row of turn.observed??[]){
+   if(!['mask','role'].includes(row.actor))continue;
+   const line=String(row.text??'').trim();
+   if(row.actor==='mask'&&stop.test(line))interests.length=0;
+   if(row.actor==='mask'&&/因为|其实是|原因是|已经说过/u.test(line))closedTopics.push(line);
+   if(intro.test(line)&&!/^叫我(?:干嘛|做什么|干什么|什么)/u.test(line))names[row.actor]=line;
+   if(line.length<3||line.length>16||/[\[\]【】？?]/u.test(line))continue;
+   if(!phrases.has(line))phrases.set(line,{mask:new Set(),role:new Set()});
+   phrases.get(line)[row.actor].add(turn.id);
+  }
+  const voice=turn.audit?.innerVoice?.trim();
+  if(voice&&voice.length<=90&&/好奇|想知道|一直想问|不知道.*(?:为什么|怎么|什么)/u.test(voice))interests.push({voice,time:turn.time});
+ }
+ const facts={};
+ if(names.mask)facts.对方曾对我说=names.mask;
+ if(names.role)facts.我曾对对方说=names.role;
+ const keys=lifeKeys(current);
+ for(const word of '这个 那个 之前 现在 怎么 什么 为什么 今天 还是 觉得 喜欢 真的 不知道'.split(' '))keys.delete(word);
+ const score=value=>[...lifeTerms(value)].filter(k=>k.length>=2&&keys.has(k)).length;
+ const best=list=>list.map(value=>({value,n:score(value)})).filter(r=>r.n).sort((a,b)=>b.n-a.n)[0]?.value;
+ const quiet=stop.test(current)||/晚安|再见|别说了/u.test(current);
+ if(!quiet&&keys.size){
+  const lines=String(persona??'').split(/\n/u).map(v=>v.trim()).filter(v=>v.length>=6&&v.length<=140);
+  const anchor=best(lines.filter(v=>!/示例|例句|假设|热恋期|婚后|未来|台词/u.test(v)));
+  if(anchor)facts.相关人设原句仍须满足原文条件=anchor;
+  const own=best([...(attention?.experiences??[]).map(r=>r.text),...(attention?.goals??[]),...(attention?.interests??[])]);
+  if(own)facts.我自己的相关关注=own;
+  if(!closedTopics.some(line=>score(line)>0)){
+   const thought=best(interests.reverse().filter(r=>now-Date.parse(r.time)<14*86400000).map(r=>r.voice));
+   if(thought)facts.过去的私人疑问可能已解答无须追问=thought;
+  }
+  const shared=best([...phrases].filter(([,v])=>v.mask.size>=2&&v.role.size>=2).map(([line])=>line));
+  if(shared)facts.双方曾反复用过的原话无需复读=shared;
+ }
+ return {recall:facts.我自己的相关关注??'',prompt:Object.keys(facts).length?'【本轮相关线索】仅供理解，各自的原话不推及其他信息。以最新纠正、实际关系及完整人设为准。\n'+JSON.stringify(facts):''};
+}
+
 export function independentAttention(foundation,life,when,query=''){
  const q=typeof query==='string'?query.replace(/^【引用消息】[\s\S]*?\n【回复】/u,'').trim().slice(-600):'';
  const keys=lifeKeys(/别说了|不想聊|先不聊|别再提|暂停|晚安|再见/u.test(q)?'':q);
@@ -1600,7 +1649,7 @@ export const CognitiveCore={
   const n2=coverage?.baseVariant==='N2-cn-v1';
   const focused=n2?focusChatContext(projection.context,query):projection.context;
   const ctx=n2&&messages.length?referenceChatHistory(focused,messages):focused;
-  const stateBlock=marker+JSON.stringify(n2?replyState(ctx):ctx);
+  const stateBlock=(n2&&prepared.focus?prepared.focus+'\n':'')+marker+JSON.stringify(n2?replyState(ctx):ctx);
   let liveProtocol=prepared.instruction.slice(0,at);
   if(n2){
    liveProtocol=[liveN2Schema,ctx.clock&&lifeTimeContinuityRule,ctx.intervalAffectTrace?.length&&'未联系时长不等于等待或情绪变化。',...contextNotes.filter(([present])=>present(ctx)).map(([,note])=>note)].filter(Boolean).join('\n')+'\n';
@@ -1817,16 +1866,19 @@ export const CognitiveCore={
   let branch=StateStore.read(hub,scope);
   if(!branch.enabled)return null;
   if(Number.isInteger(index))branch=StateHistory.rewind(branch,index,when);
-  const context=CognitiveContextBuilder.build(branch,query,when,{...materials,memoryIndexScope:'cognition:'+scopeKey(scope)});
   const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);
+  const privateChat=materials?.liveReply&&!materials.appAccess;
+  const attention=privateChat?independentAttention(foundation,branch.state.personalLife,when,query):{};
+  const focus=privateChat?conversationFocus(branch,query,materials.persona,attention,when):{};
+  const context=CognitiveContextBuilder.build(branch,query,when,{...materials,memoryIndexScope:'cognition:'+scopeKey(scope),attentionCue:focus.recall});
   context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=materials?.liveReply?livePhoneSocialContext(branch,query,when,context.liveRecallCue):phoneSocialContext(branch,query,4,when);delete context.liveRecallCue;context.networkSeedAllowed=!(branch.state.socialNetwork?.edges??[]).some(e=>e.kind==='configured');if(foundation.status==='ready')context.roleFoundation=compactRoleFoundation(foundation);
-  if(materials?.liveReply&&!materials?.appAccess){const attention=independentAttention(foundation,branch.state.personalLife,when,query);if(Object.keys(attention).length)context.independentAttention=attention;}
+  if(Object.keys(attention).length)context.independentAttention=attention;
   const aesthetic=scopedLife(hub,scope,when);if(aesthetic)context.aesthetic=aesthetic;
   if(foundation.status==='ready')context.ownership=scopeDescription(scope);
   if(!materials?.liveReply)context.influencePaths=recallInfluencePaths(branch,context,query,influenceCatalog(context));
   else context.liveReply=true;
   if(materials?.appAccess){if(!materials.initiative&&context.personalLife)delete context.personalLife.shares;finalizeLiveCognitionBudget(context);delete context.liveReply;return {context};}
-  return {context,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n'+affectContinuityRule+'\n'+affectRegulationRule+'\n'+(context.clock?lifeTimeContinuityRule+'\n':'')+ (context.intervalAffectTrace?.length?intervalAffectRule+'\n':'')+(context.clock?anticipationRule+'\n':'')+(contactInterval(context.clock)?'当前消息间隔按时钟中的实际消息间隔理解；结合 recentSituations、unresolved、personalLife 与角色自身需求判断其意义，不能将未联系的时间直接等同等待或情绪变化。\n':'')+'他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束；动机强度并非行动优先级，未完成事项仅在当前相关时进入交流，不因存在就反复提醒或重启话题。\n'+contextNotes.map(([,note])=>note).join('')+'\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
+  return {context,focus:focus.prompt,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n'+affectContinuityRule+'\n'+affectRegulationRule+'\n'+(context.clock?lifeTimeContinuityRule+'\n':'')+ (context.intervalAffectTrace?.length?intervalAffectRule+'\n':'')+(context.clock?anticipationRule+'\n':'')+(contactInterval(context.clock)?'当前消息间隔按时钟中的实际消息间隔理解；结合 recentSituations、unresolved、personalLife 与角色自身需求判断其意义，不能将未联系的时间直接等同等待或情绪变化。\n':'')+'他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束；动机强度并非行动优先级，未完成事项仅在当前相关时进入交流，不因存在就反复提醒或重启话题。\n'+contextNotes.map(([,note])=>note).join('')+'\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
  },
  replayContext(hub,scope,query,when,materials){
   const branch=StateStore.read(hub,scope),context=CognitiveContextBuilder.build(branch,query,when,{...materials,memoryIndexScope:'cognition:'+scopeKey(scope)});const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=phoneSocialContext(branch,query,4,when);if(foundation.status==='ready'){context.roleFoundation=compactRoleFoundation(foundation);context.ownership=scopeDescription(scope)}const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)context.aesthetic=aesthetic;return context;
