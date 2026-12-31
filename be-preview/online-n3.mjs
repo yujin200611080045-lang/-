@@ -35,7 +35,9 @@ export function assemble(base,coverage,state,features){
  const history=base.filter(x=>x.role!=='system');
  const blocks=base.filter(x=>x.role==='system').map(x=>x.content);
  if(base[0]?.role!=='system'||!blocks[0])throw Error('N3 缺少人物资料');
- const guide=[coverage.traitPriority?'启用的特质属于同一个人，按处境融合、抵消或潜藏，原设优先，案例不提供事实。':'',coverage.thinkingGuide,'只在 reply 内用换行分气泡，按本人节奏，可以只发表情。'].filter(Boolean).join('\n');
+ const recent=history.slice(-16).map(x=>typeof x.content==='string'?x.content:'').join('\n');
+ const puzzle=/海龟汤|汤面[：:]|揭汤底|猜汤底|只能回答.{0,30}(?:无关|不相关)/.test(recent);
+ const guide=[coverage.traitPriority?'启用的特质属于同一个人，按处境融合、抵消或潜藏，原设优先，案例不提供事实。':'',coverage.thinkingGuide,'遵守还在生效的对话约定。按本人语气说到自然交棒处就停，不必每次都夸张反应、喊昵称或催下一步。reply 换行分气泡，连贯的一段话放一起，可以只发表情。',puzzle?'若仍在玩海龟汤，按双方最新玩法和分工来。你主持时守住原谜底，按约定回答当前问题就停。对方只猜中一环就只确认那一环。提示、揭底和换人等对方提出或满足约定条件。游戏结束即失效。':''].filter(Boolean).join('\n');
  const context=[coverage.live,state,coverage.locationPriority,'按最新信息理解处境。旧猜测、计划、心声不证明当前事实；旧话题可以延续，不必照搬旧措辞。'].filter(Boolean).join('\n\n');
  const parts=[blocks.join('\n\n'),guide,context,features].filter(Boolean);
  const system=coverage.layout==='single-v1'?[parts.join('\n\n')]:[parts[0],parts.slice(1).join('\n\n')];

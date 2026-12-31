@@ -55,3 +55,5 @@ C 请求治理首批。N3 由首次正式生成提出联网申请，取消独立
 ## V968 · 基于 V967 f592264
 
 C 统一动作首批。N3 可使用 actions 数组申请语音通话、自拍、签名、匿名提问、情侣空间邀请与邀请回应。校验后适配到已有执行器，保留旧格式与现有权限。在单次输出内合并同类动作，冲突沿用显式旧字段。重生成沿用既有执行限制。47 项请求和动作测试通过。创作、餐食、空间复杂操作、账号互通和持久操作防重仍待迁移。
+
+V969 — N3 keeps current conversational agreements, adds a scoped host cue for lateral puzzles, and recovers uniquely matched translations after bubble shifts. No additional model request.

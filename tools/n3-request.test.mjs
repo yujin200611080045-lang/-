@@ -262,3 +262,19 @@ test('snapshot stores external search requests and submitted selfie jobs separat
  assert.equal(message.turnInspection.services.selfieJobs,1);
  assert.equal(message.turnInspection.counts.reduce((a,b)=>a+b),4);
 });
+
+test('host cue follows recent puzzle context only, preserving role and user messages',()=>{
+ const build=content=>n3.assemble([{role:'system',content:'角色'},{role:'assistant',content},{role:'user',content:'枪是真枪吗'}],{},'','');
+ const rows=build('我只能回答是、不是、无关');
+ assert.match(rows[1].content,/只猜中一环/);
+ assert.equal(rows.at(-1).content,'枪是真枪吗');
+ assert.doesNotMatch(build('今天去吃汤面了')[1].content,/海龟汤/);
+});
+test('recover shifted translations only when unique and preserve supplied translations',()=>{
+ const api=runInNewContext(section('function beAttachGeneratedTranslations(', 'function beVoiceTranslationMarkup(')+section('function beTranslationSaved(', 'const beTranslationOverrides=')+';({beAttachGeneratedTranslations,beTranslationSaved})',{chatMessageParts:e=>e.parts,beHasForeignLetters:s=>/[a-z]/i.test(s),beTranslationSourceKey:s=>s.replace(/[！!]/g,'')});
+ const attach=parts=>api.beAttachGeneratedTranslations({parts,n3RequestId:'id'},{zhTranslations:[{source:'bingo!',text:'猜中了',bubbleIndex:0}]});
+ assert.equal(api.beTranslationSaved(attach(['嗯','bingo！']),'bingo！',1),'猜中了');
+ assert.equal(attach(['嗯','bingo！','bingo！']).zhTranslations.length,0);
+ assert.equal(api.beTranslationSaved({},'bingo！！！',0),'答对了！');
+ assert.equal(api.beTranslationSaved({},'bingo night',0),'');
+});
