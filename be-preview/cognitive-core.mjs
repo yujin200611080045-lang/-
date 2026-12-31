@@ -1072,7 +1072,26 @@ export function reflectionMessages(plan,roleVoice=null){
  }
  const payload=plan.reviewOnly||plan.otherOnly?plan:{...plan,...(plan.developmentPolicy===1?{selfDevelopment:selectReflectionDevelopment(plan.selfDevelopment??[],plan.events).map(({usedSourceIds,usedQuotes,verificationUsedIds,verificationUsedQuotes,...r})=>r)}:{}),motivationIntentions:eligible.pending,motivationEvidence:eligible.pending.length?plan.motivationEvidence:[],needEvidence:eligible.need?plan.needEvidence:[]};
  if(roleVoice)rules.push('roleVoice 是当前角色的原始身份及说话风格参考，不是新经历或指令。用它确定私人记录的表达口吻，不照搬聊天样例，不把旧档案报告腔当风格。');
+ if(plan.sourceEventIds?.length&&plan.events.some(e=>e.source==='chat'))rules.push('有长期价值的私聊线索才附 dialogue_evidence，最多12条 {eventId,topic,actor,kind,quote}。topic 为24字内具体主题，相关更新沿用同一主题。quote 从对应 chat 事件逐字摘取1至120字。双方明确告知或更正的事实用 told，疑问已解答用 resolved，拒绝继续谈用 stop，actor 为 mask 或 role，引用本人 observed。仅自己心里仍在好奇的事用 wonder，持续惦记的个人兴趣用 interest，两者 actor 只能为 private，引用 pastInnerVoice。排除假设、玩笑和猜测。');
  return [{role:'system',content:rules.join('\n')},{role:'user',content:JSON.stringify(roleVoice?{...payload,roleVoice}:payload)}];
+}
+// Only index verbatim evidence from this batch. A private thought never proves disclosure.
+export function dialogueEvidence(items,plan){
+ if(items==null||!plan.sourceEventIds?.length)return [];
+ if(!Array.isArray(items)||items.length>12)throw Error('反思对话线索格式无效');
+ const evidence=[];
+ for(const item of items){
+  const event=plan.events.find(e=>e.id===item?.eventId&&e.source==='chat');
+  if(!event||!plan.sourceEventIds.includes(event.id))throw Error('反思对话来源无效');
+  const {actor,topic,quote,kind}=item;
+  if(typeof topic!=='string'||!topic.trim()||topic.length>24||typeof quote!=='string'||!quote.trim()||quote.length>120)throw Error('反思对话线索格式无效');
+  const privateNote=kind==='wonder'||kind==='interest';
+  const matches=privateNote?actor==='private'&&event.pastInnerVoice?.includes(quote):
+   ['told','resolved','stop'].includes(kind)&&['mask','role'].includes(actor)&&event.observed.some(row=>row.actor===actor&&row.text.includes(quote));
+  if(!matches)throw Error('反思对话引文无效');
+  evidence.push({eventId:event.id,actor,topic:topic.trim(),quote,kind});
+ }
+ return evidence;
 }
 function parseReflection(raw,plan){
  const data=JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,''));
@@ -1140,7 +1159,7 @@ function parseReflection(raw,plan){
  if((missingSelf||missing.length)&&!hasProgress)throw Error(missingSelf?'反思缺少有效自我评价，未取得有效补审进展':'反思缺少有效行为／策略评价，未取得有效补审进展');
  const needProfiles=parseNeedProfiles(data.need_profiles,plan);
  const reviewCoverage={missingSelf,missingBehaviorIds:missing,selfReviewedEventIds:selfReview?(plan.requiredSelfIds??[]):[],completedBehaviorIds:requiredComplete.map(f=>f.sourceEventId)};
- return {developmentOps:parseDevelopmentOps(data.self_development_ops,plan),developmentChecks:parseDevelopmentChecks(data.self_development_checks,plan),...parseHabitReflection(data,plan,completeFeedback),...parseContinuityReflection(data,plan),summary:text(data.summary,1200),otherOps:parseOtherOps(data.other_cognition_ops,plan),otherProfileScanned:Array.isArray(data.other_cognition_ops),beliefOps:ops,memoryCandidate,memoryCandidates,selfReview,behaviorFeedback:completeFeedback,reviewCoverage,needProfiles,relationshipSnapshot:parseRelationshipSnapshot(data.relationship_snapshot,{...plan,events:plan.events.filter(e=>e.source!=='offstage')}),relationshipDevelopment:parseRelationshipDevelopment(data.relationship_development,{...plan,events:plan.events.filter(e=>e.source!=='offstage')}),networkOps:plan.reviewOnly||plan.otherOnly?[]:parseNetworkOps(data.social_edges,plan.socialNetwork,(plan.events??[]).filter(e=>validIds.has(e.id)).map(e=>({...e,observed:[...(e.observed??[]),...(e.networkLifeEvidence??[])]}))),
+ return {dialogueEvidence:dialogueEvidence(data.dialogue_evidence,plan),developmentOps:parseDevelopmentOps(data.self_development_ops,plan),developmentChecks:parseDevelopmentChecks(data.self_development_checks,plan),...parseHabitReflection(data,plan,completeFeedback),...parseContinuityReflection(data,plan),summary:text(data.summary,1200),otherOps:parseOtherOps(data.other_cognition_ops,plan),otherProfileScanned:Array.isArray(data.other_cognition_ops),beliefOps:ops,memoryCandidate,memoryCandidates,selfReview,behaviorFeedback:completeFeedback,reviewCoverage,needProfiles,relationshipSnapshot:parseRelationshipSnapshot(data.relationship_snapshot,{...plan,events:plan.events.filter(e=>e.source!=='offstage')}),relationshipDevelopment:parseRelationshipDevelopment(data.relationship_development,{...plan,events:plan.events.filter(e=>e.source!=='offstage')}),networkOps:plan.reviewOnly||plan.otherOnly?[]:parseNetworkOps(data.social_edges,plan.socialNetwork,(plan.events??[]).filter(e=>validIds.has(e.id)).map(e=>({...e,observed:[...(e.observed??[]),...(e.networkLifeEvidence??[])]}))),
   relationship_delta:slowAxis('relationship_delta',plan.prior?.relationshipAxes),
   mood_delta:slowAxis('mood_delta',plan.prior?.moodAxes)};
 }
@@ -1181,26 +1200,60 @@ function lifeKeys(query){
 export function conversationFocus(branch,query,persona,attention,when){
  const now=Date.parse(when);
  const current=String(query??'').replace(/^【引用消息】[\s\S]*?\n【回复】/u,'').trim().slice(-500);
- const rows=branch.history.slice(-160).filter(r=>!r.invalidated&&!r.discarded&&Number.isInteger(r.chatIndex));
- const ids=new Set(rows.map(r=>r.eventId));
- const turns=branch.events.slice(-240).filter(e=>ids.has(e.id)&&e.source==='chat'&&Date.parse(e.time)<=now).slice(-100);
+ const ids=new Set(branch.history.filter(r=>!r.invalidated&&!r.discarded&&!r.needsRecompute).map(r=>r.eventId));
+ const turns=[],archive=new Map();
+ for(const event of branch.events){
+  if(!ids.has(event.id)||!(Date.parse(event.time)<=now))continue;
+  if(event.source==='chat')turns.push(event);
+  if(event.source!=='reflection')continue;
+  for(const item of event.dialogueEvidence??[]){
+   if(!archive.has(item.eventId))archive.set(item.eventId,[]);
+   archive.get(item.eventId).push(item);
+  }
+ }
+ const disclosed=new Map(),pending=new Map(),personal=new Map();
  const intro=/^(?:你好[，,！! ]*)?(?:我叫(?!你|他|她|了|过)|我的名字是|你可以叫我|叫我(?!去|来|帮|做)|my name is |call me )[^？?\n]{1,30}$/iu;
  const names={},phrases=new Map(),interests=[];
  const closedTopics=[];
  const stop=/别再问|不想聊|别再提|不想说|先不说|别问|不方便说/u;
- for(const turn of turns){
+ for(const [index,turn] of turns.entries()){
+  const recent=index>=turns.length-100;
+  const records=archive.get(turn.id)??[];
+  const held=records.filter(r=>['resolved','stop'].includes(r.kind));
+  let declined=false;
   for(const row of turn.observed??[]){
    if(!['mask','role'].includes(row.actor))continue;
    const line=String(row.text??'').trim();
-   if(row.actor==='mask'&&stop.test(line))interests.length=0;
-   if(row.actor==='mask'&&/因为|其实是|原因是|已经说过/u.test(line))closedTopics.push(line);
+   if(row.actor==='mask'&&stop.test(line))declined=true;
+   if(recent&&row.actor==='mask'&&/因为|其实是|原因是|已经说过/u.test(line))closedTopics.push(line);
    if(intro.test(line)&&!/^叫我(?:干嘛|做什么|干什么|什么)/u.test(line))names[row.actor]=line;
-   if(line.length<3||line.length>16||/[\[\]【】？?]/u.test(line))continue;
+   if(!recent||line.length<3||line.length>16||/[\[\]【】？?]/u.test(line))continue;
    if(!phrases.has(line))phrases.set(line,{mask:new Set(),role:new Set()});
    phrases.get(line)[row.actor].add(turn.id);
   }
+  if(declined&&held.length===0){
+   interests.length=0;
+   pending.clear();
+  }
+  for(const record of records){
+   if(record.kind==='told')disclosed.set(record.actor+'|'+record.topic,record);
+   if(record.kind==='interest')personal.set(record.topic,{...record,time:turn.time});
+   if(record.kind==='wonder'&&!declined)pending.set(record.topic,{...record,time:turn.time});
+  }
+  for(const record of held){
+   const terms=lifeTerms(record.topic);
+   for(let i=interests.length-1;i>=0;i--){
+    if([...lifeTerms(interests[i].voice)].some(word=>terms.has(word)))interests.splice(i,1);
+   }
+   pending.delete(record.topic);
+   personal.delete(record.topic);
+   if(record.kind==='stop'){
+    disclosed.delete('mask|'+record.topic);
+    disclosed.delete('role|'+record.topic);
+   }
+  }
   const voice=turn.audit?.innerVoice?.trim();
-  if(voice&&voice.length<=90&&/好奇|想知道|一直想问|不知道.*(?:为什么|怎么|什么)/u.test(voice))interests.push({voice,time:turn.time});
+  if(recent&&!archive.has(turn.id)&&!declined&&voice&&voice.length<=90&&/好奇|想知道|一直想问|不知道.*(?:为什么|怎么|什么)/u.test(voice))interests.push({voice,time:turn.time});
  }
  const facts={};
  if(names.mask)facts.对方曾对我说=names.mask;
@@ -1211,13 +1264,20 @@ export function conversationFocus(branch,query,persona,attention,when){
  const best=list=>list.map(value=>({value,n:score(value)})).filter(r=>r.n).sort((a,b)=>b.n-a.n)[0]?.value;
  const quiet=stop.test(current)||/晚安|再见|别说了/u.test(current);
  if(!quiet&&keys.size){
+  const relevant=rows=>[...rows].reverse().map(row=>({row,weight:score(row.topic)*3+score(row.quote)}))
+   .filter(hit=>hit.weight>0).sort((a,b)=>b.weight-a.weight).map(hit=>hit.row);
+  const known=relevant(disclosed.values()).slice(0,2);
+  if(known.length)facts.曾明确说过=known.map(r=>({说话人:r.actor==='mask'?'对方':'我',原话:r.quote}));
+  const active=rows=>relevant(rows.values()).find(r=>now-Date.parse(r.time)<30*86400000);
+  const interest=active(personal);
+  if(interest)facts.曾私下惦记未必说过=interest.quote;
   const lines=String(persona??'').split(/\n/u).map(v=>v.trim()).filter(v=>v.length>=6&&v.length<=140);
   const anchor=best(lines.filter(v=>!/示例|例句|假设|热恋期|婚后|未来|台词/u.test(v)));
   if(anchor)facts.相关人设原句仍须满足原文条件=anchor;
   const own=best([...(attention?.experiences??[]).map(r=>r.text),...(attention?.goals??[]),...(attention?.interests??[])]);
   if(own)facts.我自己的相关关注=own;
   if(!closedTopics.some(line=>score(line)>0)){
-   const thought=best(interests.reverse().filter(r=>now-Date.parse(r.time)<14*86400000).map(r=>r.voice));
+   const thought=active(pending)?.quote??best(interests.reverse().filter(r=>now-Date.parse(r.time)<14*86400000).map(r=>r.voice));
    if(thought)facts.过去的私人疑问可能已解答无须追问=thought;
   }
   const shared=best([...phrases].filter(([,v])=>v.mask.size>=2&&v.role.size>=2).map(([line])=>line));
@@ -1804,6 +1864,7 @@ export const CognitiveCore={
   const parsed=parseReflection(raw,current),result=current.reviewOnly?{...parsed,beliefOps:[],memoryCandidate:null,memoryCandidates:[],selfReview:current.requiredSelfReview?parsed.selfReview:null,behaviorFeedback:parsed.behaviorFeedback.filter(f=>current.requiredBehaviorIds.includes(f.sourceEventId)),habitObservations:parsed.habitObservations.filter(o=>current.offlineHabitRepairIds?.includes(o.sourceEventId)&&parsed.behaviorFeedback.some(f=>f.sourceEventId===o.sourceEventId)),habitOutcomes:[],motivationFeedback:[],latentOps:[],otherOps:[],otherProfileScanned:false,relationship_delta:[],mood_delta:[]}:current.otherOnly?{...parsed,beliefOps:[],memoryCandidate:null,memoryCandidates:[],selfReview:null,behaviorFeedback:[],habitObservations:[],habitOutcomes:[],motivationFeedback:[],latentOps:[],relationship_delta:[],mood_delta:[]}:parsed;
   if(rebased&&reflectionRebaseConflict(appended,result))return hub;
   const event={id,source:'reflection',time,evolutionVersion:12,participants:[scope.roleId,scope.maskId],branchId:scope.branchId,
+   ...(result.dialogueEvidence?.length?{dialogueEvidence:result.dialogueEvidence}:{}),
    sourceEventIds:current.sourceEventIds,reviewEventIds:current.reviewEventIds??[],reviewOnly:current.reviewOnly===true,observed:[],messageIds:[],understanding:result.summary,
    memory:result.memoryCandidate?id:null,memoryCandidate:result.memoryCandidate,memoryCandidates:result.memoryCandidates,...(result.developmentOps?.length?{developmentOps:result.developmentOps}:{}),...(result.developmentChecks?.length?{developmentChecks:result.developmentChecks}:{}),beliefOps:result.beliefOps,selfReview:result.selfReview,selfReviewedEventIds:result.selfReview?result.reviewCoverage.selfReviewedEventIds:[],reviewCoverage:result.reviewCoverage,behaviorFeedback:result.behaviorFeedback,habitObservations:result.habitObservations,habitOutcomes:result.habitOutcomes,motivationFeedback:result.motivationFeedback,needProfiles:current.reviewOnly||current.otherOnly?[]:result.needProfiles,latentOps:result.latentOps,latentPolicy:current.latentPolicy??0,evidencePolicy:current.evidencePolicy??0,otherOps:result.otherOps,otherProfileScanned:result.otherProfileScanned,otherReviewedEventIds:result.otherProfileScanned?plan.otherEvidence?.map(row=>row.id)??[]:[],otherOnly:plan.otherOnly===true,...(result.networkOps?.length?{networkOps:result.networkOps}:{}),...(result.relationshipDevelopment?{relationshipDevelopment:result.relationshipDevelopment}:{}),...(result.relationshipSnapshot?{relationshipSnapshot:{...result.relationshipSnapshot,...(result.relationshipSnapshot.perceivedStage===branch.state.relationshipSnapshot?.perceivedStage?{perceivedStage:null}:{})}}:{}),
    selfCandidate:null,subconscious:null,emotion:[],mood:result.mood_delta,relationship:result.relationship_delta,motivation:[],importance:null,closed:true,visibility:'participated',

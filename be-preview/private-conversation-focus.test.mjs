@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {conversationFocus} from './cognitive-core.mjs';
+import {conversationFocus,dialogueEvidence} from './cognitive-core.mjs';
 test('private focus respects speakers, time, edits and topic boundaries',()=>{
  const history=[],events=[];
  const add=(actor,text,voice='',time='2026-01-01')=>{
@@ -25,4 +25,28 @@ test('private focus respects speakers, time, edits and topic boundaries',()=>{
  assert.doesNotMatch(read().prompt,/私人疑问/);
  for(const actor of ['role','mask','role','mask'])add(actor,'蛋糕大王');
  assert.match(read().prompt,/双方曾反复用过/);
+});
+test('archived private thoughts stay private and respect closure, edits and time',()=>{
+ const branch={events:[],history:[]};
+ const add=(id,source,extra={})=>{
+  branch.events.push({id,source,time:'2026-01-01',observed:[],...extra});
+  branch.history.push({eventId:id,chatIndex:branch.history.length});
+ };
+ const plan={sourceEventIds:['a'],events:[{id:'a',source:'chat',observed:[{actor:'mask',text:'我喜欢月亮'}],pastInnerVoice:'想知道她为什么喜欢月亮'}]};
+ const wonder={eventId:'a',topic:'月亮',actor:'private',kind:'wonder',quote:'想知道她为什么喜欢月亮'};
+ const told={eventId:'a',topic:'月亮',actor:'mask',kind:'told',quote:'我喜欢月亮'};
+ assert.throws(()=>dialogueEvidence([{...wonder,actor:'mask'}],plan));
+ assert.throws(()=>dialogueEvidence([{...told,actor:'role'}],plan));
+ assert.throws(()=>dialogueEvidence([{...told,eventId:'x'}],plan));
+ add('a','chat');
+ add('r','reflection',{dialogueEvidence:dialogueEvidence([wonder,told],plan)});
+ for(let i=0;i<250;i++)add(String(i),'chat');
+ const read=()=>conversationFocus(branch,'月亮','','','2026-01-18').prompt;
+ assert.match(read(),/私人疑问/);
+ assert.match(read(),/对方.*我喜欢月亮/);
+ add('b','chat');
+ add('s','reflection',{dialogueEvidence:[{eventId:'b',topic:'月亮',kind:'resolved'}]});
+ assert.doesNotMatch(read(),/私人疑问/);
+ branch.history[0].invalidated=true;
+ assert.equal(read(),'');
 });
