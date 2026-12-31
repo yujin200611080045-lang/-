@@ -1432,7 +1432,8 @@ export function invalidateOfflineSceneStates(messages,from){
  return messages.map((row,i)=>{if(i<from||!Object.hasOwn(row,'sceneState'))return row;const {sceneState,...rest}=row;return rest});
 }
 export const OFFLINE_PRE_OUTPUT_REVIEW=[
- '【交付前自检｜常驻】在开始输出标题和正文之前，先检查拟写的内容，有问题先调整；不输出检查报告、评分、草稿或分析过程。',
+ '【线下思考引导】在开始输出标题和正文之前，先检查拟写的内容，有问题先调整；不输出检查报告、评分、草稿或分析过程。',
+ '现场与意愿：结合此刻位置、动作进度、各自知情范围和未完成的事，辨认真正发生的变化。按人物原有目标与当下意愿选择主动推进、等待或转向，遵循本篇的抢话与输入承接设置。篇幅留给有变化的细节，扩写沿用原篇末状态。',
  '人物：关键选择是否符合本轮具体人设、世界书、见闻、能力和边界？允许误判、沉默和有来由的成长，不替相处对象决定。亲密场景检查关键台词和下一步选择能否由该人物的具体设定及当下关系解释；若换个角色依然原样成立，重写这处反应或决定。',
  '叙事：从篇末接住最新输入，核对时间、因果和未结事项。保留余绪，不重演已完成的情节。',
  '八股：检查同一感受有无换词复述，删减无新意的否定对举、排比、环境套式、动作填充、心理解释或段末升华。不要把互动一律写成身体反应、克制、告白再确认关系。保留人物特有的口癖、有意义的反复和矛盾。',
@@ -1506,7 +1507,7 @@ export function offlineWorldRows(rows){
  const last=rows.at(-1);
  return [...rows.slice(-7,-1),{...last,content:[last.content,...tail].join('\n')}];
 }
-export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',identity='',worldBefore='',worldAfter='',relationship='',memory='',sharedMemory='',cognition=null,range=DEFAULT_OFFLINE_RANGE,messages=[],preset,sceneClock='',reroll=false,commitCognition=false,historyWindow,resolveRule=v=>v,exampleRandom,traitNotes='',lengthReference}){
+export function offlinePrompt({review=OFFLINE_PRE_OUTPUT_REVIEW,newMeeting=false,persona='',dialogueStyle='',identity='',worldBefore='',worldAfter='',relationship='',memory='',sharedMemory='',cognition=null,range=DEFAULT_OFFLINE_RANGE,messages=[],preset,sceneClock='',reroll=false,commitCognition=false,historyWindow,resolveRule=v=>v,exampleRandom,traitNotes='',lengthReference}){
  const {min,max}=validateOfflineRange(range.min,range.max);
  const selected=preset??offlineBuiltinPresets()[0],entries=selected.entries??[];
  const interaction=offlineInteractionSettings(selected);
@@ -1564,7 +1565,7 @@ export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',iden
   ,'【篇后质量记录】仅有确切疑点才附 qualityReview:{issues:[{kind,severity,quote,basis,reason}]}，最多4项。kind 取 persona/dialogue/emotion/action/knowledge/continuity/relationship/agency/repetition，severity 取 clear/possible。quote 摘正文8–400字，basis 引设定或前文原句。'
   ,commitCognition&&'【本篇即时认知变化】同一 JSON 必附 cognition:{"appraisal":"","appraisalEvidence":"","emotion_delta":[],"motivation_delta":[],"event_update":{"importance":0,"closed":true}}。只记本篇即时变化，无变化如示例。importance 0–100。增量项 {label,delta,reason}，沿用已有情绪，动机可新增且加 horizon="immediate"，delta 在 -30 到30。appraisalEvidence 与 reason 原样引用 perceptions.quote。长期关系、信念与心境留给反思。可选 cognition.experience_candidates:[{text,quote,actor,focus,person?}] 至多4项，body 对应 role，input 对应 mask；focus 取 self/social/experience，第三人 person 须见于引文。可选同级于 cognition 的 behavior:{action,intention,reason,motives,deferred,quote}，action 取 respond/clarify/wait/decline/repair/share/initiate/continue-scene/other，两个动机数组只列实际采用或暂缓的已有标签。quote 用完整见闻，行为限本人实际言行。认知叙述用角色本人的第一人称，按本人私下记事的口吻区分所见与推测，不能把玩家自述当作我的经历。引文、quote、原文证据、证据ID、数值、枚举、标签均保持原样。'
   ,offlineLengthPlan({min,max},lengthReference??recent.findLast(r=>r.role==='assistant'))
-  ,OFFLINE_PRE_OUTPUT_REVIEW
+  ,review
  ].filter(Boolean).join('\n\n');
  return [{role:'system',content:system},...recent.map(({role,content})=>({role,content}))];
 }
