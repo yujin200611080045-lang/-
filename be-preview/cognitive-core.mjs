@@ -1,4 +1,4 @@
-import {cognition as n3Protocol} from './online-n3.mjs?v=2';
+import {cognition as n3Protocol} from './online-n3.mjs?v=3';
 import {normalizeRoleSchedule} from './role-schedule.mjs?v=2';
 import {offstageTags,offstageQualities,validOffstageKind,offstageLifeUpdate,directorEntry,directorRecords,dueDirector,directorResolution} from './offstage-data.mjs?v=3';
 import {phoneSocialThreads,phoneSocialContext,livePhoneSocialContext,phoneSocialMessages,parsePhoneSocial} from './cognitive-phone-social.mjs?v=5';

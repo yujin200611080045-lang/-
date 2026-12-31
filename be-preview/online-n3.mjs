@@ -44,6 +44,8 @@ export function assemble(base,coverage,state,features){
 
 export const defaultBannedPhrases=Object.freeze(['听你这么说','听到你这么说','被你这么一说','我心里一下子','心里软了一块','心脏漏跳了一拍','心尖一颤']);
 export const wordingFields=Object.freeze({reply:'正文',innerVoice:'心声',unspokenWords:'未说出口的话'});
+const offlineDefaults=['揉进骨血','一根弦断了','命都给你'];
+const offlineFields={offline:'线下篇章'};
 const wordingKey='be-online-wording-v1';
 
 export function phraseLines(value){
@@ -59,33 +61,63 @@ export function readWording(storage){
 
 export function saveWording(storage,roleId,maskId,draft){
  const state=readWording(storage),key=JSON.stringify([roleId,maskId]);
- const groups=Object.fromEntries(Object.keys(wordingFields).map(field=>[field,phraseLines(draft[field])]));
- const shared=phraseLines(draft.shared);
+ const groups=Object.fromEntries(Object.keys({...wordingFields,...offlineFields}).map(field=>[field,phraseLines(draft[field])]));
+ const shared=phraseLines(draft.shared),offlineShared=phraseLines(draft.offlineShared);
  const exceptions=phraseLines(draft.exceptions);
- for(const phrases of [shared,exceptions,...Object.values(groups)]){
+ for(const phrases of [shared,offlineShared,exceptions,...Object.values(groups)]){
   if(phrases.length>30||phrases.some(p=>p.length>48))throw Error('每栏最多 30 条，每条最多 48 字');
  }
- storage.setItem(wordingKey,JSON.stringify({shared,scopes:{...state.scopes,[key]:{...groups,exceptions,defaults:draft.defaults!==false}}}));
+ storage.setItem(wordingKey,JSON.stringify({...state,shared,offlineShared,scopes:{...state.scopes,[key]:{...groups,exceptions,defaults:draft.defaults!==false,offlineDefaults:draft.offlineDefaults!==false,patterns:draft.patterns!==false}}}));
 }
 
-export function wordingFor(state,roleId,maskId){
- const local=state.scopes?.[JSON.stringify([roleId,maskId])]??{};
- const strings=value=>Array.isArray(value)?value.filter(v=>typeof v==='string'&&v.trim()):[];
- const allowed=new Set(strings(local.exceptions));
- const shared=[...(local.defaults===false?[]:defaultBannedPhrases),...strings(state.shared)];
- return Object.fromEntries(Object.keys(wordingFields).map(field=>[field,[...new Set([...shared,...strings(local[field])])].filter(p=>!allowed.has(p))]));
+function scopedWording(state,roleId,maskId){
+ return state.scopes?.[JSON.stringify([roleId,maskId])]??{};
+}
+const strings=value=>Array.isArray(value)?value.filter(v=>typeof v==='string'&&v.trim()):[];
+export function wordingFor(state,roleId,maskId,domain='online'){
+ const local=scopedWording(state,roleId,maskId),offline=domain==='offline';
+ const fields=offline?offlineFields:wordingFields;
+ const defaults=offline?offlineDefaults:defaultBannedPhrases;
+ const enabled=offline?local.offlineDefaults:local.defaults;
+ const shared=[...(enabled===false?[]:defaults),...strings(offline?state.offlineShared:state.shared)];
+ const allowed=strings(local.exceptions);
+ // Longer personal phrases or names can exempt just their own occurrence.
+ const rules=Object.fromEntries(Object.keys(fields).map(field=>[field,[...new Set([...shared,...strings(local[field])])].filter(p=>!allowed.includes(p))]));
+ if(allowed.length)Object.defineProperty(rules,'exceptions',{value:allowed,enumerable:true});
+ return rules;
+}
+
+const sentencePatterns=[
+ {label:'强行用否定转折概括感受',test:/不是[^。！？；\n]{1,26}[，,]而是/u},
+ {label:'反复用身体反应代替具体感受',test:/(?:心口|心脏|心尖|耳尖)[^。！？\n]{0,10}(?:一颤|发烫|漏跳|一紧|一软)/u},
+ {label:'用自我劝诫收尾',test:/(?:还是别|不能|得忍|不要再)[^。！？\n]{0,18}(?:太急|吓到|催|打扰|越界|追问)/u}
+];
+export function wordingPatternCue(state,roleId,maskId,history,domain='online'){
+ const local=scopedWording(state,roleId,maskId);
+ if(local.patterns===false)return '';
+ const recent=history.filter(r=>r.role==='assistant'&&!r.truncated&&!r.chatHidden&&r.action!=='silent').slice(-4);
+ const labels=sentencePatterns.filter(({test})=>recent.filter(r=>{
+  const text=domain==='offline'?String(r.content??''):[r.content,r.innerVoice,r.unspokenWords].filter(Boolean).join('\n');
+  return test.test(withoutExceptions(text,strings(local.exceptions)));
+ }).length>=2).map(x=>x.label);
+ return labels.length?'【表达习惯提醒】最近几次反复出现'+labels.join('、')+'。顺着当下实际在意的事写，允许保留符合原设的习惯，不靠换同义词重复同一个过程。':'';
+}
+
+function withoutExceptions(text,allowed){
+ for(const phrase of [...allowed].sort((a,b)=>b.length-a.length))text=text.replaceAll(phrase,' ');
+ return text;
 }
 
 export function wordingInstruction(rules){
- const groups=Object.entries(rules).filter(([,phrases])=>phrases.length);
+ const groups=Object.entries(rules).filter(([field,phrases])=>field!=='exceptions'&&phrases.length);
  if(!groups.length)return '';
  const common=groups.length===3?groups[0][1].filter(p=>groups.every(([,items])=>items.includes(p))):[];
  const lines=common.length?['全部：'+common.join('、')]:[];
  for(const [field,phrases] of groups){
   const own=phrases.filter(p=>!common.includes(p));
-  if(own.length)lines.push(wordingFields[field]+'：'+own.join('、'));
+  if(own.length)lines.push((wordingFields[field]??offlineFields[field])+'：'+own.join('、'));
  }
- return '\n【禁用表达】下列原样短语不得出现在相应字段的自写措辞中，引用对方原话除外。\n'+lines.join('\n');
+ return '\n【禁用表达】下列原样短语不得出现在相应字段的自写措辞中，引用对方原话除外。\n'+lines.join('\n')+(rules.exceptions?.length?'\n按原样保留这些豁免用语：'+rules.exceptions.join('、'):'');
 }
 
 function visibleWording(value){
@@ -94,15 +126,28 @@ function visibleWording(value){
 }
 
 export function validateWording(envelope,rules,latest=''){
- const quoted=new Set();
- for(const match of String(latest??'').matchAll(/「([^」\n]+)」|“([^”\n]+)”|"([^"\n]+)"/g))quoted.add(match[1]??match[2]??match[3]);
+ const quote=/「([^」\n]+)」|“([^”\n]+)”|"([^"\n]+)"|《([^》\n]+)》/g;
+ const evidence=Array.isArray(latest)?latest.join('\n'):String(latest??'');
+ const quoted=new Set([...evidence.matchAll(quote)].map(match=>match.slice(1).find(Boolean)));
+ const lines=new Set(evidence.split('\n').map(line=>line.trim()));
  for(const [field,phrases] of Object.entries(rules)){
-  const visible=visibleWording(envelope?.[field]).replace(/「([^」\n]+)」|“([^”\n]+)”|"([^"\n]+)"/g,(whole,a,b,c)=>{
-   const exact=a??b??c;
-   return quoted.has(exact)||String(latest??'').split('\n').some(line=>line.trim()===exact)?' ':whole;
+  if(field==='exceptions'||!phrases.length)continue;
+  const text=visibleWording(envelope?.[field]).replace(quote,(whole,...parts)=>{
+   const exact=parts.slice(0,4).find(Boolean);
+   return quoted.has(exact)||lines.has(exact)?' ':whole;
   });
-  const hit=phrases.find(phrase=>visible.includes(phrase));
-  if(hit)throw Error(wordingFields[field]+'命中禁用表达「'+hit+'」，本轮回复未发送，请手动重试');
+  const exemptions=(rules.exceptions??[]).flatMap(phrase=>{
+   const spans=[];
+   for(let start=text.indexOf(phrase);start>=0;start=text.indexOf(phrase,start+1))spans.push([start,start+phrase.length]);
+   return spans;
+  });
+  const hit=phrases.find(phrase=>{
+   for(let start=text.indexOf(phrase);start>=0;start=text.indexOf(phrase,start+1)){
+    if(!exemptions.some(([from,to])=>from<=start&&to>=start+phrase.length))return true;
+   }
+   return false;
+  });
+  if(hit)throw Error((wordingFields[field]??offlineFields[field])+'命中禁用表达「'+hit+'」，本轮未保存，请手动重试');
  }
 }
 

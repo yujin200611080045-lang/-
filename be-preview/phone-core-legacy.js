@@ -607,7 +607,7 @@ function buildChatInput(c,m,msg,sentAt,history=historyFor(c,m),recordedClock,rep
   const keep=selectedMemory.filter((row,i)=>!i||row.pinned||row.userEdited||window.__onlineN3.protectedText(row.text));
   if(keep.length<selectedMemory.length)optional.leanLive=memoryContext(c,m,memory,msg,keep)+live.slice(summaries.length);
  }
- return {messages:styleLabAppend(messages,beLiveVoiceRules(Boolean(c.outputLanguage?.trim()&&!/^(中文|简体中文|汉语|zh(-cn)?)$/i.test(c.outputLanguage.trim()))||beHasForeignLetters(msg)||beHasForeignLetters(traitTexts.at(-1)),wording)+beVoiceEndingCue(history)+(beReactionSticker(unansweredBubbles(history))?'\n若想单独回发对方最后这张表情包，reply 只填 [表情包]。也可自行选择其他回应。':'')+(c.outputLanguage?.trim()?'\n【角色输出语言】正式 reply 的自然聊天原文使用 '+c.outputLanguage.trim()+'；原文不要混入中文译文，心声及未说出口的话也使用该语言（人设明确要求其他语言时从其规定）。保留原有 JSON、换行与功能标记。':'')),prior,relSnap,replyCoverage:{optional,userBubbles:prior.filter(r=>r.role==='user').map(r=>bubbleGroups.get(r)),relationshipScopeIncluded:window.__beCognitive?.CognitiveCore?.hasRelationshipScope?.(languageBase)===true,sharingEnabled:traitPlan.rows.some(e=>e.id==='natural-life-sharing'),renderedPresetChars:languageBase.length,inspectNames:traitPlan.rows.map(e=>e.name),presetStats:{full:traitPlan.fullChars,sent:traitPlan.chars,samples:traitPlan.selected.map(x=>traitPlan.rows.find(e=>e.id===x.id).name+' #'+x.n+'（'+x.source+'）')},wording,baseVariant:traitContext.n3?'N3-v1':'N2-cn-v1',strongPersonaFidelity:beStrongPersonaFidelity(c,m),languageMode:'natural',layout,live,sharedOffline,locationPriority,languageMaterial:'',languageBase:'',traitPriority,budgetProfile,historyBudget:historySelection?.stats,recentStart:historySelection.recentStart,rawRecall:historySelection.older.map(r=>({start:r.start,end:r.end})),clock,persona:personaBlock,roleSource:{roleId:c.id,maskId:m.id,roleName:c.name??'',persona:personaBlock,language:rawLanguage,identityMaterial,worldBookCount:worldBook.count??0,worldBefore:worldBook.before??'',worldAfter:worldBook.after??''},relationship:'',memory:selectedMemory.map(e=>({id:window.__beMemorySummary.summaryId(e),start:e.start,end:e.end,text:e.text}))}}}
+ return {messages:styleLabAppend(messages,beLiveVoiceRules(Boolean(c.outputLanguage?.trim()&&!/^(中文|简体中文|汉语|zh(-cn)?)$/i.test(c.outputLanguage.trim()))||beHasForeignLetters(msg)||beHasForeignLetters(traitTexts.at(-1)),wording)+(traitContext.n3?'\n'+(inputs?.wordingCue??window.__onlineN3.wordingPatternCue(window.__onlineN3.readWording(localStorage),c.id,m.id,history)):beVoiceEndingCue(history))+(beReactionSticker(unansweredBubbles(history))?'\n若想单独回发对方最后这张表情包，reply 只填 [表情包]。也可自行选择其他回应。':'')+(c.outputLanguage?.trim()?'\n【角色输出语言】正式 reply 的自然聊天原文使用 '+c.outputLanguage.trim()+'；原文不要混入中文译文，心声及未说出口的话也使用该语言（人设明确要求其他语言时从其规定）。保留原有 JSON、换行与功能标记。':'')),prior,relSnap,replyCoverage:{optional,userBubbles:prior.filter(r=>r.role==='user').map(r=>bubbleGroups.get(r)),relationshipScopeIncluded:window.__beCognitive?.CognitiveCore?.hasRelationshipScope?.(languageBase)===true,sharingEnabled:traitPlan.rows.some(e=>e.id==='natural-life-sharing'),renderedPresetChars:languageBase.length,inspectNames:traitPlan.rows.map(e=>e.name),presetStats:{full:traitPlan.fullChars,sent:traitPlan.chars,samples:traitPlan.selected.map(x=>traitPlan.rows.find(e=>e.id===x.id).name+' #'+x.n+'（'+x.source+'）')},wording,baseVariant:traitContext.n3?'N3-v1':'N2-cn-v1',strongPersonaFidelity:beStrongPersonaFidelity(c,m),languageMode:'natural',layout,live,sharedOffline,locationPriority,languageMaterial:'',languageBase:'',traitPriority,budgetProfile,historyBudget:historySelection?.stats,recentStart:historySelection.recentStart,rawRecall:historySelection.older.map(r=>({start:r.start,end:r.end})),clock,persona:personaBlock,roleSource:{roleId:c.id,maskId:m.id,roleName:c.name??'',persona:personaBlock,language:rawLanguage,identityMaterial,worldBookCount:worldBook.count??0,worldBefore:worldBook.before??'',worldAfter:worldBook.after??''},relationship:'',memory:selectedMemory.map(e=>({id:window.__beMemorySummary.summaryId(e),start:e.start,end:e.end,text:e.text}))}}}
 
 // One completed round includes all consecutive user bubbles and one assistant reply.
 function completedRoundStarts(history){
@@ -1437,7 +1437,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.964',
+      '导航栏位置检测 · V0.10.1.965',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -2066,9 +2066,11 @@ function beN3Turn(c,m,p,history,when,index){
  const tools=()=>[role?.webSearchEnabled!==false,!!role?.creativeEnabled,!!role?.selfieEnabled];
  const permissions=tools();
  const guide=db.thinkingSettings?.online,api=globalThis.window?.__onlineN3;
+ const wordingState=api?.readWording(localStorage);
  const inputs=structuredClone({
   sharedWorldBook:db.sharedWorldBook,worldBook:c.worldBook,
-  wording:api?.wordingFor(api.readWording(localStorage),c.id,m.id),
+  wording:api?.wordingFor(wordingState,c.id,m.id),
+  wordingCue:api?.wordingPatternCue(wordingState,c.id,m.id,history.slice(0,index)),
   switches:m.onlinePresetSwitches?.[c.id],strong:m.chatStrongPersonaFidelity?.[c.id],
   thinking:{shared:guide?.shared,roles:{[c.id]:guide?.roles?.[c.id]}}
  });
@@ -5660,7 +5662,7 @@ function beOfflineTraitNotes(c,m){
  };
  return beOnlinePresetEntries().filter(e=>e.group==='人设强化'&&Object.hasOwn(notes,e.id)&&beOnlinePresetEnabled(e,c,m)).map(e=>notes[e.id]).join('\n');
 }
-function beOfflineBuildPrompt(c,m,thread,{presetOverride,reroll=false,chapterId,chapterTime,lengthReference,captureCognition,captureQualityEvidence}={}){
+function beOfflineBuildPrompt(c,m,thread,{presetOverride,reroll=false,chapterId,chapterTime,lengthReference,captureCognition,captureQualityEvidence,wordingState}={}){
  const api=window.__beOffline,scope=beCognitiveScope(c,m),sceneMessages=api.offlineActiveMessages(thread),latest=sceneMessages.at(-1)?.content??'';
  const preceding=sceneMessages.slice(-3,-1).map(r=>r.content.slice(-1200)).join('\n'),query=[preceding,latest].filter(Boolean).join('\n');
  const world=window.__beDesktop.offlineWorldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id),api.offlineWorldRows(sceneMessages));
@@ -5683,7 +5685,11 @@ function beOfflineBuildPrompt(c,m,thread,{presetOverride,reroll=false,chapterId,
  window.__beOffline.assertOfflineWorldBookDelivery(messages,world);
   const commission=!reroll?beCommissionInstruction(c,m,thread):'';
  if(commission){const review=thinking.guide,body=messages[0].content;messages[0]={...messages[0],content:review&&body.endsWith(review)?body.slice(0,-review.length)+commission+'\n\n'+review:body+'\n\n'+commission};}
- return messages;
+ const wording=window.__onlineN3;
+ const state=wordingState??wording.readWording(localStorage);
+ const hard=wording.wordingInstruction(wording.wordingFor(state,c.id,m.id,'offline'));
+ const cue=wording.wordingPatternCue(state,c.id,m.id,sceneMessages,'offline');
+ return hard||cue?styleLabAppend(messages,[hard,cue].filter(Boolean).join('\n')):messages;
 }
 function beOfflineRememberPrompt(key,messages,label){
  const rows=beOfflinePromptTraces.get(key)??[];
@@ -5809,16 +5815,22 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null,expand=false
   if(beOfflineActive(key))beOfflinePage(reroll?replaceIndex:-1);
   const concurrent=experimentBusy({allowPrivateChats:true,ignoreManualReflection:true,ignoreStorage:true});if(concurrent)throw Error('请稍等，当前还有操作未完成。');
   const scope=beCognitiveScope(c,m);let cognitiveContext=null,qualityEvidence=[];
-  const basePrompt=beOfflineBuildPrompt(c,m,thread,{reroll,lengthReference:expected,chapterId:expected?.id,chapterTime:expected?.time,captureCognition:v=>{cognitiveContext=v},captureQualityEvidence:v=>{qualityEvidence=v}}),commitCognition=!!cognitiveContext;
+  const wording=window.__onlineN3,wordingState=wording.readWording(localStorage);
+  const basePrompt=beOfflineBuildPrompt(c,m,thread,{reroll,wordingState,lengthReference:expected,chapterId:expected?.id,chapterTime:expected?.time,captureCognition:v=>{cognitiveContext=v},captureQualityEvidence:v=>{qualityEvidence=v}}),commitCognition=!!cognitiveContext;
   const modelPreset=beCognitivePreset(c),writingPreset=api.resolveOfflinePreset(db.offlinePresets,thread.presetId);
   const prompt=expand?api.offlineExpansionPrompt(basePrompt,expected,thread.range):basePrompt;
-  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.964',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
+  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.965',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
   beOfflineRememberPrompt(key,prompt,traceLabel);
   const metrics={},raw=await request(modelPreset,prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,effort:beThinkingSettings('offline',c).effort,silent:true,offlineOutputLimit:thread.outputLimit,offlineMaxWords:thread.range.max,taskScope:'offline-longform:'+key});
   const result=api.offlineLocalResult(raw,thread.range,metrics.finishReason,{commitCognition});
 
   if(expand&&(result.truncated||result.outOfRange)){
    beOfflineErrors.set(key,'扩写未替换原文。'+api.offlineLengthNote({...result,targetRange:thread.range}));return;
+  }
+  const originalLines=api.offlineActiveMessages(thread).filter(row=>row.role==='user').slice(-12).map(row=>row.content);
+  const rules=wording.wordingFor(wordingState,c.id,m.id,'offline');
+  for(const value of [result.title,result.epigraph,result.content]){
+   wording.validateWording({offline:value},rules,originalLines);
   }
   const quality=api.offlineQualityCheck(result,basePrompt,{evidence:qualityEvidence,styleEvidence:qualityEvidence.slice(0,6)});
 
@@ -7738,7 +7750,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.964'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.965'});
 }
 function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
@@ -8474,13 +8486,13 @@ function beOnlineWordingEditor(anchor,c,m){
  const api=window.__onlineN3,state=api.readWording(localStorage),key=JSON.stringify([c.id,m.id]),local=state.scopes?.[key]??{};
  const panel=document.createElement('details');
  panel.className='beOnlinePresetEntry';
- panel.innerHTML='<summary>八股禁词库</summary><form><p class="meta">保存在当前设备。每行一条。全局词适用于所有角色，其他设置适用于当前角色和面具。</p><label><input type="checkbox" name="defaults" '+(local.defaults!==false?'checked':'')+'> 启用内置禁词</label><p class="meta">'+esc(api.defaultBannedPhrases.join('、'))+'</p>'+Object.entries({shared:'全局禁词',...api.wordingFields,exceptions:'当前角色豁免'}).map(([name,label])=>'<p><label>'+label+'<br><textarea name="'+name+'" rows="3" maxlength="1500">'+esc((name==='shared'?state.shared??[]:local[name]??[]).join('\n'))+'</textarea></label></p>').join('')+'<button type="submit">保存禁词库</button><p role="status"></p></form>';
+ panel.innerHTML='<summary>八股禁词库</summary><form><p class="meta">保存在当前设备。每行一条。全局词适用于所有角色，其他设置适用于当前角色和面具。</p><label><input type="checkbox" name="defaults" '+(local.defaults!==false?'checked':'')+'> 启用线上内置禁词</label><p><label><input type="checkbox" name="offlineDefaults" '+(local.offlineDefaults!==false?'checked':'')+'> 启用线下内置禁词</label></p><p><label><input type="checkbox" name="patterns" '+(local.patterns!==false?'checked':'')+'> 提醒跨轮重复句式</label></p><p class="meta">'+esc(api.defaultBannedPhrases.join('、'))+'</p>'+Object.entries({shared:'线上全局禁词',offlineShared:'线下全局禁词',...api.wordingFields,offline:'当前角色线下禁词',exceptions:'当前角色习惯用语与专名豁免'}).map(([name,label])=>'<p><label>'+label+'<br><textarea name="'+name+'" rows="3" maxlength="1500">'+esc((name==='shared'||name==='offlineShared'?state[name]??[]:local[name]??[]).join('\n'))+'</textarea></label></p>').join('')+'<button type="submit">保存禁词库</button><p role="status"></p></form>';
  const form=panel.querySelector('form'),status=form.querySelector('[role=status]');
  form.onsubmit=e=>{
   e.preventDefault();
   try{
    const values=Object.fromEntries(new FormData(form));
-   api.saveWording(localStorage,c.id,m.id,{...values,defaults:form.elements.defaults.checked});
+   api.saveWording(localStorage,c.id,m.id,{...values,defaults:form.elements.defaults.checked,offlineDefaults:form.elements.offlineDefaults.checked,patterns:form.elements.patterns.checked});
    status.textContent='已保存，下次回复生效。';
   }catch(error){status.textContent='保存失败：'+error.message}
  };

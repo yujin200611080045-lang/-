@@ -94,3 +94,33 @@ test('real persona presets fuse once, independent of the intensity switch and ma
  assert.match(single,/【情绪浓度强化】/);assert.doesNotMatch(single,/启用的特质属于同一个人|【重力系】/);
  assert.doesNotMatch(packet({}),/【自卑】|【温柔引导型 Daddy】|【重力系】|【情绪浓度强化】/);
 });
+
+test('legacy wording survives saving domain rules and remains isolated by role and mask',()=>{
+ let raw=JSON.stringify({shared:['旧词'],scopes:{'["b","m"]':{reply:['别角']}}});
+ const storage={getItem:()=>raw,setItem:(_,value)=>{raw=value}};
+ const old=n3.readWording(storage);
+ assert.ok(n3.wordingFor(old,'a','m').reply.includes('旧词'));
+ assert.ok(!n3.wordingFor(old,'a','m','offline').offline.includes('旧词'));
+ n3.saveWording(storage,'a','m',{shared:'旧词',offlineShared:'线下全局',offline:'该角色篇章',reply:'线上正文',patterns:false});
+ const state=n3.readWording(storage),online=n3.wordingFor(state,'a','m'),offline=n3.wordingFor(state,'a','m','offline');
+ assert.ok(online.reply.includes('线上正文'));assert.ok(!online.reply.includes('线下全局'));
+ assert.ok(offline.offline.includes('揉进骨血'));assert.ok(offline.offline.includes('该角色篇章'));
+ assert.ok(!n3.wordingFor(state,'a','other','offline').offline.includes('该角色篇章'));
+ assert.ok(n3.wordingFor(state,'b','m').reply.includes('别角'));
+ assert.throws(()=>n3.validateWording({offline:'这话揉进骨血了'},offline),/线下篇章/);
+});
+test('personal names and actual quotations exempt only the matching occurrences',()=>{
+ const state={shared:['一颤'],scopes:{'["a","m"]':{exceptions:['一颤小说社','心']}}};
+ const selected=n3.wordingFor(state,'a','m');
+ n3.validateWording({reply:'去了《一颤小说社》'},selected);
+ n3.validateWording({reply:'还在看《心尖一颤》吗'},selected,'你看过《心尖一颤》吗');
+ assert.throws(()=>n3.validateWording({reply:'去了《一颤小说社》，心尖一颤'},selected),/禁用表达/);
+ assert.throws(()=>n3.validateWording({reply:'我心尖一颤'},selected),/禁用表达/);
+});
+test('repeated sentence patterns only influence the next prompt in their own domain',()=>{
+ const rows=[{role:'assistant',innerVoice:'还是别急着追问'},{role:'assistant',innerVoice:'还是别催'}];
+ assert.match(n3.wordingPatternCue({},'a','m',rows),/劝诫/);
+ assert.equal(n3.wordingPatternCue({},'a','m',rows,'offline'),'');
+ assert.equal(n3.wordingPatternCue({scopes:{'["a","m"]':{patterns:false}}},'a','m',rows),'');
+ n3.validateWording({reply:'不是周三，而是周四'},n3.wordingFor({},'a','m'));
+});
