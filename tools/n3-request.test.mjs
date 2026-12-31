@@ -8,9 +8,9 @@ const src=readFileSync(new URL('../be-preview/phone-core-legacy.js',import.meta.
 const code=src.slice(src.indexOf('function beUserBubbleTransport('),src.indexOf('async function beLogCognitiveFailure('));
 function fixture(layout,mode,roll){
  const sent=[],metrics={isReroll:roll},role={id:'a',guide:'原引导'};
- const cog={scope:{roleId:'a',maskId:'b',branchId:'c'},messages:[{role:'system',content:'原设'},{role:'user',content:'前文'},{role:'assistant',content:'好'},{role:'user',content:'一\n二'}],replyCoverage:{baseVariant:n3.variant,layout,userBubbles:[['前文'],['一','二']],live:'今日'},unpack:reply=>({reply})};
+ const cog={scope:{roleId:'a',maskId:'m',branchId:'c'},messages:[{role:'system',content:'原设'},{role:'user',content:'前文'},{role:'assistant',content:'好'},{role:'user',content:'一\n二'}],replyCoverage:{baseVariant:n3.variant,layout,userBubbles:[['前文'],['一','二']],live:'今日'},unpack:reply=>({reply})};
  const ctx={beOnlineMemoryTraces:new Map(),structuredClone,window:{__onlineN3:{...n3,fitRequest,protectedText},__beChatRepeat:{generateSingleChatReply:({generate})=>generate('')},__beCognitive:{CognitiveCore:{replyLayoutStats:()=>({}),finalizeReplyLayout(){throw Error('N2')}}}},
- db:{cards:[role],masks:[{id:'b'}]},beTurnInspectors:new Map(),beAuditProtocols:new Map(),beInspectStart:(_,m)=>ctx.beTurnInspectors.set(m,{}),
+ db:{cards:[role],masks:[{id:'m'}]},beTurnInspectors:new Map(),beAuditProtocols:new Map(),beInspectStart:(_,m)=>ctx.beTurnInspectors.set(m,{}),
  beSearchRoleRule:()=>'功能',beSearchAvailable:()=>mode.startsWith('search'),bePlanChatSearch:()=>'',beWebMode:()=>'on',beRoleSearchEnabled:()=>true,keys:{},
  beNativeSearch:()=>{if(mode==='searchFail')throw Error();return {sources:[],query:'公开结果'}},
  beThinkingSettings:()=>({guide:role.guide}),beCreativeFactsPrompt:()=>'',beAlbumOffer:()=>role.guide+'相册',
@@ -18,7 +18,7 @@ function fixture(layout,mode,roll){
  beAttachStickerImages:x=>x,beSearchQuery:r=>r.reply==='查'?'关键词':'',beFreshSearchClaim:r=>r.reply==='假',
  request:async(_,rows)=>{sent.push(rows);if(mode==='截断')metrics.finishReason='length';return mode.startsWith('search')&&sent.length===1?'查':mode}};
  const run=runInNewContext(code+'\nbeGuardedChatRequest',ctx);
- return {sent,metrics,go:(p={})=>run(p,cog,1,null,metrics,[],'一\n二')};
+ return {sent,metrics,ctx,cog,go:(p={},turn)=>run(p,cog,1,null,metrics,[],'一\n二',turn)};
 }
 for(const layout of ['single-v1','layered-v1'])for(const roll of [true,false])test(layout+' reroll='+roll,async()=>{
  const f=fixture(layout,'好',roll);await f.go();
@@ -38,7 +38,7 @@ test('explicit search keeps evidence before dialogue',async()=>{
 });
 
 const section=(from,to)=>src.slice(src.indexOf(from),src.indexOf(to,src.indexOf(from)));
-const replayCode=section('function beCreativeRerollEligible(', 'function favoriteParts(');
+const replayCode=section('function beN3Turn(', 'function favoriteParts(');
 const past='2026-12-01T10:00:00Z',target='2026-12-01T11:00:00Z',future='2026-12-02T11:00:00Z';
 test('reroll entry keeps original clock and excludes the replaced answer and later history',async()=>{
  const user={role:'user',time:past,content:'你好'},entry={role:'assistant',time:target,content:'旧答'},history=[user,entry,{role:'user',time:future,content:'未来'}];
@@ -47,15 +47,17 @@ test('reroll entry keeps original clock and excludes the replaced answer and lat
  buildChatInput:(c,m,msg,when,rows)=>{seen.when=when.toISOString();seen.rows=rows;return {messages:[],replyCoverage:{}}},
  styleLabAppend:rows=>rows,beCognitiveChat:async(c,m,rows,msg,when,index,p,n,coverage)=>{seen.index=index;seen.cutoff=coverage.replay.stamp;return {}},
  beGuardedChatRequest:async(p,cog,n,t,metrics,rows)=>{seen.history=rows;throw Error('模拟中止')}};
+ const role={id:'a'},mask={id:'m'};
+ Object.assign(ctx,{structuredClone,keys:{},uid:()=> 'sim',db:{history,cards:[role],masks:[mask]},beCognitiveScope:()=>({roleId:'a',maskId:'m',branchId:1})});
  const reroll=runInNewContext(replayCode+'\nrerollChatReply',ctx);
- await reroll({}, {}, entry);
+ await reroll(role,mask,entry);
  assert.match(seen.error,/模拟中止/);
  assert.equal(seen.index,1);assert.equal(seen.cutoff,Date.parse(target));assert.equal(Date.parse(seen.when),Date.parse(target));
  assert.deepEqual(seen.rows,[user]);assert.deepEqual(seen.history,[user]);assert.equal(history.length,3);
  entry.webSearch={status:"success",query:"旧查询"};
- Object.assign(ctx,{db:{history},beGuardedChatRequest:async()=>({reply:"新答"}),beCheckN3Wording:(_,e)=>e,parsePlainChatVoice:reply=>({reply}),coupleParseReply:content=>({content}),beSafeAttachmentReply:x=>x,splitBubbles:x=>[x],beReplyReference:noop,makeSelfie:noop,uid:()=>"id",beEnsureChatVoice:()=>"心声",beApplyReaction:noop,beAttachGeneratedTranslations:noop,beRecoverFastCognition:noop,beInspectFinish:noop,beChatMutation:fn=>fn(),saveChatMessageEdit:async(c,m,rows)=>{seen.saved=rows[1]},beResumeEditedCognition:noop});
- await reroll({}, {},entry);
- assert.equal(seen.saved.content,"新答");assert.equal(seen.saved.time,target);assert.equal(seen.saved.webSearch,undefined);assert.equal(entry.webSearch.query,"旧查询");
+ Object.assign(ctx,{beGuardedChatRequest:async()=>({reply:"新答"}),beCheckN3Wording:(_,e)=>e,parsePlainChatVoice:reply=>({reply}),coupleParseReply:content=>({content}),beSafeAttachmentReply:x=>x,splitBubbles:x=>[x],beReplyReference:noop,makeSelfie:noop,uid:()=>"id",beEnsureChatVoice:()=>"心声",beApplyReaction:noop,beAttachGeneratedTranslations:noop,beRecoverFastCognition:noop,beInspectFinish:noop,beChatMutation:fn=>fn(),saveChatMessageEdit:async(c,m,rows)=>{seen.saved=rows[1]},beResumeEditedCognition:noop});
+ await reroll(role,mask,entry);
+ assert.equal(seen.saved.n3RequestId,'id');assert.equal(seen.saved.content,"新答");assert.equal(seen.saved.time,target);assert.equal(seen.saved.webSearch,undefined);assert.equal(entry.webSearch.query,"旧查询");
 });
 test('historical works, album and edited summaries respect the cutoff',()=>{
  const ctx={beAlbumRows:()=>[{id:'p',time:past,title:'旧图'},{id:'chat:r',time:target,title:'原回复'},{id:'f',time:future,title:'新图'}],beAlbumCategories:{},db:{memorySummaries:{k:[{end:1},{end:2},{end:1,editedAt:future}]}},pair:()=>'k',MEMORY_RECENT_ROUNDS:1,window:{__beMemorySummary:{memoryRanges:(_,rows)=>rows}}};
@@ -114,4 +116,76 @@ test('the diagnostic shows final text reductions independently of actual token u
  assert.equal(message.turnInspection.textBudget.sentChars,99);
  assert.equal(message.turnInspection.input,30);
  assert.equal(message.turnInspection.presets.samples.length,0);
+});
+
+function activeTurn(){
+ const role={id:'a',session:{mid:'m'}},mask={id:'m'},p={id:'p',opts:{limit:5}};
+ const db={cards:[role],masks:[mask],cid:'a',mid:'m',history:[{id:'u',role:'user',content:'hello',time:past,quote:{text:'hi'}}]};
+ const keys={p:'private'},pair=()=> 'c';
+ let serial=0;
+ const make=runInNewContext(section('function beN3Turn(','function beCreativeRerollEligible(')+'\nbeN3Turn',{db,keys,pair,structuredClone,uid:()=>String(++serial),historyFor:()=>db.history,beCognitiveScope:()=>({roleId:'a',maskId:'m',branchId:'c'})});
+ const start=()=>make(role,mask,p,db.history,new Date(target));
+ return {db,p,keys,start,turn:start()};
+}
+test('turn identity and preset are stable when navigating to another role',()=>{
+ const {db,p,start,turn}=activeTurn();
+ p.opts.limit=10;
+ assert.equal(turn.settings.opts.limit,5);
+ assert.notEqual(start().info.requestId,turn.info.requestId);
+ db.cid='b';db.mid='n';turn.check();
+ assert.equal(turn.info.cutoff,1);assert.equal(turn.info.instant,new Date(target).toISOString());
+ assert.doesNotMatch(JSON.stringify(turn.info),/hello|private/);
+});
+for(const [name,edit] of Object.entries({
+ roleEdit:db=>db.cards[0].prompt='changed',maskEdit:db=>db.masks[0].name='changed',reset:db=>db.history=[],deleteMask:db=>db.masks=[],rebind:db=>db.mid='other',
+ replaceRole:db=>db.cards[0]={...db.cards[0]},quote:db=>db.history[0].quote.text='changed',
+ edit:db=>db.history[0].content='changed',append:db=>db.history.push({role:'user'}),
+ duplicate:db=>db.history[0].n3RequestId='1'
+}))test('invalidate stale turn on '+name,()=>{
+ const {db,turn}=activeTurn();edit(db);
+ assert.throws(turn.check,/停止写入/);
+});
+test('preflight blocks changed credentials before a queued request',async()=>{
+ const {turn,keys}=activeTurn(),f=fixture('single-v1','好',false);
+ f.ctx.request=async(p,rows,kind,n,t,opts)=>{keys.p='different';opts.beforeStart();assert.fail('sent')};
+ await assert.rejects(f.go({},turn),/凭据/);
+});
+test('late search request cannot execute after a reset',async()=>{
+ const {turn,db}=activeTurn(),f=fixture('single-v1','search',false);
+ f.ctx.request=async()=>{db.history=[];return '查'};
+ await assert.rejects(f.go({},turn),/停止写入/);
+ assert.equal(f.metrics.n3Calls.search,0);
+});
+for(const layout of ['single-v1','layered-v1'])test('explicit N2 fallback does not invoke N3 '+layout,async()=>{
+ const f=fixture(layout,'好',false);
+ f.cog.replyCoverage.baseVariant='N2-cn-v1';
+ f.ctx.window.__onlineN3=new Proxy({},{get(){throw Error('unexpected N3')}});
+ f.ctx.styleLabAppend=(rows,text)=>[{...rows[0],content:rows[0].content+text},...rows.slice(1)];
+ f.ctx.window.__beCognitive.CognitiveCore.finalizeReplyLayout=rows=>rows;
+ await f.go({n3InputChars:1});
+ assert.equal(f.sent.length,1);assert.equal(f.metrics.promptLayout.assembly,'N2');
+ assert.equal(f.metrics.promptLayout.transport,layout==='single-v1'?'single-system':'n2-layered');
+});
+test('default routing and explicit fallback use only their own preset body',()=>{
+ for(const search of ['','?online=n2']){
+  const route=runInNewContext(section('function naturalExperimentId(','function formalChatConfig(')+'\nnaturalExperimentId()',{location:{search},URLSearchParams});
+  assert.equal(route,search?'N2':'N3');
+  const calls=[];
+  const plan=runInNewContext(section('function beOnlinePresetPlan(','function renderOnlinePreset(')+'\nbeOnlinePresetPlan',{
+   beOnlinePresetEntries:()=>[{id:'identity',content:'seed'}],beOnlinePresetEnabled:()=>true,beTraitExampleCandidates:()=>[],beTraitCompactConfig:{},
+   window:{__onlineN3:{preset:e=>{calls.push('N3');return n3.preset(e)}}},beN2PresetBody:()=>{calls.push('N2');return 'legacy'}
+  });
+  const result=plan({},{},{n3:route==='N3',formalN2:true});
+  assert.deepEqual(calls,[route]);assert.equal(result.rows[0].content==='legacy',route==='N2');
+ }
+});
+test('an invalidated branch receives no failure record after waiting for the write lock',async()=>{
+ const {turn,db}=activeTurn();
+ let writes=0;
+ const log=runInNewContext(section('async function beLogCognitiveFailure(','function beCognitiveObserved(')+'\nbeLogCognitiveFailure',{
+  beInspectTotal:()=>1,beChatMutation:async task=>{db.history=[];await task()},db,uid:()=>1,
+  window:{__beCognitive:{CognitiveCore:{recordFailure(){writes++}}}},beSaveCognitiveHub:async()=>{writes++}
+ });
+ await log(turn.info.scope,'聊天',{},Error('late failure'),{},turn);
+ assert.equal(writes,0);
 });
