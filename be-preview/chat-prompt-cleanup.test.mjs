@@ -102,3 +102,56 @@ test('an invitation and affection cannot open the couple space without a confirm
  state={relationshipSnapshot:{confirmed:{stage:'伴侣'}}};
  assert.equal(transition(pending,'assistant','accept','accept-1',time,'2026-12-30',allowed(c,m)).status,'active');
 });
+
+test('role moments post once with scoped NPC conversations and respect automatic settings',async()=>{
+ const role={id:'r',name:'小陈',prompt:'喜欢读书'},mask={id:'m',name:'读者'},db={cards:[role],masks:[mask]};
+ let requests=0,writes=0;
+ const data={text:'今天借到一本画册。',comments:[
+  {authorId:'a',text:'还是那本绝版的？',replyTo:null},
+  {authorId:'unknown',text:'冒充好友',replyTo:1},
+  {authorId:'b',text:'我记得上次那间店有一本。',replyTo:1},
+  {authorId:'self',text:'正是那本。',replyTo:3},
+  {authorId:'b',text:'无效的回复目标',replyTo:2}
+ ]};
+ const make=Function('db','window','request','save',take('function beRoleProfileData(','function beRoleTarget(')+[
+  "const pair=(c,m)=>JSON.stringify([c.id,m.id]);",
+  "const uid=()=>String(++counter);let counter=0;",
+  "const view='',socialTab='',beRoleScope=null;",
+  "const beChatMutation=run=>run(),experimentBusy=()=>'',bePrivateChatBusy=()=>false;",
+  "const beCognitivePreset=()=>({url:'https://example.com',model:'test'}),beCognitiveScope=()=>({}),beCognitiveExperiment=()=>1;",
+  "const historyFor=()=>[],beRoleClock=()=>null,timeContext=()=>'',chatPersonaContext=c=>c.prompt,languageOriginal=()=>'';",
+  "return {beRoleMomentGenerate,beRoleMomentReady,beRoleProfileUpdate,beRoleProfileMoments};"
+ ].join('\n'));
+ const core={view:()=>({state:{}}),phoneSocialGraph:()=>({
+  people:[{id:'a',name:'阿余'},{id:'b',name:'小周'},{id:'peer',name:'读者'},{id:'ended',name:'旧联系人'}],
+  edges:['a','b','peer','ended'].map(to=>({from:'self',to,label:'朋友',status:to==='ended'?'ended':'active'}))
+ })};
+ const window={__beCognitive:{CognitiveCore:core},__beDesktop:{orderedWorldBookEntries:()=>[],worldBookContext:()=>({})}};
+ const api=make(db,window,async(_preset,messages)=>{
+  requests++;assert.match(messages[1].content,/阿余/);assert.doesNotMatch(messages[1].content,/旧联系人|读者/);
+  return JSON.stringify(requests===2?{text:null,comments:[]}:data);
+ },async()=>{writes++});
+ const key=JSON.stringify(['r','m']);
+ assert.equal(api.beRoleProfileUpdate(role,mask,{moment:'忽略这条'},new Date().toISOString()),null);
+ assert.equal(api.beRoleMomentReady(role,mask),false);
+ await api.beRoleMomentGenerate(role,mask,{topic:'画册'});
+ const post=api.beRoleProfileMoments(role,mask)[0];
+ assert.equal(post.text,data.text);
+ assert.deepEqual(post.comments.map(c=>[c.name,c.replyToName]),[['阿余',undefined],['小周','阿余'],['小陈','小周']]);
+ assert.equal(requests,1);
+ db.roleProfiles[key]={...db.roleProfiles[key],momentsAuto:true};
+ assert.equal(api.beRoleMomentReady(role,mask),false);
+ await api.beRoleMomentGenerate(role,mask,{automatic:true});
+ assert.equal(requests,1);
+ db.roleProfiles[key]={momentsAuto:true,moments:[]};
+ assert.equal(api.beRoleMomentReady(role,mask),true);
+ await api.beRoleMomentGenerate(role,mask,{automatic:true});
+ assert.equal(api.beRoleProfileMoments(role,mask).length,0);
+ assert.equal(api.beRoleMomentReady(role,mask),false);
+ assert.equal(writes,2);
+ db.roleProfiles[key]={momentsAuto:true,moments:[]};
+ await api.beRoleMomentGenerate(role,mask,{automatic:true});
+ assert.equal(api.beRoleProfileMoments(role,mask)[0].comments.length,3);
+ assert.equal(api.beRoleMomentReady(role,mask),false);
+ assert.equal(requests,3);
+});

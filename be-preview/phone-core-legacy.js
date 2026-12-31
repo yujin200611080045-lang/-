@@ -1100,19 +1100,149 @@ let beRoleScope=null;
 function beRoleProfileData(c,m){const p=db.roleProfiles?.[pair(c,m)];return p&&typeof p==='object'?p:{}}
 function beRoleProfileMoments(c,m){const p=beRoleProfileData(c,m);return [...(Array.isArray(c.moments)?c.moments:[]),...(Array.isArray(p.moments)?p.moments:[])].filter(x=>x&&typeof x==='object').sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))}
 function beRoleProfileQuestions(c,m){const q=beRoleProfileData(c,m).questions;return Array.isArray(q)?q.filter(x=>x&&typeof x.question==='string'):[]}
+const beMomentDay=24*60*60*1000,beRoleMomentRetry=new Map(),beRoleMomentStatus=new Map();
+let beRoleMomentRunning=null;
+function beRoleMomentReady(c,m,now=Date.now()){
+ const profile=beRoleProfileData(c,m),latest=beRoleProfileMoments(c,m)[0];
+ return profile.momentsAuto===true&&Math.max(
+  Number(profile.momentNextAt)||0,(Date.parse(latest?.createdAt)||0)+beMomentDay
+ )<=now;
+}
+function beRoleMomentPeople(c,m){
+ const core=window.__beCognitive.CognitiveCore,graph=core.phoneSocialGraph(db.cognitiveHub,beCognitiveScope(c,m),c.prompt,m.name);
+ const contacts=new Map();
+ for(const edge of graph.edges){
+  if(edge.status!=='active')continue;
+  const id=edge.from==='self'?edge.to:edge.to==='self'?edge.from:'';
+  if(id&&id!=='peer'&&!contacts.has(id))contacts.set(id,edge);
+ }
+ return graph.people.filter(p=>p.name&&p.name!==m.name&&(contacts.has(p.id)||p.id.startsWith('life:'))).slice(0,20).map(p=>{
+  const edge=contacts.get(p.id);
+  return {id:p.id,name:p.name,context:p.context,relationship:edge?.label??'',detail:String(edge?.note??'').slice(0,150)};
+ });
+}
+function beRoleMomentComments(c,roster,rows,now){
+ const people=new Map([['self',c.name],...roster.map(p=>[p.id,p.name])]);
+ const accepted=new Map(),comments=[];
+ for(const [index,row] of (Array.isArray(rows)?rows:[]).slice(0,8).entries()){
+  const name=people.get(row?.authorId),text=typeof row?.text==='string'?row.text.trim():'';
+  const reply=row?.replyTo==null?null:accepted.get(row.replyTo);
+  if(!name||!text||text.length>180||row.replyTo!=null&&!reply||reply?.authorId===row.authorId||row.authorId==='self'&&!reply)continue;
+  if(comments.some(x=>x.authorId===row.authorId&&x.text===text))continue;
+  const entry={id:uid(),authorId:row.authorId,name,text,createdAt:now,...(reply?{replyTo:reply.id,replyToName:reply.name}:{})};
+  comments.push(entry);accepted.set(index+1,entry);
+ }
+ return comments;
+}
+function beRoleMomentCommentRule(){
+ return '评论只允许使用本轮提供的 NPC id；角色本人用 self，只用于回复。最多八条，按阅读顺序填写，replyTo 为先前评论在数组内从 1 开始的序号，顶层评论填 null。遇到值得接的话，让 NPC 回复另一位 NPC 或由角色本人接话，按他们实际认识的程度和本帖内容展开，不编造新身份，不把私下掌握的信息写进公开评论。没有自然交流可以留空。';
+}
+function beRoleMomentCommentsMarkup(post){
+ const rows=Array.isArray(post.comments)?post.comments:[];
+ if(!rows.length)return '';
+ return '<div class="beMomentComments" aria-label="评论">'+rows.map(r=>'<p><strong>'+esc(r.name||'联系人')+'</strong>'+(r.replyToName?' 回复 <strong>'+esc(r.replyToName)+'</strong>':'')+' <span>'+esc(r.text)+'</span></p>').join('')+'</div>';
+}
+function beRoleMomentRefresh(key){
+ if(view==='rolemoments'&&beRoleScope&&pair({id:beRoleScope.cid},{id:beRoleScope.mid})===key){
+  const top=shell.querySelector('.beRoleScroll')?.scrollTop??0;
+  const topic=$('beRoleMomentForm')?.elements.topic.value??'';
+  beRoleMomentsPage();
+  const field=$('beRoleMomentForm')?.elements.topic;if(field)field.value=topic;
+  const scroll=shell.querySelector('.beRoleScroll');if(scroll)scroll.scrollTop=top;
+ }else if(view==='social'&&socialTab==='moments')beRefreshMoments(shell.querySelector('.socialbody')?.scrollTop??0);
+}
+async function beRoleMomentWrite(c,m,update){
+ return beChatMutation(async()=>{
+  if(!db.cards.includes(c)||!db.masks.includes(m))return false;
+  const key=pair(c,m),old=db.roleProfiles;
+  const next=update(beRoleProfileData(c,m));
+  if(!next)return false;
+  db.roleProfiles={...old,[key]:next};
+  try{await save();return true}
+  catch(error){if(old===undefined)delete db.roleProfiles;else db.roleProfiles=old;throw error}
+ });
+}
+async function beRoleMomentToggle(checked){
+ const target=beRoleTarget();if(!target)return;
+ const {c,m}=target,key=pair(c,m);
+ try{await beRoleMomentWrite(c,m,profile=>({...profile,momentsAuto:checked}));beRoleMomentStatus.delete(key)}
+ catch(error){beRoleMomentStatus.set(key,'设置保存失败，请稍后再试。')}
+ beRoleMomentRefresh(key);
+}
+async function beRoleMomentGenerate(c,m,{automatic=false,topic=''}={}){
+ const key=pair(c,m),preset=beCognitivePreset(c);
+ if(beRoleMomentRunning||experimentBusy({allowPrivateChats:true,ignoreManualReflection:true})||bePrivateChatBusy(key)){
+  if(!automatic){beRoleMomentStatus.set(key,'请等当前操作完成后再试。');beRoleMomentRefresh(key)}
+  return;
+ }
+ if(!preset?.url||!preset.model||automatic&&!beRoleMomentReady(c,m)){
+  if(!automatic){beRoleMomentStatus.set(key,'请先为这个角色配置模型。');beRoleMomentRefresh(key)}
+  return;
+ }
+ // Persist the posting interval on success, and back off on failed automatic attempts.
+ beRoleMomentRunning=key;
+ if(automatic)beRoleMomentRetry.set(key,Date.now()+60*60*1000);
+ beRoleMomentStatus.set(key,'正在准备动态和评论…');
+ beRoleMomentRefresh(key);
+ try{
+  const scope=beCognitiveScope(c,m),core=window.__beCognitive.CognitiveCore,now=new Date(),history=historyFor(c,m);
+  const world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id),topic||'日常 朋友圈',{raw:true});
+  const state=core.view(db.cognitiveHub,scope,c.prompt).state,life=state.personalLife??{},roster=beRoleMomentPeople(c,m);
+  const messages=[
+   {role:'system',content:'为角色的虚构朋友圈写一条公开日常动态及同帖评论。用角色自己的口吻，结合近期生活与人设，可写普通兴趣、见闻或小事。世界书与人设是作者参考，禁止公开私聊、他人隐私、或未公开的关系状态。'+(automatic?'没有想分享的话可返回 {"text":null,"comments":[]}。':'按本次可选话题生成一条可发布动态。')+' 只返回 JSON {"text":"不超过280字","comments":[{"authorId":"NPC编号","replyTo":null,"text":"不超过180字"}]}。'+beRoleMomentCommentRule()},
+   {role:'user',content:JSON.stringify({role:c.name,persona:chatPersonaContext(c,m),voice:languageOriginal(c),world:{before:world.before,after:world.after},clock:timeContext(c,m,now,history,beRoleClock(c,now,history,false,m)),life:{activity:life.activity,events:life.events?.slice(-5)},roster,recent:beRoleProfileMoments(c,m).slice(0,5).map(p=>p.text),topic})}
+  ];
+  const metrics={},raw=await request(preset,messages,'role-moment',beCognitiveExperiment(scope),null,{metrics,silent:true,automatic,taskScope:'role-moment:'+key});
+  if(['length','max_tokens','content_filter','refusal','error','tool_calls'].includes(metrics.finishReason))throw Error('模型未完整返回动态');
+  const output=JSON.parse(String(raw).trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi,''));
+  const text=typeof output?.text==='string'?output.text.trim():'';
+  if(text.length>280||!text&&(!automatic||output?.text!==null))throw Error('模型没有返回可发布的动态');
+  const createdAt=new Date().toISOString(),comments=beRoleMomentComments(c,roster,output.comments,createdAt);
+  let posted=false;
+  const saved=await beRoleMomentWrite(c,m,profile=>{
+   if(automatic&&!beRoleMomentReady(c,m))return null;
+   const duplicate=text&&beRoleProfileMoments(c,m).some(p=>p.text===text);
+   if(!automatic&&duplicate)throw Error('模型返回了已发布过的动态');
+   const momentNextAt=Date.now()+beMomentDay;
+   if(!text||duplicate)return {...profile,momentNextAt};
+   posted=true;
+   const prior=Array.isArray(profile.moments)?profile.moments:[];
+   return {...profile,momentNextAt,moments:[...prior,{id:uid(),text,images:[],comments,createdAt}]};
+  });
+  beRoleMomentStatus.set(key,saved&&posted?'已发布。':saved?'这次没有新动态。':'本次动态未发布。');
+ }catch(error){
+  if(!automatic)beRoleMomentStatus.set(key,'动态未发布。'+(error instanceof SyntaxError?'模型返回的格式无法读取。':String(error.message||'请稍后再试。')));
+  else beRoleMomentStatus.delete(key);
+ }finally{beRoleMomentRunning=null;beRoleMomentRefresh(key)}
+}
+function beRoleMomentTick(){
+ if(beRoleMomentRunning||document.hidden||!window.__beModelBackgroundReady?.(false,true))return;
+ const now=Date.now();
+ const target=socialContacts().find(({c,m})=>{
+  const key=pair(c,m);
+  return (beRoleMomentRetry.get(key)??0)<=now&&beRoleMomentReady(c,m,now)&&!bePrivateChatBusy(key);
+ });
+ if(target)void beRoleMomentGenerate(target.c,target.m,{automatic:true});
+}
+function beOpenRoleMomentFeed(cid){
+ const m=mask();
+ if(!db.cards.some(c=>c.id===cid))return;
+ beRoleScope={cid,mid:m.id};openApp('rolemoments');
+}
 function beRoleProfilePrompt(c,m){
+ const canPost=beRoleMomentReady(c,m),roster=canPost?beRoleMomentPeople(c,m):[];
  const p=beRoleProfileData(c,m),questions=beRoleProfileQuestions(c,m),waiting=questions.filter(x=>!x.answer).slice(0,5).map(x=>({id:x.id,question:x.question})),posts=beRoleProfileMoments(c,m).slice(0,5).map(x=>x.text||'');
- return '\n【角色个人空间】你有自己的公开主页、个性签名、朋友圈和匿名问答。若你自然地想更新主页，可在原有JSON额外添加可选对象 profileUpdate，包含以下任意字段：signature（签名，最多80字）；moment（愿意公开发布的一条动态，最多280字）；answer（对象{id,answer}，只回答下方实际待回答匿名问题的id，答案最多280字）；visitorQA（对象{question,answer}，一位未具名来访者可能留下的问题及你愿公开的回答，问题最多120字，答案最多280字）。根据自己的新见闻、心情和表达欲主动选择是否更新，不冒用具体身份或把未知的他人行为当成事实，不要公开私人聊天内容、隐私或心声；这些字段是主页内容，不复制进 reply，不让对方在聊天中收到通知。没有意愿时省略 profileUpdate。'+
+ return '\n【角色个人空间】你有自己的公开主页、个性签名、朋友圈和匿名问答。若你自然地想更新主页，可在原有JSON额外添加可选对象 profileUpdate，包含以下任意字段：signature（签名，最多80字）；'+(canPost?'moment（愿意公开发布的一条动态，最多280字）；momentComments（该帖评论数组，每条含 authorId、replyTo、text）。'+beRoleMomentCommentRule()+' 可选 NPC：'+JSON.stringify(roster)+'。':'自动发帖未开启或尚未到下次发帖时间，省略 moment。')+' answer（对象{id,answer}，只回答下方实际待回答匿名问题的id，答案最多280字）；visitorQA（对象{question,answer}，一位未具名来访者可能留下的问题及你愿公开的回答，问题最多120字，答案最多280字）。根据自己的新见闻、心情和表达欲主动选择是否更新，不冒用具体身份或把未知的他人行为当成事实，不要公开私人聊天内容、隐私或心声；这些字段是主页内容，不复制进 reply，不让对方在聊天中收到通知。没有意愿时省略 profileUpdate。'+
  '\n当前公开签名：'+JSON.stringify(p.signature||c.signature||'')+'\n最近公开动态：'+JSON.stringify(posts)+'\n待回答匿名问题：'+JSON.stringify(waiting)+'\n近期公开问答：'+JSON.stringify(questions.filter(x=>x.answer).slice(-5).map(x=>({question:x.question,answer:x.answer})));
 }
 function beRoleProfileUpdate(c,m,update,now){
  if(!update||typeof update!=='object'||Array.isArray(update))return null;
  const old=beRoleProfileData(c,m),next={...old},val=(v,max)=>typeof v==='string'&&v.trim()&&v.trim().length<=max?v.trim():null;
  let changed=false;
- const signature=val(update.signature,80),moment=val(update.moment,280);
+ const signature=val(update.signature,80),moment=beRoleMomentRunning!==pair(c,m)&&beRoleMomentReady(c,m)?val(update.moment,280):null;
  if(signature&&signature!==(old.signature||c.signature||'')){next.signature=signature;changed=true}
  const moments=beRoleProfileMoments(c,m);
- if(moment&&!moments.some(x=>x.text===moment)){next.moments=[...(Array.isArray(old.moments)?old.moments:[]),{id:uid(),text:moment,images:[],createdAt:now}];changed=true}
+ if(moment&&!moments.some(x=>x.text===moment)){next.moments=[...(Array.isArray(old.moments)?old.moments:[]),{id:uid(),text:moment,images:[],comments:beRoleMomentComments(c,beRoleMomentPeople(c,m),update.momentComments,now),createdAt:now}];next.momentNextAt=Date.now()+beMomentDay;changed=true}
  let questions=beRoleProfileQuestions(c,m).slice();
  const answer=val(update.answer?.answer,280),id=update.answer?.id;
  if(answer&&typeof id==='string'&&questions.some(x=>x.id===id&&!x.answer)){questions=questions.map(x=>x.id===id?{...x,answer,answeredAt:now}:x);changed=true}
@@ -1145,8 +1275,13 @@ function beRoleProfilePage(){
  const track=$('beRoleIdentity');if(track)beMountWindAvatars(track);
 }
 function beRoleMomentsPage(){
- const t=beRoleTarget();if(!t){beRoleBack();return}const {c,m}=t,posts=beRoleProfileMoments(c,m);
- beRoleFrame(c.name+'的朋友圈','<section class="beRoleFeed"><header class="beAnonymousTitle"><div><small>PERSONAL / MOMENTS</small><h2>朋友圈</h2></div><span>'+posts.length+' 条</span></header>'+(posts.length?posts.map(p=>'<article class="beAnonymousCard">'+(p.text?'<p class="beAnonymousQuestion">'+esc(p.text)+'</p>':'')+momentPhotoMarkup(p)+'<div class="beAnonymousMeta"><time>'+esc(momentDate(p.createdAt))+'</time></div></article>').join(''):'<div class="beAnonymousEmpty"><span>♡</span><p>还没有发布动态</p><small>角色可能在日常互动后自主更新。</small></div>')+'</section>',true);
+ const target=beRoleTarget();if(!target){beRoleBack();return}
+ const {c,m,p}=target,key=pair(c,m),posts=beRoleProfileMoments(c,m);
+ const controls='<form id="beRoleMomentForm" class="beAnonymousCard beRoleMomentControls"><label><input name="automatic" type="checkbox" '+(p.momentsAuto===true?'checked':'')+'> 自动发朋友圈</label><small>小手机打开时检查，每个角色每天最多尝试发布一条自动动态。</small><label>话题（可选）<input name="topic" type="text" maxlength="120" placeholder="留空由角色决定"></label><button type="submit" '+(beRoleMomentRunning===key?'disabled':'')+'>让角色发一条</button><small role="status">'+esc(beRoleMomentStatus.get(key)||'')+'</small></form>';
+ beRoleFrame(c.name+'的朋友圈','<section class="beRoleFeed">'+controls+(posts.length?posts.map(post=>'<article class="beAnonymousCard">'+(post.text?'<p class="beAnonymousQuestion">'+esc(post.text)+'</p>':'')+momentPhotoMarkup(post)+'<div class="beAnonymousMeta"><time>'+esc(momentDate(post.createdAt))+'</time></div>'+beRoleMomentCommentsMarkup(post)+'</article>').join(''):'<div class="beAnonymousEmpty"><p>还没有发布动态</p></div>')+'</section>',true);
+ const form=$('beRoleMomentForm');
+ form.elements.automatic.onchange=event=>void beRoleMomentToggle(event.currentTarget.checked);
+ form.onsubmit=event=>{event.preventDefault();void beRoleMomentGenerate(c,m,{topic:form.elements.topic.value.trim().slice(0,120)})};
 }
 function beRoleAnonymousPage(){
  const t=beRoleTarget();if(!t){beRoleBack();return}const {c,m}=t,rows=beRoleProfileQuestions(c,m).slice().reverse();
@@ -1205,7 +1340,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.932',
+      '导航栏位置检测 · V0.10.1.933',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -1334,9 +1469,11 @@ function beMixedMomentRows(m){
 }
 function beMixedMomentsFeed(m){
  const rows=beMixedMomentRows(m);
- if(!rows.length)return '<div class="socialempty">暂无朋友圈动态</div>';
- return '<div class="momentsfeed beMixedMoments"><section class="momentregular">'+rows.map(({post:p,owner,self})=>
- '<article class="momentpost beMixedMoment">'+avatarMarkup(owner)+'<div class="momentpostbody"><div class="momentauthor">'+esc(owner.name)+'</div>'+(p.text?'<p class="momenttext">'+esc(p.text)+'</p>':'')+momentPhotoMarkup(p)+'<div class="momentmeta"><time datetime="'+esc(p.createdAt)+'">'+esc(momentDate(p.createdAt))+'</time>'+(self?'<button class="momentmore" data-post="'+esc(p.id)+'" aria-label="动态操作" onclick="openMomentMenu(this.dataset.post)">···</button>':'')+'</div></div></article>').join('')+'</section></div>';
+ const contacts=socialContacts();
+ const picker=contacts.length?'<div class="beRoleMomentPicker"><select aria-label="角色朋友圈" onchange="if(this.value)beOpenRoleMomentFeed(this.value)"><option value="">角色朋友圈</option>'+contacts.map(({c})=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select></div>':'';
+ if(!rows.length)return picker+'<div class="socialempty">暂无朋友圈动态</div>';
+ return picker+'<div class="momentsfeed beMixedMoments"><section class="momentregular">'+rows.map(({post:p,owner,self})=>
+ '<article class="momentpost beMixedMoment">'+avatarMarkup(owner)+'<div class="momentpostbody"><div class="momentauthor">'+esc(owner.name)+'</div>'+(p.text?'<p class="momenttext">'+esc(p.text)+'</p>':'')+momentPhotoMarkup(p)+'<div class="momentmeta"><time datetime="'+esc(p.createdAt)+'">'+esc(momentDate(p.createdAt))+'</time>'+(self?'<button class="momentmore" data-post="'+esc(p.id)+'" aria-label="动态操作" onclick="openMomentMenu(this.dataset.post)">···</button>':'')+ '</div>'+(self?'':beRoleMomentCommentsMarkup(p))+'</div></article>').join('')+'</section></div>';
 }
 function beMyMomentsEntry(){
  return '<section class="beAnonymous beAnonymousEntry beMyMomentsEntry"><button type="button" class="beAnonymousTitle" onclick="openApp(\'mymoments\')" aria-label="进入我的朋友圈"><div><small>PERSONAL / MOMENTS</small><h2>朋友圈</h2></div><span>♡ ›</span></button></section>';
@@ -5491,7 +5628,7 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null,expand=false
   const basePrompt=beOfflineBuildPrompt(c,m,thread,{reroll,lengthReference:expected,chapterId:expected?.id,chapterTime:expected?.time,captureCognition:v=>{cognitiveContext=v},captureQualityEvidence:v=>{qualityEvidence=v}}),commitCognition=!!cognitiveContext;
   const modelPreset=beCognitivePreset(c),writingPreset=api.resolveOfflinePreset(db.offlinePresets,thread.presetId);
   const prompt=expand?api.offlineExpansionPrompt(basePrompt,expected,thread.range):basePrompt;
-  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.932',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
+  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.933',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
   beOfflineRememberPrompt(key,prompt,traceLabel);
   const metrics={},raw=await request(modelPreset,prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,silent:true,offlineOutputLimit:thread.outputLimit,offlineMaxWords:thread.range.max,taskScope:'offline-longform:'+key});
   const result=api.offlineLocalResult(raw,thread.range,metrics.finishReason,{commitCognition});
@@ -5930,6 +6067,7 @@ function beReflectionTick(){
  const target=['offlinechat','offlinesettings'].includes(view)?beOfflineTarget():null,c=target?.c??card(),m=target?.m??mask();
 
 
+ beRoleMomentTick();
  beRunDueOfflineSummaries(c,m,target);
  void coupleAutoTick().catch(error=>console.warn('情侣空间自主任务',error));
 }
@@ -6188,7 +6326,7 @@ function beChatFunctionPrompt(c,m){
  else if(coupleOpeningAllowed(c,m))out.push('确实想邀请对方开通情侣空间，可在 reply 末尾另起一行 [[COUPLE_INVITE]]。');
  if(availableLinked)out.push('情侣空间自动授权绑定面具的聊天 APP 账号互通，可选择 linked 自主查看消息、联系人、群聊、朋友圈和聊天个人资料，切换或退出对方账号，无需再次确认；不涉及其他手机 APP。');
  const pendingQA=beRoleProfileQuestions(c,m).filter(q=>!q.answer).length;
- out.push('个人主页：可发朋友圈、改签名、访问问答；简单更新可填 profileUpdate:{signature:"签名",moment:"动态"}；不公开私人聊天、心声或隐私。需要记录或详细操作时选 profile。'+(pendingQA?'有 '+pendingQA+' 个待回答匿名问题，可自行选择是否查看。':''));
+ out.push('个人主页：可发朋友圈、改签名、访问问答；简单更新可填 profileUpdate:{signature:"签名"}；不公开私人聊天、心声或隐私。需要记录或详细操作时选 profile。'+(pendingQA?'有 '+pendingQA+' 个待回答匿名问题，可自行选择是否查看。':''));
  out.push('对方个人空间：可直接用 anonymousQuestion 留下自己的匿名问题，或选 anonymous 查阅公开问答及自己已经问过的问题；不在聊天中透露匿名身份。');
  const catalog=beRoleCreativeEnabled(c)&&!beCreativeBusy?beCreativeShareCatalog(c,m):null;
  const canCreate=!!catalog&&((m.creativeWorks||[]).length<30||catalog.length>0);
@@ -7314,7 +7452,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.932'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.933'});
 }
 function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
