@@ -40,8 +40,8 @@ test('duplicate and missing cognition do not produce another chat API request',a
 
 import vm from 'node:vm';
 import * as M from './memory-summary.mjs';
-const reflectionSource=()=>{const html=readPhoneSource();return html.slice(html.indexOf('async function beReflectCognition('),html.indexOf('// Fair and bounded discovery'))};
-function jointFixture({badMemory=false,badReflection=false,badSave=false,chatDuring=false,chatBefore=false,editSource=false}={}){
+const reflectionSource=()=>{const html=readPhoneSource();return html.slice(html.indexOf('const beReflectionRetries='),html.indexOf('let beReflectionStatusCache'))+html.slice(html.indexOf('async function beReflectCognition('),html.indexOf('// Fair and bounded discovery'))};
+function jointFixture({omitCoverage=false,badMemory=false,badReflection=false,badSave=false,chatDuring=false,chatBefore=false,editSource=false}={}){
  const c={id:'r',prompt:'角色'},m={id:'m',prompt:''},key=JSON.stringify(['r','m']),scope={roleId:'r',maskId:'m',branchId:key};
  const branchKey=JSON.stringify(['r','m',key]);
  const event={id:'e',source:'chat'};
@@ -56,7 +56,7 @@ function jointFixture({badMemory=false,badReflection=false,badSave=false,chatDur
   assert.equal(messages.filter(r=>r.role==='system').length,1);
   if(chatDuring){box.beChatJobs.set(key,{});db.cognitiveHub={...db.cognitiveHub,version:2,branches:{[branchKey]:{...initialBranch,version:2}}};localRows.push({id:'new-user',role:'user',content:'新消息'})}
   if(editSource)localRows[0].content='已修改原文';
-  return JSON.stringify({...(!badReflection?{summary:'成功'}:{}),memory_archive:[{start:badMemory?start+1:start,end,text:'我记得我们的日常。'}]});
+  return JSON.stringify({...(!badReflection?{summary:'成功',reviewed_event_ids:omitCoverage?[]:['e'],memory_candidates:[],social_edges:[]}:{}),memory_archive:[{start:badMemory?start+1:start,end,text:'我记得我们的日常。'}]});
  },console};
  if(chatBefore)box.beChatJobs.set(key,{});
  const run=vm.runInNewContext(reflectionSource()+'\nbeReflectCognition',box);
@@ -73,4 +73,11 @@ test('same-role chat before and during archive does not discard unchanged histor
  const inFlight=jointFixture({chatDuring:true});await inFlight.run();assert.equal(inFlight.db.cognitiveHub.version,2);assert.ok(inFlight.db.memorySummaries[inFlight.key].length);assert.equal(inFlight.calls,1);
  const before=jointFixture({chatBefore:true});await before.run();assert.equal(before.db.cognitiveHub.version,1); // An active chat alone does not invalidate unchanged evidence.assert.ok(before.db.memorySummaries[before.key].length);
  const edited=jointFixture({editSource:true});await edited.run();assert.equal(edited.db.memorySummaries[edited.key],undefined);assert.equal(edited.db.cognitiveHub.version,1);
+});
+
+test('missing event coverage keeps the valid archive without consuming reflection sources',async()=>{
+ const fixture=jointFixture({omitCoverage:true});
+ await assert.rejects(fixture.run(),/漏处理/);
+ assert.equal(fixture.db.cognitiveHub.version,0);
+ assert.ok(fixture.db.memorySummaries[fixture.key].length);
 });
