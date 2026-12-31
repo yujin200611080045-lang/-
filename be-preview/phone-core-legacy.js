@@ -1446,7 +1446,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.967',
+      '导航栏位置检测 · V0.10.1.968',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -5828,7 +5828,7 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null,expand=false
   const basePrompt=beOfflineBuildPrompt(c,m,thread,{reroll,wordingState,lengthReference:expected,chapterId:expected?.id,chapterTime:expected?.time,captureCognition:v=>{cognitiveContext=v},captureQualityEvidence:v=>{qualityEvidence=v}}),commitCognition=!!cognitiveContext;
   const modelPreset=beCognitivePreset(c),writingPreset=api.resolveOfflinePreset(db.offlinePresets,thread.presetId);
   const prompt=expand?api.offlineExpansionPrompt(basePrompt,expected,thread.range):basePrompt;
-  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.967',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
+  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.968',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
   beOfflineRememberPrompt(key,prompt,traceLabel);
   const metrics={},raw=await request(modelPreset,prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,effort:beThinkingSettings('offline',c).effort,silent:true,offlineOutputLimit:thread.outputLimit,offlineMaxWords:thread.range.max,taskScope:'offline-longform:'+key});
   const result=api.offlineLocalResult(raw,thread.range,metrics.finishReason,{commitCognition});
@@ -6468,7 +6468,7 @@ function beChatTimeAnchor(rows,clock,core){
    const thinking=role?{...beThinkingSettings('online',role,turn?.inputs?.thinking)}:{};
    const coverage={...cog.replyCoverage,thinkingGuide:thinking.guide};
    const inspector=beTurnInspectors.get(metrics);if(inspector)inspector.guide=thinking.guide??core.onlineThinkingGuide;
-   const features=[role?.selfieEnabled&&window.__beImageService?.ready()?'\n可自主发自拍。仅当你想分享或愿意回应索照时，在回复 JSON 顶层与 reply 并列加 "selfie":"具体画面描述"，其余省略。按人设外貌、当下穿着地点与心情，自由选择前置、对镜、侧脸、俯拍、仰拍、局部、全身等任意构图，不重复套用。仅写可见画面，不含隐私资料。reply 保留自然文字，勿模拟附件或声称已发。':'',role&&owner?beAlbumOffer(role,owner,coverage.replay):''].filter(Boolean).join('\n');
+   const features=[role?.selfieEnabled&&window.__beImageService?.ready()?'\n可自主发自拍。仅当你想分享或愿意回应索照时，'+(n3?'在顶层 actions 数组加 {type:"selfie",description:"具体画面描述"}。':'在回复 JSON 顶层与 reply 并列加 "selfie":"具体画面描述"，其余省略。')+'按人设外貌、当下穿着地点与心情，自由选择前置、对镜、侧脸、俯拍、仰拍、局部、全身等任意构图，不重复套用。仅写可见画面，不含隐私资料。reply 保留自然文字，勿模拟附件或声称已发。':'',role&&owner?beAlbumOffer(role,owner,coverage.replay):''].filter(Boolean).join('\n');
 
    return {core,workFacts,thinking,coverage,features,searchAllowed:n3&&beSearchAvailable(p,role)};
  }
@@ -6606,23 +6606,26 @@ const coupleLabels={pending:'等待回应',active:'已开通',declined:'已拒�
 // The character chooses a capability; message keywords never decide which app can be used.
 function beCreativeCapabilityGuide(){return '文件与造物：你可以发送普通生活资料（成绩单、课表、清单、工作文件等），也可以创作真正独立运行、可保存进度的游戏。实际保存后以可点击附件分享，普通文件进入接收文件，游戏进入游戏 APP 的造物分类。生活文件无需艺术创作动机，未知事实不要编造。可选专项音乐引擎：根据自己的旋律、和弦、节奏和编曲构思创作可播放的原创 Demo（真实 WAV/MIDI，非真人演唱）；可制作歌词、诗歌、小说连载、随笔、研究笔记和 TXT、Markdown、CSV 文稿文件；自由HTML支持书信、工具、图鉴、互动叙事和原创小游戏；另有内置档案推理引擎（Type Help 式）：玩家从起始档案里的日期、编号、名字等线索交叉推理，主动输入组合检索词，逐步发现隐藏档案；可自由探索、自动揭晓或按作品需要回答问题。引擎负责检索、解锁、提示、存档及可选答案验证，你决定原创故事、线索、规则、审美和难度。它不等于聊天中出题让对方选ABC，也不需要你亲自编写引擎代码。仅在有创作意愿时选用，其他作品形式同样可用，不默认解谜或送礼。';}
 function beChatFunctionPrompt(c,m){
+ const n3=naturalExperimentId(c)==='N3';
+ const action=(type,legacy)=>n3?'actions 中加入 '+JSON.stringify({type}):legacy;
  const clue=beCommissionDelivery(c,m,'chat');
  const space=coupleState(c,m),linked=window.__beLinkedAccounts?.linkedState(space);
  const availableLinked=space?.status==='active'&&linked?.status==='active'&&beOffstagePairs().some(p=>p.cid===c.id&&p.mid===m.id);
  const spaceCommission=beCommissionDelivery(c,m,'space'),out=[clue,spaceCommission,window.__beHealthApp?.periodContext(window.__beHealthApp.account,m.id,c.id)].filter(Boolean);
   if(spaceCommission)out.push('若选择在情侣空间实现上述安排，可用现有 COUPLE_ACTION post 操作直接提交完整 caption，或通过 phoneAction 申请 space；不要把私人安排复制到聊天回复。');
  if(space?.status==='active')out.push('情侣空间已开通：可分享餐食、日常、照片，编辑自己的分享，自主设置或修改纪念日，照顾宠物。简单餐食分享可直接在 reply 末尾另起一行 [[MEAL_SHARE:{"share":true,"caption":"自然感受","imagePrompt":"餐食照片描述","food":"餐食名称"}]]；需要空间记录、宠物或其他操作时选择 space。');
- else if(space?.status==='pending'&&space.inviter==='user'&&!coupleOpeningAllowed(c,m))out.push('对方的情侣空间邀请待回应，当前关系尚未确认可以开通。按人设和已有相处自然回应，可问清意思、暂缓或明确拒绝。好奇、期待、暗恋和收到邀请本身不能代替双方的决定。不要声称已经接受、开通或成为恋人。明确拒绝时可使用 [[COUPLE_DECLINE]]。');
- else if(space?.status==='pending')out.push(space.inviter==='user'?'对方的情侣空间邀请待回应。先独立判断是否愿意开放空间及账号互通，可暂不操作。实际接受或拒绝时可在 reply 末尾另起一行 [[COUPLE_ACCEPT]] 或 [[COUPLE_DECLINE]]。':'自己的情侣空间邀请待回应：确实想撤回可在 reply 末尾另起一行 [[COUPLE_CANCEL]]。');
- else if(coupleOpeningAllowed(c,m))out.push('确实想邀请对方开通情侣空间，可在 reply 末尾另起一行 [[COUPLE_INVITE]]。');
+ else if(space?.status==='pending'&&space.inviter==='user'&&!coupleOpeningAllowed(c,m))out.push('对方的情侣空间邀请待回应，当前关系尚未确认可以开通。按人设和已有相处自然回应，可问清意思、暂缓或明确拒绝。好奇、期待、暗恋和收到邀请本身不能代替双方的决定。不要声称已经接受、开通或成为恋人。明确拒绝时'+action('couple_decline','可使用 [[COUPLE_DECLINE]]')+'。');
+ else if(space?.status==='pending')out.push(space.inviter==='user'?'对方的情侣空间邀请待回应。先独立判断是否愿意开放空间及账号互通，可暂不操作。实际接受或拒绝时'+action('couple_accept','可在 reply 末尾另起一行 [[COUPLE_ACCEPT]]')+' 或 '+action('couple_decline','[[COUPLE_DECLINE]]')+'。':'自己的情侣空间邀请待回应：确实想撤回时'+action('couple_cancel','可在 reply 末尾另起一行 [[COUPLE_CANCEL]]')+'。');
+ else if(coupleOpeningAllowed(c,m))out.push('确实想邀请对方开通情侣空间，则'+action('couple_invite','可在 reply 末尾另起一行 [[COUPLE_INVITE]]')+'。');
  if(availableLinked)out.push('情侣空间自动授权绑定面具的聊天 APP 账号互通，可选择 linked 自主查看消息、联系人、群聊、朋友圈和聊天个人资料，切换或退出对方账号，无需再次确认；不涉及其他手机 APP。');
  const pendingQA=beRoleProfileQuestions(c,m).filter(q=>!q.answer).length;
- out.push('profile 可发朋友圈、改签名、查看问答，直接改签名用 profileUpdate:{signature:"签名"}。anonymous 可查公开问答，直接匿名提问用 anonymousQuestion，不泄露身份和私聊。'+(pendingQA?'待答 '+pendingQA+' 条。':''));
+ out.push((n3?'profile 可发朋友圈、改签名、查看问答。直接改签名用 actions 项 {type:"profile_signature",signature:"签名"}。anonymous 可查公开问答，匿名提问用 actions 项 {type:"anonymous_question",question:"问题"}，不泄露身份和私聊。':'profile 可发朋友圈、改签名、查看问答，直接改签名用 profileUpdate:{signature:"签名"}。anonymous 可查公开问答，直接匿名提问用 anonymousQuestion，不泄露身份和私聊。')+(pendingQA?'待答 '+pendingQA+' 条。':''));
  const catalog=beRoleCreativeEnabled(c)&&!beCreativeBusy?beCreativeShareCatalog(c,m):null;
  const canCreate=!!catalog&&((m.creativeWorks||[]).length<30||catalog.length>0);
  if(canCreate)out.push(beCreativeCapabilityGuide()+' 可自主创作。新作填 phoneAction:{app:"creative",action:"create",intent:"具体构思"}，音乐另加 format:"music"。重发旧作填 {app:"creative",action:"share",workId:"实际ID"}，说明是旧作，私人草稿仅本人愿意才分享。reply 不模拟附件或声称已发。可用目录：'+JSON.stringify(catalog));
  else out.push('造物不可用。');
- out.push(beCall?'已有通话，不重复发起。':'想打电话时，在 reply 末尾另起一行 [VOICE_CALL]。');
+ out.push(beCall?'已有通话，不重复发起。':'想打电话时，'+action('voice_call','在 reply 末尾另起一行 [VOICE_CALL]')+'。');
+ if(n3)out.unshift('支持 actions 的操作放在顶层 actions 数组，每项使用 type，没操作省略。正文不写这些操作的旧标记。');
  return '\n【可选手机操作】可主动使用。需详情时顶层填 phoneAction:{app:"'+['profile','anonymous',space?.status==='active'&&'space',availableLinked&&'linked',canCreate&&'creative'].filter(Boolean).join('|')+'",intent:"具体意愿"}。只选一项，申请不代表完成。已直接操作勿重复申请。\n'+out.join('\n');
 }
 function beCreativeShareHint(reply){
@@ -7768,7 +7771,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.967'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.968'});
 }
 function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}

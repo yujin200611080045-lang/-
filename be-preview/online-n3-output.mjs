@@ -1,3 +1,4 @@
+import {adaptOnlineActions} from './online-n3-actions.mjs?v=1';
 import {distinctUnspoken,validateWording,wordingInstruction} from './online-n3.mjs?v=4';
 
 export function outputGuide(rules){
@@ -52,5 +53,5 @@ export function checkOutput(envelope,rules,latest,clean=x=>x){
  delete out.innerVoiceZh;delete out.unspokenWordsZh;
  if(innerVoiceZh)out.innerVoiceZh=innerVoiceZh;
  if(unspokenWordsZh)out.unspokenWordsZh=unspokenWordsZh;
- return out;
+ return adaptOnlineActions(out);
 }
