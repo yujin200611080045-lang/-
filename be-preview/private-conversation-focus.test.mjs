@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {voiceHabitCue,reciprocalConversationCue,conversationFocus,dialogueEvidence,associativeRecall,prioritizeRecallDate} from './cognitive-core.mjs';
+import {CognitiveCore as Core,personalDisclosureCue,voiceHabitCue,reciprocalConversationCue,conversationFocus,dialogueEvidence,associativeRecall,prioritizeRecallDate} from './cognitive-core.mjs';
 test('private focus respects speakers, time, edits and topic boundaries',()=>{
  const history=[],events=[];
  const add=(actor,text,voice='',time='2026-01-01')=>{
@@ -78,4 +78,33 @@ test('private conversation allows curiosity and only flags recurring patterns',(
  assert.equal(voiceHabitCue(repeated,{persona:'喜欢音乐'}),'');
  assert.match(voiceHabitCue(repeated,{language:'不要连续用语气词'}),/语气词/);
  assert.equal(voiceHabitCue(detail,{language:'不要连续用语气词'}),'');
+});
+
+test('private chat can share a recent perspective without replaying narration',()=>{
+ const perception='这次排练弹错了三回，我倒有点喜欢第二次错出来的和弦';
+ const event={id:'p',time:'2026-12-30',source:'offstage',offstage:{perception,perceptionVersion:1,summary:'第三人称日程复述'},observed:[{actor:'role',kind:'offstage-perception',text:perception}]};
+ const branch={history:[{eventId:'p',applied:true}],events:[event]};
+ const run=(query,messages=[{role:'user',content:query}],when='2026-12-31')=>personalDisclosureCue(branch,messages,query,when);
+ assert.match(run('最近排练和弦还顺利吗'),/喜欢第二次/);
+ assert.match(run('最近有什么趣事'),/喜欢第二次/);
+ assert.doesNotMatch(run('最近有什么趣事'),/第三人称日程复述/);
+ assert.equal(run('我买了蛋糕'),'');
+ assert.equal(run('别提排练和弦了'),'');
+ assert.equal(run('晚安'),'');
+ assert.equal(run('最近有什么趣事',[{role:'assistant',content:perception},{role:'user',content:'最近有什么趣事'}]),'');
+ assert.equal(run('最近有什么趣事',[],'2026-12-29'),'');
+ assert.equal(run('最近有什么趣事',[],'2027-01-08'),'');
+ const scope={roleId:'r',maskId:'m',branchId:'dialogue'};
+ const hub=Core.enable({},scope,true);
+ const key=JSON.stringify(['r','m','dialogue']);
+ Object.assign(hub.branches[key],branch);
+ const messages=[{role:'user',content:'最近有什么趣事'}];
+ const prepared=Core.prepare(hub,scope,messages[0].content,'2026-12-31',undefined,{persona:'音乐学生',liveReply:true});
+ for(const layout of ['single-v1','layered-v1']){
+  const coverage={layout,baseVariant:'N2-cn-v1'};
+  assert.match(Core.replyPrompt(prepared,coverage,messages,messages[0].content).stateBlock,/喜欢第二次/);
+  assert.doesNotMatch(Core.replyPrompt(prepared,{...coverage,sharingEnabled:false},messages,messages[0].content).stateBlock,/自己经历里的一个细节/);
+ }
+ branch.history[0].invalidated=true;
+ assert.equal(run('最近有什么趣事'),'');
 });
