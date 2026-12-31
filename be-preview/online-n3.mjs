@@ -41,3 +41,77 @@ export function assemble(base,coverage,state,features){
  const system=coverage.layout==='single-v1'?[parts.join('\n\n')]:[parts[0],parts.slice(1).join('\n\n')];
  return [...system.map(content=>({role:'system',content})),...history];
 }
+
+export const defaultBannedPhrases=Object.freeze(['听你这么说','听到你这么说','被你这么一说','我心里一下子','心里软了一块','心脏漏跳了一拍','心尖一颤']);
+export const wordingFields=Object.freeze({reply:'正文',innerVoice:'心声',unspokenWords:'未说出口的话'});
+const wordingKey='be-online-wording-v1';
+
+export function phraseLines(value){
+ return [...new Set(String(value??'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];
+}
+
+export function readWording(storage){
+ try{
+  const value=JSON.parse(storage.getItem(wordingKey));
+  return value&&typeof value==='object'&&!Array.isArray(value)?value:{};
+ }catch{return {}}
+}
+
+export function saveWording(storage,roleId,maskId,draft){
+ const state=readWording(storage),key=JSON.stringify([roleId,maskId]);
+ const groups=Object.fromEntries(Object.keys(wordingFields).map(field=>[field,phraseLines(draft[field])]));
+ const shared=phraseLines(draft.shared);
+ const exceptions=phraseLines(draft.exceptions);
+ for(const phrases of [shared,exceptions,...Object.values(groups)]){
+  if(phrases.length>30||phrases.some(p=>p.length>48))throw Error('每栏最多 30 条，每条最多 48 字');
+ }
+ storage.setItem(wordingKey,JSON.stringify({shared,scopes:{...state.scopes,[key]:{...groups,exceptions,defaults:draft.defaults!==false}}}));
+}
+
+export function wordingFor(state,roleId,maskId){
+ const local=state.scopes?.[JSON.stringify([roleId,maskId])]??{};
+ const strings=value=>Array.isArray(value)?value.filter(v=>typeof v==='string'&&v.trim()):[];
+ const allowed=new Set(strings(local.exceptions));
+ const shared=[...(local.defaults===false?[]:defaultBannedPhrases),...strings(state.shared)];
+ return Object.fromEntries(Object.keys(wordingFields).map(field=>[field,[...new Set([...shared,...strings(local[field])])].filter(p=>!allowed.has(p))]));
+}
+
+export function wordingInstruction(rules){
+ const groups=Object.entries(rules).filter(([,phrases])=>phrases.length);
+ if(!groups.length)return '';
+ const common=groups.length===3?groups[0][1].filter(p=>groups.every(([,items])=>items.includes(p))):[];
+ const lines=common.length?['全部：'+common.join('、')]:[];
+ for(const [field,phrases] of groups){
+  const own=phrases.filter(p=>!common.includes(p));
+  if(own.length)lines.push(wordingFields[field]+'：'+own.join('、'));
+ }
+ return '\n【禁用表达】下列原样短语不得出现在相应字段的自写措辞中，引用对方原话除外。\n'+lines.join('\n');
+}
+
+function visibleWording(value){
+ // Ignore only recognized transport markers. Keep ordinary bracketed dialogue.
+ return String(value??'').replace(/\[\[(?:COUPLE_[A-Z_]+|MEAL_SHARE|LINK_[A-Z_]+)(?::[^\n]*?)?\]\]|\[(?:VOICE_CALL|表情包)\]/g,'');
+}
+
+export function validateWording(envelope,rules,latest=''){
+ const quoted=new Set();
+ for(const match of String(latest??'').matchAll(/「([^」\n]+)」|“([^”\n]+)”|"([^"\n]+)"/g))quoted.add(match[1]??match[2]??match[3]);
+ for(const [field,phrases] of Object.entries(rules)){
+  const visible=visibleWording(envelope?.[field]).replace(/「([^」\n]+)」|“([^”\n]+)”|"([^"\n]+)"/g,(whole,a,b,c)=>{
+   const exact=a??b??c;
+   return quoted.has(exact)||String(latest??'').split('\n').some(line=>line.trim()===exact)?' ':whole;
+  });
+  const hit=phrases.find(phrase=>visible.includes(phrase));
+  if(hit)throw Error(wordingFields[field]+'命中禁用表达「'+hit+'」，本轮回复未发送，请手动重试');
+ }
+}
+
+export function distinctUnspoken(envelope){
+ if(typeof envelope?.unspokenWords!=='string')return envelope;
+ const normalize=s=>String(s??'').replace(/[\s\p{P}]/gu,'');
+ const unsaid=normalize(envelope.unspokenWords);
+ const sent=[envelope.innerVoice,envelope.reply,...String(envelope.reply??'').split('\n')];
+ if(unsaid&&!sent.some(text=>normalize(text)===unsaid))return envelope;
+ const {unspokenWords,unspokenWordsZh,...rest}=envelope;
+ return rest;
+}

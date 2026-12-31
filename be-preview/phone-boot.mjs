@@ -1,4 +1,4 @@
-import * as onlineN3 from './online-n3.mjs?v=1';
+import * as onlineN3 from './online-n3.mjs?v=2';
 import {createX} from './phone-x.mjs?v=4';
 import * as healthApp from './phone-health.mjs?v=2';
 import * as chatRows from './phone-chat-rows.mjs?v=5';
@@ -39,7 +39,7 @@ import * as roleLife from './role-life.mjs?v=3';
 import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport} from './cognitive-export.mjs?v=9';
 import * as memorySummary from './memory-summary.mjs?v=13';
 import {initializationMessages} from './cognitive-initialization.mjs?v=9';
-import {CognitiveCore,acknowledgementCue,sharingInvitation,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=187';
+import {CognitiveCore,acknowledgementCue,sharingInvitation,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=188';
 import * as chatContrast from './chat-contrast.mjs?v=17';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
@@ -501,7 +501,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=956',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=957',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);
