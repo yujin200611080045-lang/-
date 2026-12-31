@@ -46,7 +46,7 @@ test('conversation saturation and cognition retain emotional autonomy without in
 
 test('sticker subject is the sender and image text is pragmatic rather than a literal proposition',()=>{const p=render({id:'a',name:'甲'},{});for(const term of ['发送者借用的表情与情绪载体','默认不是独立存在的对话参与者','不必判定字面命题的真假','不能反向断定发送者没有相应意愿']){assert.ok(p.includes(term),term);assert.ok(h.includes(term),term)}assert.ok(h.includes('图中形象是发送者的情绪载体，不是独立参与者'));assert.ok(p.includes('首次线上消息、空聊天记录、重置、重新打开会话不等于刚认识或刚加好友'))});
 
-test('conversation preset and final self-check prohibit interview filler and loss of agency',()=>{const p=render({id:'a',name:'甲'},{}),core=fs.readFileSync(new URL('./cognitive-core.mjs',import.meta.url),'utf8');for(const term of ['机械追问','不要用常识、泛泛评价、复述或惯性反问代替回答','禁止默认附和','若最近一直围绕对方提问、附和、给建议','不设换题频率','日常感叹不自动触发饮食、睡眠管理']){assert.ok(p.includes(term),term);assert.equal(p.split(term).length,2,term)}assert.ok(core.includes('若对方已回答，别为维持聊天再出一道题'));assert.ok(core.includes('回到你自己的实际反应'));assert.ok(core.includes('明确求助、双方约好的问答或确实影响答案的澄清照常继续'));});
+test('conversation preset and final self-check prohibit interview filler and loss of agency',()=>{const p=render({id:'a',name:'甲'},{}),core=fs.readFileSync(new URL('./cognitive-core.mjs',import.meta.url),'utf8');for(const term of ['机械追问','不要用常识、泛泛评价、复述或惯性反问代替回答','禁止默认附和','若最近一直围绕对方提问、附和、给建议','不设换题频率','日常感叹不自动触发饮食、睡眠管理']){assert.ok(p.includes(term),term);assert.equal(p.split(term).length,2,term)}assert.ok(core.includes('已经答过的事照着答案往下聊'));assert.ok(core.includes('留意你自己对这件事的看法'));assert.ok(core.includes('接梗和必要澄清照常'));});
 
 test('a specific invitation wins a tie without displacing generic longing elsewhere',()=>{
  const c={id:'a'},m={onlinePresetSwitches:{a:{'emotional-gravity':true}}};
