@@ -379,6 +379,28 @@ export function intervalAffectTrace(previous=[],current=[],events=new Map()){
  .sort((a,b)=>Math.abs(b.value-now.get(b.label).value)-Math.abs(a.value-now.get(a.label).value)).slice(0,3)
  .map(r=>({label:r.label,before:r.value,timeOnlyValue:now.get(r.label).value,basis:text(r.reason??r.basis,120),...(events.has(r.eventId)?{sourceEventId:r.eventId}:{}),provenance:'time-projection-not-observed-experience'}));
 }
+// Only reorder still-open evidence. Expected time never establishes an outcome.
+export function openContextIds(state,events,query,when,clock){
+ const now=Date.parse(when),keys=lifeKeys(query);
+ const initial=new Map(state.initialEvents.map(r=>[r.id,r]));
+ const rows=[];
+ for(const id of state.unresolved){
+  const e=events.get(id),seed=initial.get(id);
+  if(!seed&&(!admissibleOfflineEvidence(e)||e.closed||!(Date.parse(e.time)<=now)))continue;
+  const due=clock&&e?Date.parse(e.anticipation?.dueAt):NaN;
+  const gap=(due-now)/60000;
+  const rank=gap>=-180&&gap<=90?Math.abs(gap):Infinity;
+  const body=seed?.text??[e?.anticipation?.quote,...(e?.observed??[]).map(r=>r.text)].filter(Boolean).join(' ');
+  const score=keys.size?[...lifeTerms(body)].filter(k=>keys.has(k)).length:0;
+  rows.push({id,rank,score});
+ }
+ const recent=rows.reverse(),pick=[];
+ function add(row){if(row&&!pick.includes(row)&&pick.length<4)pick.push(row)}
+ add(recent.filter(r=>Number.isFinite(r.rank)).sort((a,b)=>a.rank-b.rank)[0]);
+ add(recent.filter(r=>r.score).sort((a,b)=>b.score-a.score)[0]);
+ recent.forEach(add);
+ return pick.reverse().map(r=>r.id);
+}
 export function anticipationTiming(event,when){
  const due=Date.parse(event?.anticipation?.dueAt??''),now=Date.parse(when);
  if(!Number.isFinite(due)||!Number.isFinite(now))return null;
@@ -662,7 +684,7 @@ export const CognitiveContextBuilder={
   const time={...TimeEngine.at(state,when,branch.settings.emotionHalfLife),evolutionVersion:branch.settings.evolutionVersion,motivationHalfLife:MOTIVATION_HALF_LIFE,latentHalfLife:LATENT_HALF_LIFE};
   if(Number.isFinite(offlineElapsedMinutes)&&offlineElapsedMinutes>=0){time.elapsedMinutes=offlineElapsedMinutes;time.sceneTime=true}
   const current=TimeEngine.evolve(withBaselines(state,branch.initialization),time);
-  const pending=state.unresolved.slice(-4).map(id=>{
+  const pending=(liveReply?openContextIds(state,events,query,when,clock):state.unresolved.slice(-4)).map(id=>{
    const first=state.initialEvents.find(row=>row.id===id);
    if(first)return {...compact(first),id};
    const event=events.get(id);
@@ -1406,7 +1428,18 @@ export function independentAttention(foundation,life,when,query=''){
  const visible=(life?.events??[]).filter(r=>r.kind==='personal'&&Number.isFinite(now)&&Date.parse(r.time)<=now&&text(r.text));
  // Keep the strongest relevant record first when the live budget trims the tail.
  const best=keys.size?choose(visible.slice().reverse(),1)[0]:null;
- const recent=best&&score(best)>0?[best,...visible.filter(r=>r!==best).slice(-1)]:visible.slice(-2);
+ let recent=best&&score(best)>0?[best,...visible.filter(r=>r!==best).slice(-1)]:visible.slice(-2);
+ // For an open invitation, connect a personal goal to one actual episode.
+ if(goals.length&&/最近|有什么想|聊聊|说点|今天怎么样|在忙什么|有什么新鲜/.test(q)&&!/别说|不想聊|别再提|晚安|再见/.test(q)&&(!best||!score(best))){
+  const target=lifeKeys(goals.join(' ')),groups=sceneMatches(goals.join(' '));
+  const hits=visible.slice(-40).reverse().map(r=>{
+   const shared=[...lifeTerms(r.text)].filter(k=>target.has(k)).length;
+   const same=groups.some(g=>g.some(t=>String(r.text).includes(t)));
+   return {r,n:shared*2+Number(same)};
+  }).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);
+  const link=hits[0]?.r;
+  if(link)recent=[link,...visible.filter(r=>r!==link).slice(-1)];
+ }
  const experiences=recent.map(r=>({id:r.id,time:r.time,text:text(r.text,160)}));
  return { ...(interests.length?{interests}:{}),...(goals.length?{goals}:{}),...(experiences.length?{experiences}:{}) };
 }
