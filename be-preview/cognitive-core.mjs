@@ -483,6 +483,50 @@ export function mergeRecentSubjectiveExperiences(context,priorVoices){
  else delete context.recentSubjectiveExperiences;
  return context;
 }
+// Index only witnessed records from the scoped, already rewound branch.
+export function dayRecall(branch,when,clock,messages,query,ctx){
+ const local=clock?.roleLocal,now=Date.parse(when);
+ if(!local?.zone||!local.date||!Number.isFinite(now))return [];
+ const q=String(query??'').trim().slice(-180),back=/回来|到家|结束|搞定|完事|弄完|回来了|back home/i.test(q);
+ const plan=/今天|早上|上午|中午|下午|晚上|一会|待会|等会|要去|打算|答应|约好|记得|医院|拔牙|拔智齿|面试|考试|复诊|去看|出门|等我/;
+ const correction=/取消|不去了|不用了|改到|改成|改期|推迟|说错|其实没|没去|已经结束/;
+ const exposed=new Set([...(ctx.recentSituations??[]),...(ctx.unresolved??[])].map(r=>r.id));
+ const inputs=new Set(messages.filter(m=>m.role!=='system').flatMap(m=>String(m.content??'').split('\n').map(x=>x.trim())));
+ const candidate=new Map();
+ for(let i=branch.events.length-1;i>=0;i--){
+  const e=branch.events[i],t=Date.parse(e.time);
+  if(!(t<=now&&now-t<27*3600000)||!['chat','offline','offstage'].includes(e.source)||!admissibleOfflineEvidence(e)||!e.observed?.length)continue;
+  candidate.set(e.id,e);
+ }
+ if(!candidate.size)return [];
+ const terms=new Set(q.match(/[a-z0-9]{3,}/ig)??[]);
+ for(let i=0;i+1<q.length;i++)if(/^[\u3400-\u9fff]{2}$/.test(q.slice(i,i+2)))terms.add(q.slice(i,i+2));
+ const hits=[];
+ for(const r of branch.history){
+  const e=candidate.get(r.eventId);
+  if(!e||r.invalidated||r.discarded||r.applied===false||exposed.has(e.id))continue;
+  if(e.source==='offline'&&(!r.offlineChapterId||!e.offlineChapterId))continue;
+  const visible=e.observed.filter(o=>['mask','role'].includes(o.actor)&&o.text&&(e.source!=='offline'||['heard','seen','self'].includes(o.kind)));
+  if(e.source==='chat'&&visible.some(o=>o.actor==='role'&&inputs.has(o.text.trim())&&o.text.length>10)&&visible.every(o=>inputs.has(o.text.trim())))continue;
+  let best=null;
+  for(const o of visible){
+   const body=o.text.trim();
+   if(!body||e.source==='chat'&&inputs.has(body)&&!correction.test(body))continue;
+   let score=0,pos=-1;
+   for(const term of terms){const at=body.indexOf(term);if(at<0)continue;if(pos<0)pos=at;score+=2;if(score>=8)break}
+   const at=body.search(plan),fix=body.search(correction);
+   if(back&&at>=0){score+=o.actor==='mask'?6:3;if(pos<0)pos=at}
+   if(fix>=0&&(score||back||/今天|早上|上午|下午|晚上|约好|记得/.test(q))){score+=5;pos=fix}
+   if(!score||best&&score<=best.score)continue;
+   const start=Math.max(0,pos-54);
+   best={score,who:o.actor,excerpt:(start?'…':'')+body.slice(start,start+150)+(body.length>start+150?'…':'')};
+  }
+  if(!best)continue;
+  const stamp=localRoleTime(e.time,local.zone);
+  if(stamp?.date===local.date)hits.push({...best,id:e.id,time:e.time,at:stamp.time,source:e.source});
+ }
+ return hits.sort((a,b)=>b.score-a.score||Date.parse(b.time)-Date.parse(a.time)).slice(0,3).sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)).map(({score,...row})=>row);
+}
 function recentSituations(branch,when,events=new Map(branch.events.map(e=>[e.id,e]))){
  const out=[];
  for(let i=branch.history.length-1;i>=0&&out.length<3;i--){
@@ -1810,7 +1854,9 @@ export const CognitiveCore={
   const focused=n2?focusChatContext(projection.context,query):projection.context;
   const ctx=n2&&messages.length?referenceChatHistory(focused,messages):focused;
   const disclosure=n2&&coverage?.sharingEnabled!==false?prepared.disclosure?.(messages,query):'';
-  const stateBlock=[n2?prepared.focus:'',disclosure,marker+JSON.stringify(n2?replyState(ctx):ctx)].filter(Boolean).join('\n');
+  const today=n2?prepared.dayRecall?.(messages,query,ctx)??[]:[];
+  const todayNote=today.length?'【今日经历节选】mask 是对方，role 是你。仅作回忆，计划不代表完成，按后续更正和最新消息理解。没有关联就略过，不必追问。\n'+JSON.stringify(today):'';
+  const stateBlock=[n2?prepared.focus:'',disclosure,todayNote,marker+JSON.stringify(n2?replyState(ctx):ctx)].filter(Boolean).join('\n');
   let liveProtocol=prepared.instruction.slice(0,at);
   if(n2){
    liveProtocol=[liveN2Schema,ctx.clock&&lifeTimeContinuityRule,ctx.intervalAffectTrace?.length&&'未联系时长不等于等待或情绪变化。',...contextNotes.filter(([present])=>present(ctx)).map(([,note])=>note)].filter(Boolean).join('\n')+'\n';
@@ -1820,7 +1866,7 @@ export const CognitiveCore={
   const seedNetwork=prepared.context.networkSeedAllowed&&(!n2||!messages.some(row=>row.role==='assistant')&&!ctx.recentSituations?.length);
   const seedRule=seedNetwork?(n2?'仅首次可在 cognition.social_edges 写 [{from,to,type,label,action:"record",kind:"configured",actor:"setting",quote}]，本人用 self，其他人用原名。':'')+networkSeedRule+'\n':'';
   const protocolBlock=liveProtocol+notice+seedRule+(n2?memoryRule+actions+'\n':'认知数据块可选 memory_use:[{id,effect,channel,quote,reason}]，最多2条；仅记录本轮确实参考的 memory ID，effect 为 understanding/feeling/choice/expression（理解/感受/选择/表达），channel 为 reply/innerVoice，quote 必须逐字引用本轮正式回复或心声里与该影响对应的短句，reason 简短说明关联。没有可明确指出的影响就省略；不要为了记录而修改回复或心声，不因注入资料就标记使用。可选 action_intentions:[{label,quote,intention}]，仅当本轮真实回复明确实施了值得后续追踪的自身意图时填写（最多3条）；label 使用已有或本轮实际更新的动机维度，quote 逐字引用实际角色回复，intention 简述自身目的。普通闲聊无需填写，发出回复不代表目的已实现。不要为满足高分动机而在正常闲聊中追加行动建议；未表达的意愿可继续存在，不需要转成承诺、邀约或待办。若本人有实际需要、计划或原则与眼下相处发生冲突，先按人设决定是否表达、调整安排或暂缓；不要默认放弃自己的需要，也不要为证明主体性而强行提出要求。若已有安排落空，按真实经过与人物在意程度理解其影响；接受对方决定、调整自己的安排、表达失望与需求满足分别判断，不凭回复礼貌或提出新安排而自动消除原有需要。若真实回复已经实施自身意图，按上述字段记录；只有心里想过、没有实施则不填。\n');
-  return {instruction:protocolBlock+stateBlock,protocolBlock,stateBlock,stats:{...projection.stats,baseVariant:coverage?.baseVariant??'unspecified',budget:prepared.context.contextBudget,history:coverage?.historyBudget}};
+  return {instruction:protocolBlock+stateBlock,protocolBlock,stateBlock,stats:{...projection.stats,dayRecallCount:today.length,baseVariant:coverage?.baseVariant??'unspecified',budget:prepared.context.contextBudget,history:coverage?.historyBudget}};
  },
  editableRecords(hub,scope,when){return editableRecords(StateStore.read(hub,scope),when)},
  reviseRecord(hub,scope,key,expected,replacement,time){const branch=StateStore.read(hub,scope);return StateStore.write(hub,scope,reviseCognitiveRecord(branch,key,expected,replacement,time))},
@@ -2040,7 +2086,7 @@ export const CognitiveCore={
   if(!materials?.liveReply)context.influencePaths=recallInfluencePaths(branch,context,query,influenceCatalog(context));
   else context.liveReply=true;
   if(materials?.appAccess){if(!materials.initiative&&context.personalLife)delete context.personalLife.shares;finalizeLiveCognitionBudget(context);delete context.liveReply;return {context};}
-  return {context,focus:focus.prompt,disclosure:privateChat?(messages,query)=>personalDisclosureCue(branch,messages,query,when):undefined,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n'+affectContinuityRule+'\n'+affectRegulationRule+'\n'+(context.clock?lifeTimeContinuityRule+'\n':'')+ (context.intervalAffectTrace?.length?intervalAffectRule+'\n':'')+(context.clock?anticipationRule+'\n':'')+(contactInterval(context.clock)?'当前消息间隔按时钟中的实际消息间隔理解；结合 recentSituations、unresolved、personalLife 与角色自身需求判断其意义，不能将未联系的时间直接等同等待或情绪变化。\n':'')+'他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束；动机强度并非行动优先级，未完成事项仅在当前相关时进入交流，不因存在就反复提醒或重启话题。\n'+contextNotes.map(([,note])=>note).join('')+'\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
+  return {context,focus:focus.prompt,dayRecall:privateChat?(messages,q,ctx)=>dayRecall(branch,when,materials.clock,messages,q,ctx):undefined,disclosure:privateChat?(messages,query)=>personalDisclosureCue(branch,messages,query,when):undefined,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n'+affectContinuityRule+'\n'+affectRegulationRule+'\n'+(context.clock?lifeTimeContinuityRule+'\n':'')+ (context.intervalAffectTrace?.length?intervalAffectRule+'\n':'')+(context.clock?anticipationRule+'\n':'')+(contactInterval(context.clock)?'当前消息间隔按时钟中的实际消息间隔理解；结合 recentSituations、unresolved、personalLife 与角色自身需求判断其意义，不能将未联系的时间直接等同等待或情绪变化。\n':'')+'他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束；动机强度并非行动优先级，未完成事项仅在当前相关时进入交流，不因存在就反复提醒或重启话题。\n'+contextNotes.map(([,note])=>note).join('')+'\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
  },
  replayContext(hub,scope,query,when,materials){
   const branch=StateStore.read(hub,scope),context=CognitiveContextBuilder.build(branch,query,when,{...materials,memoryIndexScope:'cognition:'+scopeKey(scope)});const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=phoneSocialContext(branch,query,4,when);if(foundation.status==='ready'){context.roleFoundation=compactRoleFoundation(foundation);context.ownership=scopeDescription(scope)}const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)context.aesthetic=aesthetic;return context;
