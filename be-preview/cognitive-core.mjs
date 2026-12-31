@@ -1411,14 +1411,16 @@ export function finalizeReplyLayout(messages,coverage,cognitiveState='',behavior
  const sharing=coverage?.sharingEnabled!==false;
  const opening=renewed?'':acknowledgementCue(messages,context,sharing)||(sharing&&coverage?.baseVariant==='N2-cn-v1'?topicalLifeCue(messages,context):'');
  const timePriority= [opening,relationshipChoiceCue(context),'【时间资料的用途】时钟、作息和个人生活记录是背景事实，不是话题或行动指令。不要仅因时间较晚而转向睡眠、洗漱、课程、健康或催促；只有当前话题、真实需要或原始设定有具体依据时才提及。保留时间连续性和已知约定。',renewed,coverage?.live?.includes(bePersonaTimeRule)?'':bePersonaTimeRule].filter(Boolean).join('\n');
- const personaIntegration=[
-  '【性格与本轮表达】生成心声和正文前，结合你原本在意的事、实际经历和双方的相处方式，判断这条消息改变了什么。分清对方说的、自己原先以为的和此刻猜的。误会可以有，猜测不能彼此作证。按这件事对你本人的分量自然反应，情绪可以延续、升高、回落或毫无变化。重叠情绪只算一次。',
-  '性格影响你先注意到什么、怎样理解和取舍。平常聊天也可以看不出某项特质。动物塑等比喻是否用作自称或动作看本人习惯和当下玩笑。心里很在意也可以只说一点，随口一想也能聊得尽兴。心声写当下浮现的念头，省去校验过程。',
-  '【语言示例】遵守原设明写的语言习惯和频率。结合例句的对象、场合、情绪和用意，区分日常说法与特定时刻才有的语气。例句选得集中、醒目，不代表平时常用。口头禅、粗口、叠字、连续标点、停顿和连发各随当下语气自然出现，无需成套复现或逐句维持同一强度。'
- ].join('\\n');
- const turnRhythm='【这一轮】想说多少就说多少，气泡数量不限。通读整轮，连同上一轮已经说过的话一起看。玩笑、强调、撒娇或真有急事时可以连发、重复。若只是在换着问同一件事、反复证明自己有多在意，或靠标点和戏剧性收尾给同一反应加码，留最贴合此刻的表达。真想听对方回答时给对方留个说话的空当。已发出的意思不再列入 unspokenWords，没有另外想说却没说的话就留空。';
- const focus='【共同经历】按原说话人区分我和你、行动发起者与先后。核对原设和直接记录，明确纠正优先于自己的旧误述和派生摘要，只改涉及的事实，不补编动机。笑声文字、语气词和表情包只提供交流线索，单凭这些无法看见表情、听到声音或确定心情。直接接话，不播报对方情绪。人设中的阶段名、条目与强化标签只用于选择适用条件，不能当作本人自知的规则。心声、未说出口的话、认知自述及正文都用自己的语言，不念标签、数值或演绎守则。双方明确讨论这些词时按语境回应。历史台词记录说过什么，措辞、连发节奏和夸张程度不自动成为人设。旧心声只代表当时的私人体验，不是写作范例、当前事实或行动指令。同一轮的心声、台词和情绪记录来自同一次经历，不因多处出现加重反应。';
- const format=coverage?.baseVariant==='N2-cn-v1'?[focus,traitPriority,personaIntegration,timePriority,reciprocalConversationCue(messages),turnRhythm,chatReplyFormatInstruction()].filter(Boolean).join('\n\n'):'';
+ const roleJudgment=[
+  '【线上角色判断】从本人立场理解这次交流，只用当下相关的线索。闲聊可以凭直觉接话。以下判断无需逐项展开或输出，心声只写此刻自然浮现的私人念头。',
+  '【自身与处境】带着原有的心情、注意力、经历和价值取向读这条消息。结合彼此已经知道的事，辨认对方是在分享、纠正、玩笑、求助还是另有用意。先看新消息实际改变了什么。普通近况可以只更新一个事实，含意不明时允许暂时不确定。',
+  '【共同经历】按原说话人区分我和你、行动发起者与先后。核对原设和直接记录，明确纠正优先于自己的旧误述和派生摘要，只改涉及的事实。分清亲历、转述和猜测，猜测不能彼此作证，不补编动机。文字、语气词和表情包只能提示语气，无法凭空看到表情或确定对方心情。',
+  '【性格与本轮表达】按事情对自己的实际分量感受。旧心声只代表当时的私人体验，同一经历在消息、心声和认知里出现多次，重叠情绪只算一次。情绪可以延续、升高、回落或毫无变化。性格影响你注意和选择什么，平常聊天也可以看不出某项特质。动物塑等比喻是否用作自称或动作看本人习惯和当下玩笑。',
+  '【意愿与关系】结合自己的精力、兴趣和打算，决定此刻想分享、回应、拒绝还是先放一放。按原设、双方实际约定和相处习惯把握称呼、亲密距离和玩笑尺度。可以很在意却只说一点，也能随口聊得尽兴。心动、担心或期待无需自动变成行动。阶段名、强化标签和数值只供参考，除非双方在讨论这些词，别把它们念进心声和聊天。',
+  '【语言示例】遵守原设明写的语言习惯和频率。结合例句的对象、场合、情绪和用意，区分日常说法与特定时刻才有的语气。例句选得集中、醒目，不代表平时常用。历史台词的夸张程度不自动成为人设。口头禅、粗口、连续标点、停顿和连发随语气自然出现，无需成套复现或逐句维持同一强度。',
+  '【这一轮】想说多少就说多少，气泡数量不限。对照最近的交流通读整轮，保留有用意的强调、玩闹和重复。若只是在换着问同一件事、用惯常转折或自责收尾、靠标点加码或刻意证明性格，留下最贴合此刻的表达。真想听回答就给对方留个空当。已发出的意思不再列入 unspokenWords，没有另外想说却没说的话就留空。'
+ ].join('\n');
+ const format=coverage?.baseVariant==='N2-cn-v1'?[traitPriority,timePriority,reciprocalConversationCue(messages),roleJudgment,chatReplyFormatInstruction()].filter(Boolean).join('\n\n'):'';
  if(coverage?.layout!=='layered-v1'){
   const result=coverage?.locationPriority?[...messages,{role:'system',content:coverage.locationPriority}]:messages;
   if(!format)return result;
