@@ -1433,10 +1433,10 @@ const onlineThinkingGuide=`【线上思考引导】
 二｜核对谁说、谁做、哪些只是计划。按实际间隔与地点接续，纠正只更新涉及的事实。
 三｜结合原有处境判断这件事对本人的分量。旧心声只代表当时体验，重复记录不加重反应。允许情绪强烈、平淡或不变。
 四｜按原设、有效世界书和关系阶段把握知情范围与距离，猜测不能彼此作证。
-五｜依当下意愿决定说什么。可主动分享、多线闲聊、不同意或自然停下。
+五｜先留住此刻自然浮现的念头，再依当下意愿决定说什么。可主动分享、多线闲聊、不同意或自然停下。
 六｜分清日常习惯与特殊情境的例句。示例密度不代表频率。粗口、连续标点、口头禅和连发随语气出现，不成套展示。气泡数量不限。
 七｜对照近期交流，保留有用意的重复，删去换着问同一件事、表演情绪或刻意证明性格的部分。普通话语也可以像本人。
-八｜只交付规定字段，心声不复盘回复策略，已发的意思不列入未说出口的话。`;
+八｜先写 innerVoice，再写 reply。心声不复盘回复策略，已发的意思不列入未说出口的话。`;
 
 export function finalizeReplyLayout(messages,coverage,cognitiveState='',behavior='',context=null){
  // The player-authored bubble rules belong to the final output protocol, not identity material.
@@ -1509,7 +1509,7 @@ function turnMetricSnapshot(state,changes=[]){
  };
  return {emotion:rows('emotion',4),relationships:rows('relationships',4,['好感度','好感','信任度','信任','熟悉度','熟悉','亲密度','亲密']),motivation:rows('motivation',3),mood:rows('mood',2)};
 }
-const liveN2Schema=`【即时变化】只输出一个正式 JSON。普通闲聊写 reply、innerVoice 和需要的功能字段即可。确有即时变化才在同一个 JSON 加 cognition 对象，仅填发生变化的项。原文、时间和事件由程序保存，经历整理和社交关系归档交给后台。
+const liveN2Schema=`【即时变化】只输出一个正式 JSON。普通闲聊依次写 innerVoice、reply 和需要的功能字段即可。确有即时变化才在同一个 JSON 加 cognition 对象，仅填发生变化的项。原文、时间和事件由程序保存，经历整理和社交关系归档交给后台。
 双方明确变更关系时写 relationship_confirmation:{stage,maskQuote,roleQuote}，stage 选普通朋友/亲近的朋友/恋人/伴侣/家人/已分开，逐字引双方本轮同意的原话。新感受可写 relationship_feeling、relationship_stage。对方明示的偏好、边界等用 explicit_signals:[{kind,quote}]，kind 为 preference/boundary/relationship/uncertainty。
 明显情绪或动机变化才写 emotion_delta、motivation_delta:[{label,delta,reason}]，沿用已有维度，变化量±30以内。未决约定用 event_update:{closed:false,anticipation:{dueInMinutes,actor,quote}}，actor 为 mask 或 role，时间不明省略 anticipation，appraisal 简记约定。解决旧事填 event_update.resolveEventId。
 本人生活有实际变化才写 life_update。activity:{action:start,name,expectedMinutes?} 或 {action:continue/pause/resume/complete/cancel,id}，切换附旧 id 和 previousOutcome。plans:[{action:create,text,dueInMinutes?}] 或用 id 改期、完成、取消。新亲历用 personalEvent，身体感受用 body，交往用 social:[{action:meet,name,context,encounter}] 或 interact 加 id。分享用 share:{action:keep,topic,why} 或 {action:sent/defer/drop,id,quote?}，明确反馈用 shareFeedback:{id,quote,signal:invite/later/stop/neutral}。`;
