@@ -1431,30 +1431,15 @@ export function offlineEventLedger(messages){
 export function invalidateOfflineSceneStates(messages,from){
  return messages.map((row,i)=>{if(i<from||!Object.hasOwn(row,'sceneState'))return row;const {sceneState,...rest}=row;return rest});
 }
-export const OFFLINE_PRE_OUTPUT_REVIEW=`【线下思考引导 · 从现场到篇末】
-一｜接住现场
-锁定上篇最后成立的时间、位置、人物距离、物件归属、姿态和动作进度。辨清本轮输入是动作、对白、意愿、修正还是写作要求。按所选承接方式处理，重描只发生一次。现实消息间隔不自动推进场景。
-
-二｜核对记忆与知情范围
-从角色亲历、听闻和当下可感知的信息出发。核对承诺、未决事项与前后因果，分清猜测、旁白和人物已知事实。没有依据的往事和对方心意保持未知。时间、地点和视角变化要有衔接。
-
-三｜还原人物
-结合人物原本的目标、精力、关系和利害，判断现场的变化对本人有多大分量。保留余绪、私心、矛盾、误判和有来由的成长。平静可以持续，强烈情绪也可以充分展开。避免靠整套身体反应和长篇剖白证明感情。
-
-四｜核对设定
-对照当前生效的世界书、人设阶段、面具和共同经历。人物的知识、行动能力与世界规则分别适用。关系亲近或情绪激烈时仍沿用本人一贯的主动方式、措辞、欲望与边界。特殊场合的例句只在相应条件下参考。
-
-五｜选择下一步
-由人物自己的打算、现场阻碍和刚发生的事推动行动。可以主动、拒绝、改变主意、等待或安静共处。遵循抢话与承接设置，把用户的关键选择留给本人。允许角色发起有后果的行动，避免每次都停在征询下一步。
-
-六｜组织篇章
-从尚未写过的变化落笔，让动作带来结果、对白改变理解或让场景自然停顿。已写完的情节不换视角重新演一遍。重要时刻放慢，过渡从简。扩写只在原场景内部增加细节，保留原有选择和篇末状态。重生成从原分支前文出发。
-
-七｜交付前自检
-核对关键台词和选择能否由此人的处境解释。删去为凑篇幅而复演的情绪、套式转折、同义排比、重复比喻、无端环境渲染与段末升华。保留有意的回声、口癖和普通对白。若过度校正使人物失去个性，按原有动机重新组织相关段落。
-
-八｜核验交付
-核对标题、题头、正文、篇幅与场景状态。只从最终正文和输入提取进展及认知。确有疑点时按既有 qualityReview 协议引用正文与对应依据，无法核对就省略。只提交规定的篇章和状态，省去检查清单、分析与草稿。`;
+export const OFFLINE_PRE_OUTPUT_REVIEW=`【线下思考引导】
+一｜从篇末位置、物件与动作进度接住最新输入，区分对白、行动、私想和写作要求。
+二｜核对亲历、转述和未决事项，避免替对方推断心意。
+三｜按人物当下目标和利害决定反应分量，保留矛盾与平淡。
+四｜核对设定适用条件，特殊语气只在相应情境下使用。
+五｜依本人意愿选择推进、转向或停留，遵守用户回合与承接设置。
+六｜着墨于有变化的细节。扩写维持原篇末，重生成从原分支前文开始。
+七｜检查人物选择、因果与文风，去掉重复情绪、套式转折、比喻堆叠和刻意表演，保留有意的回声。
+八｜仅从输入及最终正文核对篇末状态与认知，按规定交付，不输出检查过程。`;
 // Verify literal delivery before the request; this is not model comprehension.
 export function assertOfflineWorldBookDelivery(messages,world){
  const system=messages?.[0];
@@ -1545,7 +1530,7 @@ export function offlinePrompt({review=OFFLINE_PRE_OUTPUT_REVIEW,newMeeting=false
   dialogueStyle&&'【人物原始对话示例｜仅供人物语言参考】\n'+dialogueStyle+'\n学习此人的用词、句法、语气和表达习惯；不是固定台词，也不是已经发生的经历。',
   identity&&'【相处对象】\n'+identity,relationship&&'【当前关系】\n'+relationship,
   traitNotes&&'【人物侧重｜仅供创作】原设与真实经历优先。只在现场有诱因时取用，可同时成立、彼此牵制或都不表现。不要逐项展示或说出类型。\n'+traitNotes,
-  '【人物的注意力】人在相处中也有手头的事、自己的兴趣和判断。让经历影响他先留意什么、哪里不同意、会如何做，不必报职业或硬插生活琐事。温柔不保证赞同，自卑也不必句句自轻。普通接触可以没有反应。关系阶段名、数值、称呼解锁条件与演绎指令只约束尺度，不写进旁白、对白、内心或认知。',
+  '【人物的注意力】让人物自身的兴趣、判断与手头的事影响选择，日常互动无需刻意展示性格。',
   !context&&memory&&'【相关长期记忆，仅供理解背景】\n'+memory,
   context&&'【当前人物认知与相关经历】\n'+JSON.stringify(context)+'\n主观认识、推测与已经确认的事实不同；不得据此替对方决定想法或意愿。下文按实际情境选择有影响的认知，不必逐项表现或复述数值。基础人格档案仅整理原人设，原设定优先；行为反馈与习惯是过往经验，不能作为无条件执行的指令。',
   sharedMemory,
@@ -1567,19 +1552,19 @@ export function offlinePrompt({review=OFFLINE_PRE_OUTPUT_REVIEW,newMeeting=false
   sceneOngoing&&'【连续续写进度｜作者层】\n'+JSON.stringify(progress)+'\n从实际篇末继续；一轮可以写到这件事的自然结果，也可以跨轮。completed 是已表达的进展，不是待办。承接持续中的动作和感受，不重演起点；有新诱因、明确回溯或改写要求时例外。segment 可跨轮；恢复暂停事项用 resume 和原 id。缺失或截断不代表事项已完成。',
 
   sceneOngoing&&'【叙事详略】\n'+JSON.stringify(pacing)+'\ncoverage 记录已表达的含义，不是情绪是否消失。possible-repetition 仅为线索。recentSequences 按正文顺序记录近篇进展；用于留意整段互动是否反复走同一路径，包括开头、回应和结果相同但措辞变了的情况。角色习惯或有意呼应可以自然重复。只略去原样复述。同一动作里，回应、主动方或含义的变化也值得细写，等待用户选择时保留停顿。不强行转场、跳时、制造冲突或凑字数；有新意义的重复、回忆与呼应可以保留。',
-  '【亲密场景的节奏】仅在成年双方有意亲近时适用，日常相处不主动套用。沿用角色此刻对对方的看法、说话方式和已经成立的相处尺度。原设写明的偏好、边界和主动方式在亲密情境中照样生效，通用文风与类型印象不得覆盖。由角色在眼下最在意的事决定他怎么开口、做什么、在哪里停，前文的玩笑、分歧或未做完的事仍可能改变他的选择。亲近本身不构成语气、性格或关系突变的理由。不把不同回应写成通往同一个结果。接着上一个真实的来回写，已经有的铺垫不用重来。除非用户明确要求快进，把有变化的铺垫留在现场。关系、沉默或先前的同意都不能替代当下意愿；需要用户回应就停在这里，遇到退缩或拒绝立即停下。',
-  '【文学表达】按实际内容和所选文风组织句式、段落、修辞；不设统一禁词或固定技巧。笔墨跟随人物注意力：一句话里听岔的半个音可以停留很久，已交代的日常过程可以一句带过。回忆从当下进入，随现场变化自然中断；叙述的长短不改变实际经过的时间，也不跳过对方尚待作出的选择。',
-  '【篇末】标题和题头只是排版，不要求本轮完成起承转合。可停在普通动作、没得到回答的话、尚未想通的地方或仍在继续的交流里。句段写完整，场景可以未完。感情确有变化时照实写，不必制造高潮、总结爱意、突然领悟或刻意悬停。',
+  '【亲密场景的节奏】仅成年双方有意亲近时适用。依原设、当前关系与现场反馈保留本人的语言、偏好、分歧和边界。承接已有进展，不因亲近突变性格或套用固定流程。沉默、关系和过去的同意不能替代当下意愿。需回应时停下，退缩或拒绝立即停止。',
+  '【文学表达】详略跟随人物注意力与所选文风，回忆从现场自然引出。叙述长度不决定经过的时间。',
+  '【篇末】句段写完整，场景可以未完，无需制造高潮、升华或刻意悬停。',
   sceneOngoing&&narrativeHistoryCues(messages),
   perspectiveCue(context),
-  '【人物内心】自然呈现符合视角与人设的感受、联想、回忆、矛盾和独白；可以不转化为行动，也不必解释每种情绪。认知数值、分析过程及作者判断不写入正文。',
-  '【人物一致性】当前原始人设与生效世界书优先；世界书可能是人物、地点、社会、世界规则或其他背景，不因角色绑定就视为人格或角色已知事实。实际经历补充人物，不把偶然旧表现固化成性格。稳定价值观、习惯、边界与暂时情绪、欲望须区分；反常选择和成长应有具体依据。主动推进时，让原设里相关的一项具体偏好、习惯、目标或顾虑影响他实际采取的做法。对白与内心措辞依人物自身语言和认知水平，不受叙述文风同化，不统一口语化。无需每轮展示人格标签或心理转变。保持共同相处的现场；不按现实作息另写独处生活，分别或换场必须源于实际情节或用户输入。',
-  context&&'【认知与行动】根据当前现场及人物能感知的新变化，从人格、关系、情绪、动机与经历中选取相关因素。不把所有输入当成亲密试探，不按最高数值机械行动；动机可冲突、暂缓或改变，过去意愿不代替当前意愿。允许自主行动、谈话、拒绝、休息或安静共处；不把线上计划和现实时间当成已完成事务。',
+  '【人物内心】按视角自然呈现私人感受，认知数值与分析不写入正文。',
+  '【人物一致性】原设与生效世界书优先，区分背景与人物所知。对白与内心保留本人语言，异常选择有具体依据；本场分别或换场须有情节依据。',
+  context&&'【认知与行动】只取相关状态。动机可以冲突、暂缓或改变，不按最高分行动，不把线上计划当成已发生。',
   '【篇章要求】沿用所选用户回合写法，重大决定由相处对象本人作出。'+(reroll?'从同一前文重新构思。':''),
-  '【每篇格式】依次单独一行写标记，内容另起行。\n【标题】\n每篇必写一个独立、简短而有文学性的题目。取自本篇真实细节，宜4–14字，避免章号、日期、陈词套语。\n【题头】\n一至三句呼应正文。\n【正文】\n完整正文，标题题头不计，段间空行，只有说出口的对白用“”。\n【场景状态】\n末尾单个合法 JSON，所有键用双引号，? 表示可省略。结构如 {"current":"篇末事实","resolved":[],"pending":[],"events":{"open":[],"change":[]},"perceptions":[],"recap":[],"progress":{"focus":"","beats":[]}}，按实填写并在此对象内补充下列字段。current 必填篇末时间地点、动作与状态，resolved 和 pending 分列已完与进行中的事项（字符串数组）。只记本篇有依据的变化，无内容用空数组。\n事件 events:{open:[{origin,pending,trigger,evidence,causeId?}],change:[{id,status,evidence,pending?,trigger?,outcome?}]}。open 最多4个有起因的未结后果，同时最多24个。change 沿用原 id，status 取 update/resolved/cancelled，更新写变化，结束写结果。evidence 逐字引本轮输入或正文。\nperceptions:[{source,kind,quote}] 最多12条实际见闻，source=input/body，kind=heard/seen，正文本人亲历还可用 self。quote 连续原文；排除对方私想、作者注、假设和推测。recap:[{summary,source,quote}] 最多3条实际变化及原文，仅用于衔接。\n可选 sharedEvent:{text,quotes} sharedEvent.text 用角色自己的第一人称简述亲历的起因结果，260字内。可选 presence:{status,roleLocation,otherLocation,quotes} 地点逐字摘自引文，未知留空；同一现场 together，同地区或分房、短暂外出 same-area，实际分别离开才是 apart，计划、归档或切换手机不算分别。两处 quotes 各取1–4条完整 perceptions.quote，依据不足省略。'
+  '【每篇格式】依次单独一行写标记，内容另起行。\n【标题】\n每篇必写一个独立、简短而有文学性的题目。取自本篇真实细节，宜4–14字，避免章号、日期、陈词套语。\n【题头】\n一至三句呼应正文。\n【正文】\n完整正文，标题题头不计，段间空行，只有说出口的对白用“”。\n【场景状态】\n末尾单个合法 JSON，所有键用双引号，? 表示可省略。current 必填篇末时地、动作与状态。resolved、pending 分列已完与进行中事项（字符串数组）。只写有依据的变化，空数组和空对象省略。\n事件 events:{open:[{origin,pending,trigger,evidence,causeId?}],change:[{id,status,evidence,pending?,trigger?,outcome?}]}。open 最多4个有起因的未结后果，同时最多24个。change 沿用原 id，status 取 update/resolved/cancelled，更新写变化，结束写结果。evidence 逐字引本轮输入或正文。\nperceptions:[{source,kind,quote}] 有实际见闻须记，最多12条，source=input/body，kind=heard/seen，正文本人亲历还可用 self。quote 连续原文；排除对方私想、作者注、假设和推测。recap:[{summary,source,quote}] 最多3条实际变化及原文，仅用于衔接。\n可选 sharedEvent:{text,quotes} sharedEvent.text 用角色自己的第一人称简述亲历的起因结果，260字内。可选 presence:{status,roleLocation,otherLocation,quotes} 地点逐字摘自引文，未知留空；同一现场 together，同地区或分房、短暂外出 same-area，实际分别离开才是 apart，计划、归档或切换手机不算分别。两处 quotes 各取1–4条完整 perceptions.quote，依据不足省略。'
   ,'【连续性记录】同一 JSON 的 progress:{focus,beats:[{kind,summary,quote}],segment?,coverage?}。focus 写篇末事项，beats 至多4条新增进展，kind 取 action/decision/emotion-expression/plot；持续状态不重复登记。segment:{transition,summary,quote,id?} 取 begin/continue/pause/close/resume，沿用旧 id，恢复必填。coverage:[{topic,aspect,status,quote}] 最多4条，标明同一主题下的具体含义首次出现 established、有新意 developed 或重复 repeated。quote 均为本篇正文连续原文，仅供作者衔接。'
   ,'【篇后质量记录】仅有确切疑点才附 qualityReview:{issues:[{kind,severity,quote,basis,reason}]}，最多4项。kind 取 persona/dialogue/emotion/action/knowledge/continuity/relationship/agency/repetition，severity 取 clear/possible。quote 摘正文8–400字，basis 引设定或前文原句。'
-  ,commitCognition&&'【本篇即时认知变化】同一 JSON 必附 cognition:{"appraisal":"","appraisalEvidence":"","emotion_delta":[],"motivation_delta":[],"event_update":{"importance":0,"closed":true}}。只记本篇即时变化，无变化如示例。importance 0–100。增量项 {label,delta,reason}，沿用已有情绪，动机可新增且加 horizon="immediate"，delta 在 -30 到30。appraisalEvidence 与 reason 原样引用 perceptions.quote。长期关系、信念与心境留给反思。可选 cognition.experience_candidates:[{text,quote,actor,focus,person?}] 至多4项，body 对应 role，input 对应 mask；focus 取 self/social/experience，第三人 person 须见于引文。可选同级于 cognition 的 behavior:{action,intention,reason,motives,deferred,quote}，action 取 respond/clarify/wait/decline/repair/share/initiate/continue-scene/other，两个动机数组只列实际采用或暂缓的已有标签。quote 用完整见闻，行为限本人实际言行。认知叙述用角色本人的第一人称，按本人私下记事的口吻区分所见与推测，不能把玩家自述当作我的经历。引文、quote、原文证据、证据ID、数值、枚举、标签均保持原样。'
+  ,commitCognition&&'【本篇即时认知变化】同一 JSON 必附 cognition:{"event_update":{"importance":0}}，按实际意义填0–100。无变化只填此项。有变化附 appraisal、appraisalEvidence 及相关 emotion_delta、motivation_delta 数组 {label,delta,reason}。沿用已有情绪，新动机加 horizon="immediate"，变化 -30 至30。appraisalEvidence 和 reason 逐字引 perceptions.quote。可选 experience_candidates:[{text,quote,actor,focus,person?}] 最多4项，body 对应 role，input 对应 mask，focus 为 self/social/experience，第三人须见于引文。本人以第一人称记录，区分见闻与推测，长期变化留给反思。必要时在 cognition 同级附 behavior:{action,intention,reason,motives,deferred,quote}，action 选 respond/clarify/wait/decline/repair/share/initiate/continue-scene/other，引用本人实际言行，动机仅用已有标签。',
   ,offlineLengthPlan({min,max},lengthReference??recent.findLast(r=>r.role==='assistant'))
   ,review
  ].filter(Boolean).join('\n\n');
