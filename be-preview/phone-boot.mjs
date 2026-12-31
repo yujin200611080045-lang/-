@@ -499,14 +499,14 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=954',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=955',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);
   });
   await new Promise((resolve,reject)=>{
    const versionScript=document.createElement('script');
-   versionScript.src=new URL('./phone-version-check.js?v=1',import.meta.url).href;
+   versionScript.src=new URL('./phone-version-check.js?v=2',import.meta.url).href;
    versionScript.onload=()=>scriptError?reject(scriptError):resolve();
    versionScript.onerror=()=>reject(Error('版本检查脚本加载失败'));
    document.body.appendChild(versionScript);
