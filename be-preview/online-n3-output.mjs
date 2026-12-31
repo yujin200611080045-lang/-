@@ -1,4 +1,4 @@
-import {distinctUnspoken,validateWording,wordingInstruction} from './online-n3.mjs?v=3';
+import {distinctUnspoken,validateWording,wordingInstruction} from './online-n3.mjs?v=4';
 
 export function outputGuide(rules){
  return [

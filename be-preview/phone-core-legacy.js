@@ -1437,7 +1437,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.965',
+      '导航栏位置检测 · V0.10.1.966',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -5819,7 +5819,7 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null,expand=false
   const basePrompt=beOfflineBuildPrompt(c,m,thread,{reroll,wordingState,lengthReference:expected,chapterId:expected?.id,chapterTime:expected?.time,captureCognition:v=>{cognitiveContext=v},captureQualityEvidence:v=>{qualityEvidence=v}}),commitCognition=!!cognitiveContext;
   const modelPreset=beCognitivePreset(c),writingPreset=api.resolveOfflinePreset(db.offlinePresets,thread.presetId);
   const prompt=expand?api.offlineExpansionPrompt(basePrompt,expected,thread.range):basePrompt;
-  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.965',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
+  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.966',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
   beOfflineRememberPrompt(key,prompt,traceLabel);
   const metrics={},raw=await request(modelPreset,prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,effort:beThinkingSettings('offline',c).effort,silent:true,offlineOutputLimit:thread.outputLimit,offlineMaxWords:thread.range.max,taskScope:'offline-longform:'+key});
   const result=api.offlineLocalResult(raw,thread.range,metrics.finishReason,{commitCognition});
@@ -5829,8 +5829,12 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null,expand=false
   }
   const originalLines=api.offlineActiveMessages(thread).filter(row=>row.role==='user').slice(-12).map(row=>row.content);
   const rules=wording.wordingFor(wordingState,c.id,m.id,'offline');
-  for(const value of [result.title,result.epigraph,result.content]){
-   wording.validateWording({offline:value},rules,originalLines);
+  try{
+   for(const value of [result.title,result.epigraph,result.content]){
+    wording.validateWording({offline:value},rules,originalLines);
+   }
+  }catch(error){
+   throw Object.assign(error,{code:'OFFLINE_REPLY'});
   }
   const quality=api.offlineQualityCheck(result,basePrompt,{evidence:qualityEvidence,styleEvidence:qualityEvidence.slice(0,6)});
 
@@ -7750,7 +7754,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.965'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.966'});
 }
 function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
@@ -8486,7 +8490,7 @@ function beOnlineWordingEditor(anchor,c,m){
  const api=window.__onlineN3,state=api.readWording(localStorage),key=JSON.stringify([c.id,m.id]),local=state.scopes?.[key]??{};
  const panel=document.createElement('details');
  panel.className='beOnlinePresetEntry';
- panel.innerHTML='<summary>八股禁词库</summary><form><p class="meta">保存在当前设备。每行一条。全局词适用于所有角色，其他设置适用于当前角色和面具。</p><label><input type="checkbox" name="defaults" '+(local.defaults!==false?'checked':'')+'> 启用线上内置禁词</label><p><label><input type="checkbox" name="offlineDefaults" '+(local.offlineDefaults!==false?'checked':'')+'> 启用线下内置禁词</label></p><p><label><input type="checkbox" name="patterns" '+(local.patterns!==false?'checked':'')+'> 提醒跨轮重复句式</label></p><p class="meta">'+esc(api.defaultBannedPhrases.join('、'))+'</p>'+Object.entries({shared:'线上全局禁词',offlineShared:'线下全局禁词',...api.wordingFields,offline:'当前角色线下禁词',exceptions:'当前角色习惯用语与专名豁免'}).map(([name,label])=>'<p><label>'+label+'<br><textarea name="'+name+'" rows="3" maxlength="1500">'+esc((name==='shared'||name==='offlineShared'?state[name]??[]:local[name]??[]).join('\n'))+'</textarea></label></p>').join('')+'<button type="submit">保存禁词库</button><p role="status"></p></form>';
+ panel.innerHTML='<summary>八股禁词库</summary><form><p class="meta">保存在当前设备。每行一条。全局词适用于所有角色，其他设置适用于当前角色和面具。</p><label><input type="checkbox" name="defaults" '+(local.defaults!==false?'checked':'')+'> 启用线上内置禁词</label><p><label><input type="checkbox" name="offlineDefaults" '+(local.offlineDefaults!==false?'checked':'')+'> 启用线下内置禁词</label></p><p><label><input type="checkbox" name="patterns" '+(local.patterns!==false?'checked':'')+'> 提醒跨轮重复句式</label></p><p class="meta">'+esc(api.defaultBannedPhrases.join('、'))+'</p><p class="meta">线下内置：'+esc(api.defaultOfflineBannedPhrases.join('、'))+'</p>'+Object.entries({shared:'线上全局禁词',offlineShared:'线下全局禁词',...api.wordingFields,offline:'当前角色线下禁词',exceptions:'当前角色习惯用语与专名豁免'}).map(([name,label])=>'<p><label>'+label+'<br><textarea name="'+name+'" rows="3" maxlength="1500">'+esc((name==='shared'||name==='offlineShared'?state[name]??[]:local[name]??[]).join('\n'))+'</textarea></label></p>').join('')+'<button type="submit">保存禁词库</button><p role="status"></p></form>';
  const form=panel.querySelector('form'),status=form.querySelector('[role=status]');
  form.onsubmit=e=>{
   e.preventDefault();

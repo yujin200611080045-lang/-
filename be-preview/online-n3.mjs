@@ -44,7 +44,7 @@ export function assemble(base,coverage,state,features){
 
 export const defaultBannedPhrases=Object.freeze(['听你这么说','听到你这么说','被你这么一说','我心里一下子','心里软了一块','心脏漏跳了一拍','心尖一颤']);
 export const wordingFields=Object.freeze({reply:'正文',innerVoice:'心声',unspokenWords:'未说出口的话'});
-const offlineDefaults=['揉进骨血','一根弦断了','命都给你'];
+export const defaultOfflineBannedPhrases=Object.freeze(['揉进骨血','一根弦断了','命都给你']);
 const offlineFields={offline:'线下篇章'};
 const wordingKey='be-online-wording-v1';
 
@@ -77,7 +77,7 @@ const strings=value=>Array.isArray(value)?value.filter(v=>typeof v==='string'&&v
 export function wordingFor(state,roleId,maskId,domain='online'){
  const local=scopedWording(state,roleId,maskId),offline=domain==='offline';
  const fields=offline?offlineFields:wordingFields;
- const defaults=offline?offlineDefaults:defaultBannedPhrases;
+ const defaults=offline?defaultOfflineBannedPhrases:defaultBannedPhrases;
  const enabled=offline?local.offlineDefaults:local.defaults;
  const shared=[...(enabled===false?[]:defaults),...strings(offline?state.offlineShared:state.shared)];
  const allowed=strings(local.exceptions);
