@@ -380,6 +380,25 @@ export function intervalAffectTrace(previous=[],current=[],events=new Map()){
  .map(r=>({label:r.label,before:r.value,timeOnlyValue:now.get(r.label).value,basis:text(r.reason??r.basis,120),...(events.has(r.eventId)?{sourceEventId:r.eventId}:{}),provenance:'time-projection-not-observed-experience'}));
 }
 // Only reorder still-open evidence. Expected time never establishes an outcome.
+// An optional private recollection, never evidence of a current event.
+export function emotionEcho(ranked,current,branch,events,when,query){
+ const now=Date.parse(when);
+ if(!Number.isFinite(now)||/别提|别再|不要提|不想聊|换个话题|晚安|再见|stop talking|good night/i.test(query))return null;
+ const active=(current.emotion??[]).filter(r=>r.label&&Number.isFinite(r.value)&&r.value-(r.baseline??0)>=15);
+ if(!active.length)return null;
+ const candidates=ranked.filter(r=>r.memoryMeta?.emotionTags?.some(t=>active.some(e=>e.label===t))&&!r.lexicalScore&&!r.consolidatedInto?.length);
+ if(!candidates.length)return null;
+ const valid=new Set(branch.history.filter(h=>h.applied!==false&&!h.invalidated&&!h.discarded).map(h=>h.eventId));
+ const last=new Map((branch.state.memoryRecall??[]).map(u=>[u.id,Date.parse(u.lastAt)]));
+ for(const r of candidates){
+  if(now-last.get(r.memoryId)<86400000)continue;
+  const ids=r.sourceIds?.length?r.sourceIds:[r.eventId];
+  if(ids.some(id=>!valid.has(id)||active.some(e=>e.id===id)||!admissibleOfflineEvidence(events.get(id))||!(Date.parse(events.get(id).time)<=now-3600000)))continue;
+  const match=active.find(e=>r.memoryMeta.emotionTags.includes(e.label)&&ids.some(id=>events.get(id).emotion?.some(d=>d.label===e.label&&d.delta>=5)));
+  if(match)return {...memoryCard({...r,match:'emotion',emotional:1}),association:{type:'情绪联想',label:match.label,scope:'过去的私人经历，不证明当前事实，无需提起'}};
+ }
+ return null;
+}
 export function openContextIds(state,events,query,when,clock){
  const now=Date.parse(when),keys=lifeKeys(query);
  const initial=new Map(state.initialEvents.map(r=>[r.id,r]));
@@ -676,7 +695,7 @@ export function recallLiveBeliefs(rows,query,contextQuery='',max=5){
  });
 }
 export const CognitiveContextBuilder={
- build(branch,query,when,{persona,relationship,initialRelationship,memory=[],budgetProfile,clock,offlineElapsedMinutes,memoryIndexScope,recallSituations,liveReply=false,attentionCue=''}={}){
+ build(branch,query,when,{persona,relationship,initialRelationship,memory=[],budgetProfile,clock,offlineElapsedMinutes,memoryIndexScope,recallSituations,liveReply=false,allowEcho=false,attentionCue=''}={}){
   const {state}=branch;
   const initialSetting=text(initialRelationship,500),confirmed=state.relationshipSnapshot?.confirmed;
   const currentIdentity=confirmed;
@@ -710,6 +729,7 @@ export const CognitiveContextBuilder={
   const linked=associations.find(x=>
    ['shared-source','co-recalled'].includes(x.type)&&!recalled.some(r=>(r.consolidatedInto??[]).includes(x.row.eventId)||(x.row.consolidatedInto??[]).includes(r.eventId)));
   let linkedCard=linked?{...memoryCard(linked.row),association:{anchorId:linked.anchorId,type:linked.type,count:linked.count}}:null;
+  if(allowEcho&&!linkedCard&&!recalled.length)linkedCard=emotionEcho(ranked,current,branch,events,when,query);
   const prior=branch.history.findLast(row=>!row.invalidated&&row.version>(branch.initialization?.version??0)&&row.applied!==false);
   const beliefs=state.beliefs??[];
   const availableBeliefs=beliefs.filter(row=>row.status!=='resolved');
@@ -2111,7 +2131,7 @@ export const CognitiveCore={
   const privateChat=materials?.liveReply&&!materials.appAccess;
   const attention=privateChat?independentAttention(foundation,branch.state.personalLife,when,query):{};
   const focus=privateChat?conversationFocus(branch,query,materials.persona,attention,when):{};
-  const context=CognitiveContextBuilder.build(branch,query,when,{...materials,memoryIndexScope:'cognition:'+scopeKey(scope),attentionCue:focus.recall});
+  const context=CognitiveContextBuilder.build(branch,query,when,{...materials,allowEcho:privateChat,memoryIndexScope:'cognition:'+scopeKey(scope),attentionCue:focus.recall});
   context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=materials?.liveReply?livePhoneSocialContext(branch,query,when,context.liveRecallCue):phoneSocialContext(branch,query,4,when);delete context.liveRecallCue;context.networkSeedAllowed=!(branch.state.socialNetwork?.edges??[]).some(e=>e.kind==='configured');if(foundation.status==='ready')context.roleFoundation=compactRoleFoundation(foundation);
   if(Object.keys(attention).length)context.independentAttention=attention;
   const aesthetic=scopedLife(hub,scope,when);if(aesthetic)context.aesthetic=aesthetic;
