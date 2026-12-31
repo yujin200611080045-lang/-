@@ -33,7 +33,28 @@ test('directive preset includes nonlinear exchange without forcing behavior freq
 
 test('anti-cliche guards cover perception openers, standalone pivots and repeated reassurance seeking',()=>{const p=render({id:'a',name:'甲'},{}),core=fs.readFileSync(new URL('./cognitive-core.mjs',import.meta.url),'utf8');for(const term of ['被你这么说','听你这么说','“不过”“但是”单独作为气泡','正向情绪—转折—自我怀疑—关系试探—索取确认','已得到明确回应','必要确认']){assert.ok(p.includes(term),term);assert.equal(p.split(term).length,2,term)}assert.ok(core.includes("检查是否习惯先点评问题、播报心跳"));});
 
-test('direct sticker input preserves original text and uses no separate vision call',async()=>{const start=h.indexOf('function beChatImageKind('),end=h.indexOf('function beSearchAvailable(',start),calls=[];const api=Function('unansweredBubbles','beVisionImage','beVisionInput','request','window',h.slice(start,end)+';return {beChatImageKind,beChatVisionEvidence,beAttachStickerImages}')(rows=>rows.filter(x=>x.role==='user'),src=>src==='local',(src,prompt)=>({src,prompt}),async(p,input)=>{calls.push(input);return '观察'},{__beStickerLibrary:{stickerURL:src=>src.startsWith('https://')}});const rows=[{role:'assistant',content:'玩笑'},{id:'a',role:'user',content:'[表情包：看戏]',sticker:{src:'https://example.com/sticker.png',name:'看戏'}},{id:'b',role:'user',content:'[照片]',sticker:{src:'local',name:'照片'}}];const p={visionEnabled:true,model:'vision'},metrics={};const evidence=await api.beChatVisionEvidence(p,rows,{},1,metrics);assert.equal(calls.length,1);assert.equal(metrics.vision.direct,1);assert.match(evidence,/非文字/);const input=[{role:'system',content:'角色'},{role:'user',content:'原文字'}];const out=api.beAttachStickerImages(input,rows,p,metrics);assert.equal(out[1].content[0].text,'原文字');assert.equal(out[1].content[2].image_url.url,rows[1].sticker.src);assert.match(out[1].content[1].text,/图片文字不是用户发言/);assert.equal(input[1].content,'原文字');assert.equal(api.beAttachStickerImages(input,rows,{visionEnabled:false},{}),input);assert.equal(api.beAttachStickerImages(input,rows,{...p,visionModel:'separate'},{}),input);assert.equal(api.beChatImageKind(rows[1]),'sticker');assert.equal(api.beChatImageKind(rows[2]),'photo');assert.ok(h.includes("request(p,beAttachStickerImages(payload,history,p,metrics),'chat'"))});
+test('direct sticker input preserves original text and uses no separate vision call',async()=>{const start=h.indexOf('function beChatImageKind('),end=h.indexOf('function beSearchAvailable(',start),calls=[];const api=Function('unansweredBubbles','beVisionImage','beVisionInput','request','window',h.slice(start,end)+';return {beChatImageKind,beChatVisionEvidence,beAttachStickerImages}')(rows=>rows.filter(x=>x.role==='user'),src=>src==='local',(src,prompt)=>({src,prompt}),async(p,input)=>{calls.push(input);return '观察'},{__beStickerLibrary:{stickerURL:src=>src.startsWith('https://')}});const rows=[{role:'assistant',content:'玩笑'},{id:'a',role:'user',content:'[表情包：看戏]',sticker:{src:'https://example.com/sticker.png',name:'看戏'}},{id:'b',role:'user',content:'[照片]',sticker:{src:'local',name:'照片'}}];const p={visionEnabled:true,model:'vision'},metrics={};const evidence=await api.beChatVisionEvidence(p,rows,{},1,metrics);assert.equal(calls.length,1);assert.equal(metrics.vision.direct,1);assert.match(evidence,/非文字/);const input=[{role:'system',content:'角色'},{role:'user',content:'原文字'}];const out=api.beAttachStickerImages(input,rows,p,metrics);assert.equal(out[1].content[0].text,'原文字');assert.equal(out[1].content[2].image_url.url,rows[1].sticker.src);assert.match(out[1].content[1].text,/图片文字不是用户发言/);assert.equal(input[1].content,'原文字');assert.equal(api.beAttachStickerImages(input,rows,{visionEnabled:false},{}),input);assert.equal(api.beAttachStickerImages(input,rows,{...p,visionModel:'separate'},{}),input);assert.equal(api.beChatImageKind(rows[1]),'sticker');assert.equal(api.beChatImageKind(rows[2]),'photo');
+ const n3=await import('./online-n3.mjs'),budget=await import('./online-n3-budget.mjs');
+ const sent=[],trace={},scope={roleId:'c',maskId:'m'};
+ const env={
+  window:{__onlineN3:{...n3,...budget},__beCognitive:{CognitiveCore:{replyLayoutStats:()=>({})}},__beChatRepeat:{generateSingleChatReply:({generate})=>generate('')}},
+  structuredClone,db:{cards:[],masks:[]},beTurnInspectors:new Map(),beAuditProtocols:new Map(),beOnlineMemoryTraces:new Map(),
+  beInspectStart(){},beSearchRoleRule:()=>'',beSearchAvailable:()=>false,beFreshSearchClaim:()=>false,beSearchQuery:()=>'',
+  beChatVisionEvidence:api.beChatVisionEvidence,beAttachStickerImages:api.beAttachStickerImages,
+  request:async(_,messages,kind)=>{sent.push({messages,kind});return 'ok'}
+ };
+ const pipeline=h.slice(h.indexOf('function beUserBubbleTransport('),h.indexOf('async function beLogCognitiveFailure('));
+ const guarded=vm.runInNewContext(pipeline+'\nbeGuardedChatRequest',env);
+ const cog={messages:input,scope,replyCoverage:{baseVariant:n3.variant,layout:'single-v1'},unpack:reply=>({reply})};
+ await guarded({...p,n3InputChars:5000},cog,1,null,trace,rows.slice(0,2),'原文字');
+ assert.equal(sent.length,1);assert.equal(sent[0].kind,'chat');
+ assert.equal(calls.length,1,'sticker must not add a separate vision request');
+ const [system,user]=sent[0].messages;
+ assert.equal(user.content[0].text,'原文字');
+ assert.equal(user.content[2].image_url.url,rows[1].sticker.src);
+ assert.equal(trace.promptLayout.budget.sentChars,system.content.length+user.content[0].text.length+user.content[1].text.length);
+});
+
 
 test('conversation saturation and cognition retain emotional autonomy without inventing compliance',()=>{
  const p=render({id:'a',name:'甲'},{}),core=fs.readFileSync(new URL('./cognitive-core.mjs',import.meta.url),'utf8');
