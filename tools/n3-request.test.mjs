@@ -11,12 +11,12 @@ function fixture(layout,mode,roll){
  const cog={scope:{roleId:'a',maskId:'m',branchId:'c'},messages:[{role:'system',content:'原设'},{role:'user',content:'前文'},{role:'assistant',content:'好'},{role:'user',content:'一\n二'}],replyCoverage:{baseVariant:n3.variant,layout,userBubbles:[['前文'],['一','二']],live:'今日'},unpack:reply=>({reply})};
  const ctx={beOnlineMemoryTraces:new Map(),structuredClone,window:{__onlineN3:{...n3,fitRequest,protectedText},__beChatRepeat:{generateSingleChatReply:({generate})=>generate('')},__beCognitive:{CognitiveCore:{replyLayoutStats:()=>({}),finalizeReplyLayout(){throw Error('N2')}}}},
  db:{cards:[role],masks:[{id:'m'}]},beTurnInspectors:new Map(),beAuditProtocols:new Map(),beInspectStart:(_,m)=>ctx.beTurnInspectors.set(m,{}),
- beSearchRoleRule:()=>'功能',beSearchAvailable:()=>mode.startsWith('search'),bePlanChatSearch:()=>'',beWebMode:()=>'on',beRoleSearchEnabled:()=>true,keys:{},
- beNativeSearch:()=>{if(mode==='searchFail')throw Error();return {sources:[],query:'公开结果'}},
+ beSearchRoleRule:()=>'功能',beSearchAvailable:()=>mode.startsWith('search'),bePlanChatSearch:()=>{throw Error('N3 invoked the separate search planner')},beWebMode:()=>'on',beRoleSearchEnabled:()=>true,keys:{},
+ beNativeSearch:(_,__,___,onRequest)=>{onRequest?.();if(mode==='searchFail')throw Error();return {sources:[],query:'公开结果'}},
  beThinkingSettings:()=>({guide:role.guide}),beCreativeFactsPrompt:()=>'',beAlbumOffer:()=>role.guide+'相册',
  beChatVisionEvidence:async()=>{role.guide='变更';cog.messages[0].content='变更';cog.replyCoverage.live='变更';return ''},
  beAttachStickerImages:x=>x,beSearchQuery:r=>r.reply==='查'?'关键词':'',beFreshSearchClaim:r=>r.reply==='假',
- request:async(_,rows)=>{sent.push(rows);if(mode==='截断')metrics.finishReason='length';return mode.startsWith('search')&&sent.length===1?'查':mode}};
+ request:async(_,rows)=>{sent.push(rows);if(mode==='截断')metrics.finishReason='length';return mode==='searchIdle'?'普通回复':mode.startsWith('search')&&sent.length===1?'查':mode}};
  const run=runInNewContext(code+'\nbeGuardedChatRequest',ctx);
  return {sent,metrics,ctx,cog,go:(p={},turn)=>run(p,cog,1,null,metrics,[],'一\n二',turn)};
 }
@@ -35,6 +35,7 @@ for(const mode of ['假','截断','searchFail'])test(mode,async()=>{
 test('explicit search keeps evidence before dialogue',async()=>{
  const f=fixture('layered-v1','search',true);await f.go();assert.equal(f.sent.length,2);
  assert.match(f.sent[1][1].content,/公开结果/);assert.equal(f.metrics.n3Calls.searchFollowup,1);
+ assert.equal(f.metrics.n3Calls.search,1);
 });
 
 const section=(from,to)=>src.slice(src.indexOf(from),src.indexOf(to,src.indexOf(from)));
@@ -242,4 +243,22 @@ test('revoking selfie permission during generation blocks late album insertion',
   beAlbumCapture:async()=>{saved++}
  });
  await assert.rejects(make(role,{selfie:'照片'},{},t),/权限/);assert.equal(saved,0);
+});
+
+test('search-enabled idle chat issues only the main request',async()=>{
+ const f=fixture('layered-v1','searchIdle',false);
+ await f.go();
+ assert.equal(f.sent.length,1);
+ assert.equal(f.metrics.n3Calls.search,0);
+ assert.equal(f.metrics.n3Calls.searchFollowup,0);
+});
+
+test('snapshot stores external search requests and submitted selfie jobs separately',()=>{
+ const metrics={n3Calls:{chat:1,search:1,searchFollowup:1},selfieJobs:1},message={};
+ const state={summary:{counts:[2,1,0,1]}};
+ const done=runInNewContext(section('function beInspectFinish(','function beInspectMarkup(')+'\nbeInspectFinish',{beTurnInspectors:new Map([[metrics,state]])});
+ done(metrics,message,{});
+ assert.equal(message.turnInspection.services.search,1);
+ assert.equal(message.turnInspection.services.selfieJobs,1);
+ assert.equal(message.turnInspection.counts.reduce((a,b)=>a+b),4);
 });
