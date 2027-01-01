@@ -123,3 +123,23 @@ test('anonymous questions become recallable at publication without carrying the 
   assert.doesNotMatch(text,/若原话题已结束/);
  }
 });
+
+
+test('mask Moments are published claims, never evidence of readership or a shared activity',()=>{
+ const post={id:'p',text:'明天计划去蓝鲸馆',createdAt:ended,images:['payload'],comments:[{id:'c',text:'not in mask feed'}]};
+ const maskMoments=[post,post,{...post,id:'edited',editedAt:summarized,text:'后改原文'},{...post,id:'future',createdAt:'2027-01-02T00:00:00Z'},{...post,id:'unknown',createdAt:undefined}];
+ const read=cutoff=>appExperienceView({...scope,cutoff,historical:true,maskMoments,roleMoments:[{...post,text:'角色的动态'}]});
+ const early=read(between);
+ assert.deepEqual(early.shared.map(r=>r.source),['moment','mask-moment']);
+ assert.equal(early.shared[1].provenance.evidenceKind,'published-post');
+ assert.equal(early.memory.find(r=>r.id==='mask-moment:p').kind,'reported');
+ assert.match(early.shared[1].knownText,/角色是否已读未知.*明天计划去蓝鲸馆/);
+ assert.doesNotMatch(JSON.stringify(early),/payload|not in mask feed|后改原文/);
+ assert.equal(read(late).shared.filter(r=>r.source==='mask-moment').length,2);
+ const snapshot=experienceTimelineSnapshot({},[],{scope,cutoff:late,sharedRecords:read(late).shared});
+ for(const mode of ['online','offline']){
+  const context=timelineContextWindow(snapshot,'你朋友圈里提到的蓝鲸馆',{mode,openingAfter:Date.parse(ended)-1000}).text;
+  assert.match(context,/此前对方朋友圈.*角色是否已读未知.*蓝鲸馆/s);
+  assert.doesNotMatch(context,/若原话题已结束/);
+ }
+});

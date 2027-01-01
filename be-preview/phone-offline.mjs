@@ -86,8 +86,8 @@ function recordedTime(row,cutoff){
  return '原记录于 '+row.time+'（非剧情时间）';
 }
 // Materialize a scoped view of existing app records. Never persist copies in chat history.
-const appNames={call:'语音通话',couple:'情侣空间分享',meal:'餐桌分享',pet:'宠物照料',film:'共同片单',plant:'共同盆栽',kitchen:'共同厨房',game:'五子棋',creative:'造物',homestead:'家园',commission:'已揭晓委托',moment:'角色朋友圈','anonymous-qa':'公开匿名问答'};
-const appEvidenceKinds={call:'recorded-conversation',moment:'published-post','anonymous-qa':'published-answer'};
+const appNames={call:'语音通话',couple:'情侣空间分享',meal:'餐桌分享',pet:'宠物照料',film:'共同片单',plant:'共同盆栽',kitchen:'共同厨房',game:'五子棋',creative:'造物',homestead:'家园',commission:'已揭晓委托',moment:'角色朋友圈','mask-moment':'对方朋友圈','anonymous-qa':'公开匿名问答'};
+const appEvidenceKinds={call:'recorded-conversation',moment:'published-post','mask-moment':'published-post','anonymous-qa':'published-answer'};
 export function experienceLabel(source){return Object.hasOwn(appNames,source)?appNames[source]:''}
 function sharedKind(id){
  if(id.startsWith('couple-meal:'))return 'meal';
@@ -154,6 +154,19 @@ function roleMomentRows(posts,cutoff){
  }
  return rows;
 }
+function maskMomentRows(posts,cutoff){
+ const rows=[];
+ for(const post of posts){
+  if(typeof post?.id!=='string'||!post.id)continue;
+  const created=Date.parse(post.createdAt),edited=Date.parse(post.editedAt??post.createdAt);
+  if(!(created<=cutoff&&edited>=created&&edited<=cutoff))continue;
+  const body=typeof post.text==='string'?post.text.trim():'';
+  if(!body&&!(Array.isArray(post.images)&&post.images.length))continue;
+  const text=body?'对方发布的朋友圈原文（角色是否已读未知）：'+memoryExcerpt(body,580):'对方发布了一条图片动态（角色是否已读未知，图片内容未提供）。';
+  rows.push({id:'mask-moment:'+post.id,time:post.createdAt,recordedAt:new Date(edited).toISOString(),text,kind:'reported',basis:'Published by the active mask; the content is a quotation, not verified experience or evidence of readership.'});
+ }
+ return rows;
+}
 function publishedQuestionRows(questions,owner,cutoff){
  const rows=[];
  for(const row of questions){
@@ -171,7 +184,7 @@ function publishedQuestionRows(questions,owner,cutoff){
  }
  return rows;
 }
-export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=false,active=false,space=[],games=[],works=[],commissions=[],home=[],calls=[],roleMoments=[],roleQuestions=[],maskQuestions=[],branchId,query=''}={}){
+export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=false,active=false,space=[],games=[],works=[],commissions=[],home=[],calls=[],roleMoments=[],maskMoments=[],roleQuestions=[],maskQuestions=[],branchId,query=''}={}){
  const memory=[],shared=[],seen=new Set();
  if(!roleId||!maskId)return {memory,shared};
  const end=Math.min(cutoff,Date.now());
@@ -210,6 +223,7 @@ export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=fals
  }
  for(const r of callExperienceRows(calls,roleId,maskId,end,{historical,query}))add(r,'call',r.text,r.id.slice(5));
  for(const r of roleMomentRows(roleMoments,end))add(r,'moment',r.text,r.id.slice('role-moment:'.length));
+ for(const r of maskMomentRows(maskMoments,end))add(r,'mask-moment',r.text,r.id.slice('mask-moment:'.length));
  for(const [questions,owner] of [[roleQuestions,'role'],[maskQuestions,'mask']]){
   for(const r of publishedQuestionRows(questions,owner,end))add(r,'anonymous-qa',r.text,r.id.slice('anonymous-qa:'.length));
  }
@@ -262,7 +276,7 @@ function freshSharedApp(snapshot,after){
  for(const row of snapshot.apps??[]){
   const t=experienceStamp(row);
   if(!(t>start&&t<=end)||!row.knownText?.trim()||!experienceLabel(row.source))continue;
-  if(['commission','moment','anonymous-qa'].includes(row.source)||row.source==='creative'&&!row.id.startsWith('creative-feedback:')||row.knownText==='双方在情侣空间领养了宠物。')continue;
+  if(['commission','moment','mask-moment','anonymous-qa'].includes(row.source)||row.source==='creative'&&!row.id.startsWith('creative-feedback:')||row.knownText==='双方在情侣空间领养了宠物。')continue;
   if(!best||t>experienceStamp(best))best=row;
  }
  return best;

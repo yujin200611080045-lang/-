@@ -115,3 +115,7 @@ Use the existing timeline, prompt budget and hub memory path. A published post i
 ## V986 · N3 2.0 stage 3.1, public anonymous Q&A
 
 Use the saved role-profile questions and the active mask's anonymous page as the original sources. A question enters the shared timeline when an answer has been published and its publication time is within the request cutoff. Untimed or unanswered items remain in the app. Use distinct page namespaces for identical saved IDs and project only the public text and the known answer author. Do not carry the anonymous visitor's identity, linked chat ID or other internal metadata into recall. The records are quotations, and neither page creates an automatic shared-activity opener or a second stored event.
+
+## V987 · N3 2.0 stage 3.1, active mask Moments
+
+Project published posts from the active mask's saved feed, with a distinct source namespace from role Moments. Preserve publication and edit cutoffs and excerpt text only; image payloads and draft/private details are not included. A published statement is available for relevant recall, not evidence that the role has read it or that described events have occurred. It cannot become a shared-activity opener. Removing a post removes its projection; there is no additional model call, event write or schema migration. Continue the remaining 3.1 source inventory before closing this stage.
