@@ -570,7 +570,7 @@ test('P5-03 preserve scoped originals without spotlighting the wrong relationshi
 test('new N3 language blocks appear once and legacy blocks are absent',async()=>{
  const rows=await sampleRequest({language:'角色只用完整句。',traits:true});
  const text=rows[0].content;
- for(const cue of ['Follow the author’s speech settings','Mention a detail only when','do not repeat any word','Say what the character wants to say now'])
+ for(const cue of ['Follow the author’s speech settings','Mention a detail only when','do not repeat any word','Reciprocal greetings and well-wishes, and deliberate echoes meant as a provocation, are exempt.','Say what the character wants to say now'])
   assert.equal(text.split(cue).length,2,cue);
  assert.ok(text.indexOf('Follow the author’s speech settings')<text.indexOf('【完整角色人设】'));
  assert.match(text,/角色只用完整句/);
