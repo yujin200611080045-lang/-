@@ -1,3 +1,53 @@
+# 第五阶段持续验收表 · 2027-01-01
+
+固定九阶段计划，当前先完成第五阶段。基线 [V1002](https://github.com/yujin200611080045-lang/-/commit/0c5ced39e8b8fa16e7b4e29998fdf98b073668b9)。下文旧条目保留为历史记录。每批修改同步更新受影响的行，注明版本、证据和未过项。未经复测保留原状态。原始 V950 存档、用户资料与成长记录保留。
+
+**首个复现问题 P5-03**。两种布局都把恋人示例标成同事聊天的参考。只确认提示中的定位偏差，无法推断模型一定照用。先处理同分歧义，再处理可靠的关系及场景条件。无依据不推断关系阶段。
+
+证据分为本轮直接运行、源码核对、历史记录和未验。模块通过不代表完整请求通过，完整请求通过也不代表真实语感通过。下表 N 指 be-preview/online-n3.mjs，R 指 tools/n3-request.test.mjs。依据包括用户固定计划、活人感方案第 3–9 节和用户截图。七份作者作品用于比较，未复制进预设。方案汇总的 51 项并非 51 条已验收结论。
+
+|编号与需求依据|实现与送入位置|版本和证据|后续验收或防退化条件|
+|---|---|---|---|
+|01 原设保真、人格随情境变化（方案 §5）|N.preset 的 identity、whole-person、language 及 traitGuide|V998–1002 源码，部分|核对开关、自由段落、互斥条件及多模块。原文保留，强化不覆盖作者语言|
+|02 共同语境、闲聊与留白（微信碎片化、用户二选一截图）|N.preset conversation、N.assemble 末段|V999–1002 本轮模块通过，体验未验|两布局末段一次，真实选择保留。观察跨角色是否仍以追问收尾，不靠删问号判断|
+|03 按对象和情境定位示例（方案 §4.3）|N.authorExampleCue → coverage.authorExampleCue → N.assemble|V1002 部分，复现如下|同句不同关系，交换顺序均应指向适用示例或放弃定位。不得改写原卡。R 已有正例、反例与引用用例|
+|04 历史用于理解，不强化旧口吻（方案 §5）|N.language、assemble 保留历史|V1002 源码，部分|保留承诺和上一轮原话。检查连续模板是否被当作作者示范，未做语感验证|
+|05 玩笑、共同语言、事实边界（方案 §7）|N.contrast-8、contrast-15、cognition 与后台反思|V1001 交接记录，V1002 仅核对指令|重放双方使用、拒绝、纠正、撤回、跨面具与回溯。分别检查写入和召回|
+|06 心声与正文、未说出口的话（用户要求）|N.inner-expression、distinctUnspoken 与输出解析|V1002 源码，部分|普通轮心声存在，未说出口按需。核对截断、重复和先后顺序，角色口吻另验|
+|07 独立禁词库（用户要求）|N.wordingFor、wordingInstruction、validateWording|V1002 源码，部分|区分正文、心声、引用和有意重复。逐词校验不能证明整轮套路消失|
+|08 移除专项补丁、保留旧交流机制（固定计划）|N.preset、assemble 与上游注入|V1002 未完成全链对照|用 V950 清单逐项标出保留、合并、删除原因，换话题不添加专项规则|
+|09 英文化、功能减负、一次调用（方案 §6）|N.cognition、preset 回退、R 的功能目录与生活更新用例|V1002 部分|检查最终请求中全部内置指令，排除原文和界面标签。分别统计主回复与功能调用，验证重生成、纯中文及混合语种|
+|10 世界书与历史隔离（方案 §8A）|N.assemble 深度示例提醒、R 深度及预算用例|V1000–1001 历史记录，未重跑全链|关闭、修改、概率、深度、预算后检查最终请求，示例不得进入授权、记忆和真实聊天|
+
+### 本轮可复现检查
+
+在仓库根目录运行。最后输出用于诊断，不把错误定位固化为正确断言。V1002 两次均输出 line 2，适用示例在第 5 行。定位函数只有资料、查询和角色名参数，按字词重叠计分，同分保留首项。关系提示留给模型自行判断。
+
+```sh
+node --input-type=module <<'EOF'
+import * as n from './be-preview/online-n3.mjs'
+import assert from 'node:assert/strict'
+for(const layout of ['single-v1','split-v1']){
+ const raw='## 对话示例（恋人）\n用户：刚到家了吗\n角色：想我啦\n## 对话示例（同事）\n用户：刚到家了吗\n角色：到了，谢谢'
+ const cue=n.authorExampleCue([{label:'card',text:raw}],'刚到家了吗')
+ const a=n.assemble([{role:'system',content:raw},{role:'user',content:'刚到家了吗'}],{layout,authorExampleCue:cue},'当前关系为同事','FEATURES')
+ const s=a.map(x=>x.content).join('\n')
+ assert.ok(s.includes(raw))
+ assert.equal(s.split('Offer a choice only').length,2)
+ assert.ok(s.indexOf('Offer a choice only')>s.indexOf('FEATURES'))
+ assert.equal(a.at(-1).role,'user')
+ assert.equal(n.authorExampleCue([{label:'card',text:raw}],'【引用消息】刚到家了吗\n【回复】嗯'),'')
+ console.log(layout,cue)
+}
+EOF
+```
+
+### 发布与测试边界
+
+[1001](https://github.com/yujin200611080045-lang/-/actions/runs/53130512450/job/164525736192) 和 [1002](https://github.com/yujin200611080045-lang/-/actions/runs/53131591907/job/164529119070) 的 regression 作业各 855 通过、55 失败。按失败名称排序完全一致，含 trait-selection.test.mjs 的布局及调用统计测试。不能据此认定根因相同。此作业不等同本地全量或 N3 专项。合并前还需运行 node --test tools/n3-*.test.mjs 和全量回归，记录新旧差异。未使用用户额度。
+
+---
+
 ## V958 · 基于 V957 2aa09d7
 
 A 续验。普通和重生成共用请求入口，在异步视觉和搜索前保存配置与资料，能力和搜索证据由 N3 组装。保留 ?online=n2 兼容路径，独立于 V950 档案。
