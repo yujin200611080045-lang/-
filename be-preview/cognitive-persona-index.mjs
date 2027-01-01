@@ -1,5 +1,6 @@
 // A read-only index over author's text. Entry categories are navigation hints;
 // they never prove that a situation occurred or a relationship has changed.
+const explicitConditionLead=/^(?:当|在)?(?:我)?[^，。\n]{1,24}(?:的时候|时)(?:[，,]|$)|^during\s+[^,]{1,40}(?:,|$)/iu;
 const exampleCue=/例句|示例|对话范例|台词样例|examples?|sample dialogue/iu;
 const conditionCue=/如果|假如|除非|只有|只在|仅在|仅限|仅当|前提|[^，。\n]{1,20}的时候|(?:在|面对|遇到|和)[^，。\n]{1,20}(?:时|的情况下)|(?:确认关系|确立关系|确立恋爱关系|确认恋爱关系|确立伴侣关系|成为恋人|成为伴侣|相识|熟悉|交往|表白|告白|结婚|订婚|热恋|同居|分手|分开|争吵|冷战)(?:前|后|初期|阶段)|(?:关系|恋爱|交往)阶段|初识|暧昧期|婚后|\b(?:if|unless|once|when|only|after|before|until|provided)\b/iu;
 const temporaryCue=/^(?:当前(?:状态|心情|处境)?|近期(?:状态|心情)?|暂时|此刻|今天|这几天|current(?: state)?|currently|today|temporary)(?:$|[\s：:]|在|感到|很|正)/iu;
@@ -37,9 +38,9 @@ function indexSource(source){
    lastEntry.conditions.push(line);
   }
   const labels=sections.map(row=>row.label);
-  const conditions=sections.filter(row=>conditionCue.test(row.label)).map(row=>row.quote);
+  const conditions=sections.filter(row=>(conditionCue.test(row.label)||explicitConditionLead.test(row.label))).map(row=>row.quote);
   if(scopeLine)conditions.push(scopeLine);
-  if(conditionCue.test(line))conditions.push(line);
+  if(conditionCue.test(line)||explicitConditionLead.test(line))conditions.push(line);
   const kind=source.kind==='language'||[...labels,line].some(value=>exampleCue.test(value))?'example':
    conditions.length?'conditional':
    [...labels,line].some(value=>temporaryCue.test(value.replace(/^[-*]\s*/u,'')))?'temporary':
@@ -80,8 +81,7 @@ export function personaRelationshipEvidence(branch,when){
    :null;
  }
  if(!['turn','reflection'].includes(confirmed.origin)||!confirmed.eventId)return null;
- const live=new Set((branch.history??[]).filter(row=>!row.invalidated&&!row.discarded&&!row.needsRecompute&&row.applied!==false).map(row=>row.eventId));
- const events=new Map((branch.events??[]).filter(event=>live.has(event.id)&&visible(event.time)).map(event=>[event.id,event]));
+ const events=new Map(visiblePersonaEvents(branch,when).map(event=>[event.id,event]));
  const confirmationEvent=events.get(confirmed.eventId);
  if(confirmed.origin==='reflection'?confirmationEvent?.source!=='reflection':!['chat','offline'].includes(confirmationEvent?.source))return null;
  const proofs=['role','mask'].map(actor=>{
@@ -93,15 +93,63 @@ export function personaRelationshipEvidence(branch,when){
  return proofs.every(Boolean)?{stage:confirmed.stage,origin:confirmed.origin,time:confirmed.time,proofs}:null;
 }
 
-export function personaApplicability(row,relationship){
+function visiblePersonaEvents(branch,when){
+ const cutoff=Date.parse(when);
+ const live=new Set((branch.history??[]).filter(row=>!row.invalidated&&!row.discarded&&!row.needsRecompute&&row.applied!==false).map(row=>row.eventId));
+ return branch.events?.filter(event=>live.has(event.id)&&Date.parse(event.time)<=cutoff)??[];
+}
+
+const activityName=value=>String(value??'').trim().normalize('NFKC').toLowerCase().replace(/\s+/g,' ');
+export function personaSituationEvidence(branch,when){
+ const relationship=personaRelationshipEvidence(branch,when);
+ const current=branch.state?.personalLife?.activity;
+ const cutoff=Date.parse(when),updated=Date.parse(current?.updatedAt),expectedEnd=Date.parse(current?.expectedEnd);
+ if(!current||current.status!=='active'||!(updated<=cutoff&&cutoff<expectedEnd))return {relationship,activity:null};
+ const visible=visiblePersonaEvents(branch,when);
+ const source=visible.findLast(event=>{
+  if(Date.parse(event.time)!==updated)return false;
+  const update=event.lifeUpdate?.activity,sourceId=event.lifeSourceId??event.id;
+  if(update?.action==='start')return current.id===sourceId+':activity'&&activityName(update.name)===activityName(current.name);
+  return ['resume','continue'].includes(update?.action)&&update.id===current.id;
+ });
+ if(!source)return {relationship,activity:null};
+ const name=activityName(current.name);
+ const quote=source.observed?.filter(row=>row.actor==='role'&&(source.source!=='offstage'||row.kind==='offstage-perception'))
+  .flatMap(row=>String(row.text??'').split(/[。！？!?\n]/u)).map(line=>line.trim())
+  .find(line=>{
+   const match=line.match(/^(?:我)?(?:现在|此刻)?(?:正在|在)([^，；;]{1,40})$/u)??line.match(/^I(?: am|'m) (?:currently )?([^,;]{1,40})$/iu);
+   return !!match&&activityName(match[1])===name;
+  });
+ return {relationship,activity:quote?{name,origin:'activity',time:source.time,proofs:[{actor:'role',quote,time:source.time}]}:null};
+}
+
+function parseGate(condition){
+ const header=headingFor(condition)?.label;
+ const inline=condition.match(/^(?:如果|当)?([^，,:：]{1,80})[，,](.*)$/u);
+ if(!header&&inline&&(conditionCue.test(inline[2])||/^(?:只有|仍需|还需|还须|还要|必须|同时|除非|否则)/u.test(inline[2].trim())))return null;
+ const label=(header??inline?.[1]??condition).trim().replace(/^(?:如果|当)/u,'');
+ const relationship=relationshipGates.find(gate=>gate.pattern.test(label));
+ if(relationship)return {type:'relationship',value:relationship.stage};
+ const activity=label.match(/^(?:我)?(?:正在|正处于|在)?([^，、。]{1,24})(?:的时候|时)$/u)??label.match(/^during (.{1,40})$/iu);
+ return activity?{type:'activity',value:activityName(activity[1])}:null;
+}
+
+export function personaApplicability(row,situation){
  if(row.kind!=='conditional')return null;
  if(!row.conditions?.length)return {status:'unknown'};
- const gates=row.conditions.map(condition=>{
-  const heading=headingFor(condition);
-  return heading&&relationshipGates.find(gate=>gate.pattern.test(heading.label));
- });
- if(gates.some(gate=>!gate)||!relationship||new Set(gates.map(gate=>gate.stage)).size!==1)return {status:'unknown'};
- return relationship.stage===gates[0].stage
-  ?{status:'met',origin:relationship.origin,time:relationship.time}
-  :{status:'not-established'};
+ // An inline qualifier can only be parsed at the start of its own full author
+ // sentence. A trailing restriction is never silently dropped.
+ const gates=row.conditions.map(condition=>parseGate(condition));
+ if(gates.some(gate=>!gate))return {status:'unknown'};
+ const matches=[];
+ for(const {type,value} of gates){
+  const evidence=situation?.[type];
+  if(!evidence)return {status:'unknown'};
+  const actual=type==='relationship'?evidence.stage:evidence.name;
+  if(actual!==value)return {status:'not-established'};
+  matches.push(evidence);
+ }
+ const origins=[...new Set(matches.map(evidence=>evidence.origin))];
+ const proofs=matches.flatMap(evidence=>evidence.proofs??[]);
+ return {status:'met',origins,proofs:[...new Map(proofs.map(proof=>[JSON.stringify(proof),proof])).values()]};
 }

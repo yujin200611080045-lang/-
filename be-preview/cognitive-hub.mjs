@@ -7,8 +7,8 @@ import {eventMemoryCandidates} from './cognitive-memory.mjs?v=18';
 import {lifeContext} from './cognitive-life.mjs?v=11';
 import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
-import {buildPersonaIndex,personaApplicability,personaRelationshipEvidence} from './cognitive-persona-index.mjs?v=2';
-import {CognitiveCore} from './cognitive-core.mjs?v=198';
+import {buildPersonaIndex,personaApplicability,personaSituationEvidence} from './cognitive-persona-index.mjs?v=3';
+import {CognitiveCore} from './cognitive-core.mjs?v=199';
 import {experienceLabel} from './phone-offline.mjs?v=69';
 import {developmentLabels,developmentStages,developmentNeedsReview,developmentVerificationSummary} from './cognitive-self-development.mjs?v=4';
 
@@ -102,16 +102,16 @@ function personaIndexPanel(role,books,formatter,view){
  const index=buildPersonaIndex({persona:role.prompt,language:role.languageExamples,books});
  const titles=new Map(index.sources.map(source=>[source.id,source.title]));
  const labels={description:'原设描述',stable:'原设人格与习惯',conditional:'带适用条件',temporary:'原设中的暂时状态',example:'示例'};
- const relationship=personaRelationshipEvidence(view,new Date().toISOString());
+ const situation=personaSituationEvidence(view,new Date().toISOString());
  const rows=index.entries.map(row=>{
-  const status=personaApplicability(row,relationship);
-  const note=status?.status==='met'?(status.origin==='seed'?'符合设定的起始关系':'符合有原话依据的当前关系'):
-   status?.status==='not-established'?'当前关系与该条件不同':status?'适用条件待核对':'';
+  const status=personaApplicability(row,situation);
+  const note=status?.status==='met'?(status.origins.includes('activity')?'符合已有原话支持的情境':status.origins.includes('seed')?'符合设定的起始关系':'符合有原话依据的当前关系'):
+   status?.status==='not-established'?'现有依据与该条件不同':status?'适用条件待核对':'';
   return {
    text:row.text,
    title:[titles.get(row.sourceId),...row.headings].join(' / '),
    meta:[labels[row.kind],note,'原文第 '+row.line+' 行',...row.conditions.filter(condition=>condition!==row.text)].filter(Boolean).join(' · '),
-   details:status?.status==='met'?relationship.proofs?.map(proof=>
+   details:status?.status==='met'?status.proofs.map(proof=>
     (proof.actor==='role'?'角色原话':'对方原话')+' · '+formatter.full(proof.time)+' · '+proof.quote):undefined,
   };
  });

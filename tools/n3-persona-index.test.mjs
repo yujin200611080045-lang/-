@@ -84,3 +84,37 @@ test('assembled context distinguishes setting-derived traits from later experien
  assert.equal(context.personality.core[0].origin,'setting-derived');
  assert.equal(context.self[0].origin,'experience-derived');
 });
+
+function activityBranch({status='active',speech='我正在排练',expectedEnd='2026-12-31T13:00:00Z'}={}){
+ const branch=confirmedBranch();
+ const event={id:'act',source:'chat',time:earlier,lifeUpdate:{activity:{action:'start',name:'排练'}},observed:[{actor:'role',text:speech}]};
+ branch.events.push(event);
+ branch.history.push({eventId:event.id,applied:true});
+ branch.state.personalLife={activity:{id:'act:activity',name:'排练',status,startedAt:earlier,updatedAt:earlier,expectedEnd}};
+ return branch;
+}
+
+test('exact author activity condition needs witnessed current activity in the valid window',()=>{
+ const persona='# 排练时\n她把手机调成静音。\n# 平常\n她会开着消息提醒。';
+ const ask=(branch,time=when,card=persona)=>conversationFocus(branch,'为什么把手机调成静音了',card,{},time).prompt;
+ assert.match(ask(activityBranch()),/排练时.*手机调成静音/);
+ assert.doesNotMatch(ask(activityBranch({status:'paused'})),/手机调成静音/);
+ assert.doesNotMatch(ask(activityBranch({speech:'我等会儿去排练'})),/手机调成静音/);
+ assert.doesNotMatch(ask(activityBranch({speech:'如果我正在排练的话'})),/手机调成静音/);
+ assert.doesNotMatch(ask(activityBranch(), '2026-12-31T13:00:00Z'),/手机调成静音/);
+ assert.doesNotMatch(ask(activityBranch({expectedEnd:null})),/手机调成静音/);
+ const invalidated=activityBranch();
+ invalidated.history[1].invalidated=when;
+ assert.doesNotMatch(ask(invalidated),/手机调成静音/);
+});
+
+test('combine explicitly nested gates and retain all author text when recalling',()=>{
+ const persona='# 确立恋爱关系后\n## 正在排练时\n她会发一张剧场的蓝色票根。';
+ const query='你会发剧场的蓝色票根给我吗';
+ assert.match(conversationFocus(activityBranch(),query,persona,{},when).prompt,/确立恋爱关系后.*排练时.*蓝色票根/);
+ assert.doesNotMatch(conversationFocus(confirmedBranch(),query,persona,{},when).prompt,/蓝色票根/);
+ const unmet=activityBranch();unmet.state.relationshipSnapshot={perceivedStage:'恋人'};
+ assert.doesNotMatch(conversationFocus(unmet,query,persona,{},when).prompt,/蓝色票根/);
+ const inline='确立恋爱关系后，如果已经同居，她会发一张剧场的蓝色票根。';
+ assert.doesNotMatch(conversationFocus(activityBranch(),query,inline,{},when).prompt,/蓝色票根/);
+});

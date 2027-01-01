@@ -12,7 +12,7 @@ import {emptyLife,normalizeLifeUpdate,evolveLife,lifeContext,lifePrompt} from '.
 import {dimensionRegistry,normalizeDimensions,resolveDimension} from './cognitive-dimensions.mjs?v=1';
 import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
 import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
-import {buildPersonaIndex,personaApplicability,personaRelationshipEvidence} from './cognitive-persona-index.mjs?v=2';
+import {buildPersonaIndex,personaApplicability,personaSituationEvidence} from './cognitive-persona-index.mjs?v=3';
 import {sourceUnit,roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=12';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
 import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey,normalizeMemoryUses,verifyMemoryUses} from './cognitive-memory.mjs?v=19';
@@ -1371,8 +1371,8 @@ const sceneMatches=value=>sceneFamilies.filter(group=>group.some(term=>value.inc
 function personaFocus(persona,query,score,branch,when){
  const groups=sceneMatches(query);
  const candidates=[];
- const correction=/分手|改口|记错|说错|更正|其实不是|现在不是|不再是|\b(?:break up|broke up|no longer|correction)\b/iu.test(query);
- const relationship=correction?null:personaRelationshipEvidence(branch,when);
+ const correction=/分手|改口|记错|说错|更正|其实不是|现在不是|不再是|没在|不在做|暂停|已经结束|已经做完|\b(?:break up|broke up|no longer|correction)\b/iu.test(query);
+ let situation;
  for(const row of buildPersonaIndex({persona}).entries){
   const line=row.text;
   if(line.length<6||line.length>140)continue;
@@ -1381,7 +1381,9 @@ function personaFocus(persona,query,score,branch,when){
   if(!lexical&&!scene)continue;
   const conditional=row.kind==='conditional';
   if(conditional){
-   if(!lexical||personaApplicability(row,relationship)?.status!=='met')continue;
+   if(correction||!lexical)continue;
+   situation??=personaSituationEvidence(branch,when);
+   if(personaApplicability(row,situation)?.status!=='met')continue;
   }else if(!['description','stable'].includes(row.kind))continue;
   const weight=lexical*3+Number(scene)*2+Number(/习惯|往往|更愿意|通常|在意|偏爱|总会|倾向|不擅长/u.test(line));
   candidates.push({row,weight,conditional});
@@ -1389,7 +1391,7 @@ function personaFocus(persona,query,score,branch,when){
  candidates.sort((a,b)=>b.weight-a.weight||Number(a.conditional)-Number(b.conditional));
  for(const {row,conditional} of candidates.slice(0,6)){
   if(conditional){
-   const exact=[...row.conditions,row.text].join('\n');
+   const exact=[...new Set([...row.conditions,row.text])].join('\n');
    if(exact.length<=180)return exact;
   }else{
    const exact=sourceUnit(persona,row.text);
