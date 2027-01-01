@@ -1,4 +1,4 @@
-import {hasPersonaCondition} from './cognitive-persona-index.mjs?v=6';
+import {hasPersonaCondition} from './cognitive-persona-index.mjs?v=7';
 import {roleNetworkFromSetting} from './cognitive-social-network.mjs?v=8';
 export const cognitivePerspective='Write new personal notes privately in the character’s first person, using their language, vocabulary and rhythm. Keep exact quotes, identifiers and labels intact. Separate what I experienced from what I inferred or heard.';
 // Original scope policy. A role-card id is one continuity, including forked experiments.

@@ -90,3 +90,6 @@ Recognize explicit day/week thresholds with a continuous evidenced relationship 
 
 ## V981 · N3 2.0 stage 2, colloquial conditions
 Detect colloquial boundaries and variants without rewriting their source. Resolve narrow cases that match the established evidence for ongoing activity or an explicitly named relationship. Onset, vague social context and other unresolved conditions stay attached to their quotes and are excluded from unconditional recall. Revalidate legacy derived traits against current source rules at read time, preserving stored data. 84 offline tests. No extra model request or chat-body changes.
+
+## V982 · N3 2.0 stage 2, unresolved situational cues
+The existing N3 turn context can carry one unverified author passage when an inline trigger has direct wording overlap with the current user message. Keep the full author sentence and exact matched user excerpt. Reject known-but-unproven relationship gates, negated or hypothetical speech, questions, actor-reversal examples, and unrelated input. This is relevance selection, with no state update or added model call. 87 offline tests cover pairwise negatives and assembled request placement. Actual enactment remains unmeasured.

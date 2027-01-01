@@ -235,3 +235,31 @@ test('a limitation written as a heading still governs the previous trait',()=>{
  assert.ok(listing.entries[0].conditions.includes('前提：'));
  assert.doesNotMatch(conversationFocus(confirmedBranch(),'会给我留蓝色票根吗',card,{},when).prompt,/她习惯给对方留/);
 });
+
+test('N3 retrieves an authored implicit situation only as unverified with the matching current quote',()=>{
+ const card='她平时看起来很好说话，一旦对方替她拿主意就会疏远。';
+ const branch={events:[],history:[]};
+ const query='我已经替你拿主意了，直接选了周五。';
+ const result=conversationFocus(branch,query,card,{},when,{includeUnverified:true});
+ const facts=JSON.parse(result.prompt.split('\n').at(-1));
+ assert.equal(facts.相关人设原句仍须满足原文条件,undefined);
+ assert.deepEqual(facts.possiblePersonaContext,{
+  sourceQuote:card,triggerQuote:'对方替她拿主意',
+  currentQuote:query,status:'unverified',
+ });
+ const assembly=promptForSetting(card,query,null);
+ assert.match(assembly,/"possiblePersonaContext".*"status":"unverified"/);
+ assert.doesNotMatch(conversationFocus(branch,query,card,{},when).prompt,/possiblePersonaContext/);
+});
+
+test('a vague cue stays out when speech is unrelated, negated, hypothetical, or a question',()=>{
+ const card='她平时看起来很好说话，一旦对方替她拿主意就会疏远。';
+ for(const query of ['周五见吧。','我不会替你拿主意。','你替我拿主意了。','如果他们替你拿主意，你会生气吗？','你希望我替你拿主意吗？','你晚安，以后我替你拿主意。']){
+  assert.doesNotMatch(promptForSetting(card,query,null),/possiblePersonaContext/);
+ }
+});
+
+test('missing proof for a known relationship gate does not fall back to an unverified suggestion',()=>{
+ const card='一旦正式交往，我会主动给你寄手写信。';
+ assert.doesNotMatch(promptForSetting(card,'你现在就要寄手写信了吗',null),/possiblePersonaContext|我会主动给你/);
+});

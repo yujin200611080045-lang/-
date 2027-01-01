@@ -12,8 +12,8 @@ import {emptyLife,normalizeLifeUpdate,evolveLife,lifeContext,lifePrompt} from '.
 import {dimensionRegistry,normalizeDimensions,resolveDimension} from './cognitive-dimensions.mjs?v=1';
 import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
 import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
-import {buildPersonaIndex,personaApplicability,personaSituationEvidence} from './cognitive-persona-index.mjs?v=6';
-import {sourceUnit,roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=13';
+import {buildPersonaIndex,personaApplicability,personaSituationEvidence,unverifiedPersonaCue} from './cognitive-persona-index.mjs?v=7';
+import {sourceUnit,roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=14';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
 import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey,normalizeMemoryUses,verifyMemoryUses} from './cognitive-memory.mjs?v=19';
 import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.mjs?v=5';
@@ -1368,11 +1368,11 @@ const sceneFamilies=[
  ['海边','海浪','海风','沙滩','海滩']
 ];
 const sceneMatches=value=>sceneFamilies.filter(group=>group.some(term=>value.includes(term)));
-function personaFocus(persona,query,score,branch,when){
+function personaFocus(persona,query,score,branch,when,includeUnverified){
  const groups=sceneMatches(query);
  const candidates=[];
  const correction=/分手|改口|记错|说错|更正|其实不是|现在不是|不再是|没在|不在做|暂停|已经结束|已经做完|\b(?:break up|broke up|no longer|correction)\b/iu.test(query);
- let situation;
+ let situation,possible;
  for(const row of buildPersonaIndex({persona}).entries){
   const line=row.text;
   if(line.length<6||line.length>140)continue;
@@ -1383,7 +1383,14 @@ function personaFocus(persona,query,score,branch,when){
   if(conditional){
    if(correction||!lexical)continue;
    situation??=personaSituationEvidence(branch,when);
-   if(personaApplicability(row,situation)?.status!=='met')continue;
+   const status=personaApplicability(row,situation)?.status;
+   if(status!=='met'){
+    if(includeUnverified&&status==='unknown'){
+     const cue=unverifiedPersonaCue(row,query);
+     if(cue&&(!possible||cue.weight>possible.weight))possible=cue;
+    }
+    continue;
+   }
   }else if(!['description','stable'].includes(row.kind))continue;
   const weight=lexical*3+Number(scene)*2+Number(/习惯|往往|更愿意|通常|在意|偏爱|总会|倾向|不擅长/u.test(line));
   candidates.push({row,weight,conditional,lexical});
@@ -1404,7 +1411,11 @@ function personaFocus(persona,query,score,branch,when){
   if(chosen.length===2)break;
  }
  const quotes=chosen.map(row=>row.exact);
- return quotes.length>1?quotes:quotes[0]??'';
+ const confirmed=quotes.length>1?quotes:quotes[0]??'';
+ const candidate=possible&&!chosen.some(row=>row.conditional)?{
+  sourceQuote:possible.sourceQuote,triggerQuote:possible.triggerQuote,currentQuote:possible.currentQuote,status:possible.status,
+ }:null;
+ return {confirmed,candidate};
 }
 export function associativeRecall(query,pending,attention){
  const q=String(query??'').replace(/^【引用消息】[\s\S]*?\n【回复】/u,'').trim().slice(-500);
@@ -1437,7 +1448,7 @@ export function prioritizeRecallDate(ranked,query,clock){
  if(hits.size)ranked.sort((a,b)=>Number(hits.has(b))-Number(hits.has(a)));
 }
 // Read only valid evidence from the rewound branch.
-export function conversationFocus(branch,query,persona,attention,when){
+export function conversationFocus(branch,query,persona,attention,when,{includeUnverified=false}={}){
  const now=Date.parse(when);
  const current=String(query??'').replace(/^【引用消息】[\s\S]*?\n【回复】/u,'').trim().slice(-500);
  const ids=new Set(branch.history.filter(r=>!r.invalidated&&!r.discarded&&!r.needsRecompute).map(r=>r.eventId));
@@ -1511,8 +1522,9 @@ export function conversationFocus(branch,query,persona,attention,when){
   const active=rows=>relevant(rows.values()).find(r=>now-Date.parse(r.time)<30*86400000);
   const interest=active(personal);
   if(interest)facts.曾私下惦记未必说过=interest.quote;
-  const anchor=personaFocus(persona,current,score,branch,when);
-  if(anchor)facts.相关人设原句仍须满足原文条件=anchor;
+  const anchor=personaFocus(persona,current,score,branch,when,includeUnverified);
+  if(anchor.confirmed)facts.相关人设原句仍须满足原文条件=anchor.confirmed;
+  if(anchor.candidate)facts.possiblePersonaContext=anchor.candidate;
   const own=best([...(attention?.experiences??[]).map(r=>r.text),...(attention?.goals??[]),...(attention?.interests??[])]);
   if(own)facts.我自己的相关关注=own;
   if(!closedTopics.some(line=>score(line)>0)){
@@ -2237,7 +2249,7 @@ export const CognitiveCore={
   const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when,materials?.foundationBooks);
   const privateChat=materials?.liveReply&&!materials.appAccess;
   const attention=privateChat?independentAttention(foundation,branch.state.personalLife,when,query):{};
-  const focus=privateChat?conversationFocus(branch,query,materials.persona,attention,when):{};
+  const focus=privateChat?conversationFocus(branch,query,materials.persona,attention,when,{includeUnverified:materials.protocolVariant==='N3-v1'}):{};
   const context=CognitiveContextBuilder.build(branch,query,when,{...materials,allowEcho:privateChat,memoryIndexScope:'cognition:'+scopeKey(scope),attentionCue:focus.recall});
   context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=materials?.liveReply?livePhoneSocialContext(branch,query,when,context.liveRecallCue):phoneSocialContext(branch,query,4,when);delete context.liveRecallCue;context.networkSeedAllowed=!(branch.state.socialNetwork?.edges??[]).some(e=>e.kind==='configured');if(foundation.status==='ready')context.roleFoundation=compactRoleFoundation(foundation);
   if(Object.keys(attention).length)context.independentAttention=attention;

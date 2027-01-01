@@ -15,7 +15,7 @@ export function hasPersonaCondition(value){
  return conditionCue.test(value)||naturalConditionCue.test(value)||explicitConditionLead.test(value)||socialScene.test(opening)||namedRelation.test(opening)||durationPhrase.test(opening);
 }
 const exampleCue=/例句|示例|对话范例|台词样例|examples?|sample dialogue/iu;
-const conditionCue=/如果|假如|除非|只有|只在|仅在|仅限|仅当|前提|[^，。\n]{1,20}的时候|(?:在|面对|遇到|和)[^，。\n]{1,20}(?:时|的情况下)|(?:确认关系|确立关系|确立恋爱关系|确认恋爱关系|确立伴侣关系|成为恋人|成为伴侣|相识|熟悉|交往|表白|告白|结婚|订婚|热恋|同居|分手|分开|争吵|冷战)(?:前|后|初期|阶段)|(?:关系|恋爱|交往)阶段|初识|暧昧期|婚后|\b(?:if|unless|once|when|only|after|before|until|provided)\b/iu;
+const conditionCue=/如果|假如|除非|一旦|只有|只在|仅在|仅限|仅当|前提|[^，。\n]{1,20}的时候|(?:在|面对|遇到|和)[^，。\n]{1,20}(?:时|的情况下)|(?:确认关系|确立关系|确立恋爱关系|确认恋爱关系|确立伴侣关系|成为恋人|成为伴侣|相识|熟悉|交往|表白|告白|结婚|订婚|热恋|同居|分手|分开|争吵|冷战)(?:前|后|初期|阶段)|(?:关系|恋爱|交往)阶段|初识|暧昧期|婚后|\b(?:if|unless|once|when|only|after|before|until|provided)\b/iu;
 const temporaryCue=/^(?:当前(?:状态|心情|处境)?|近期(?:状态|心情)?|暂时|此刻|今天|这几天|current(?: state)?|currently|today|temporary)(?:$|[\s：:]|在|感到|很|正)/iu;
 
 const stableHeading=/^(?:核心人格|人格|性格|性格特点|行为习惯|长期习惯|稳定特征|价值观|personality|traits|habits|values)$/iu;
@@ -213,6 +213,41 @@ function parseConditions(condition){
  if(parts.length<2||parts.some(part=>!part))return null;
  const gates=parts.map(part=>parseGate(part.replace(/^(?:如果|当)/u,'')));
  return gates.every(Boolean)?gates:null;
+}
+
+// Surface a single uncertain source passage only on direct wording overlap.
+// An overlap is a retrieval cue. It cannot establish that anyone acted or felt a certain way.
+export function unverifiedPersonaCue(row,query){
+ if(row.kind!=='conditional'||row.conditions?.length!==1||row.conditions[0]!==row.text||parseConditions(row.text))return null;
+ const text=row.text;
+ if(durationPhrase.test(text)||/阶段|恋人|交往|分手|成为伴侣|暧昧|初识|婚后|同居|确立关系|\b(?:relationship|dating|breakup|married)\b/iu.test(text))return null;
+ const chinese=[...text.matchAll(/(?:^|[，,；;])(?:一旦|当|如果|要是|每当|每逢)([^，。！？;；\n]{3,36}?)(?:就(?:会)?|才(?:会)?|便(?:会)?|[，,])/gu)];
+ const english=[...text.matchAll(/(?:^|[;,]\s*)(?:when|whenever|once)\s+([^,.;!?]{8,64}),/giu)];
+ const snippets=[...chinese,...english];
+ if(snippets.length!==1)return null;
+ const trigger=snippets[0][1].trim();
+ const normalize=value=>value.toLowerCase().normalize('NFKC').replace(/\s+/gu,' ');
+ const phrase=normalize(trigger);
+ const chunks=String(query??'').match(/[^。！？；;!?\n]+[。！？；;!?]?/gu)??[];
+ let best=null;
+ for(const chunk of chunks){
+  if(chunk.trim().length>100||/^对方/u.test(trigger)&&/(?:^|[，,])\s*你[^，。]{0,6}替我/u.test(chunk))continue;
+  if(/[？?「」“”"『』]|不会|没有|没替|不替|不帮|别替|不要|假如|如果|能不能|会不会|是不是|\b(?:not|never|if|whether|could|would)\b/iu.test(chunk))continue;
+  const current=normalize(chunk.trim());
+  const terms=new Set(phrase.match(/[a-z]{4,}/gu)??[]);
+  const englishMatches=[...terms].filter(term=>current.split(/[^a-z]+/u).includes(term)&&!['when','make','have','takes','their','about','still','then','with','your','been','only','there','this','that'].includes(term));
+  let length=0;
+  for(const part of phrase.match(/\p{Script=Han}+/gu)??[]){
+   for(let size=Math.min(8,part.length);size>=3&&size>length;size--){
+    for(let index=0;index+size<=part.length;index++){
+     if(current.includes(part.slice(index,index+size))){length=size;break}
+    }
+   }
+  }
+  const weight=Math.max(length,englishMatches.length>=2?englishMatches.length+1:0);
+  if(weight>=3&&(!best||weight>best.weight))best={weight,currentQuote:chunk.trim()};
+ }
+ return best?{weight:best.weight,sourceQuote:text,triggerQuote:trigger,currentQuote:best.currentQuote,status:'unverified'}:null;
 }
 
 export function personaApplicability(row,situation){
