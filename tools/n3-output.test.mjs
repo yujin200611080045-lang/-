@@ -251,3 +251,26 @@ test('an empty style heading and ordinary background fields are not authored dia
  assert.equal(count('语言设定：\n角色：早安。'),0);
  assert.equal(count('对话示例：\n{{char}}: Good morning.'),0);
 });
+
+test('praise does not need a negated echo or a final reaction report',()=>{
+ const detail='只是因为我自己身体有点挑衣服，平时买不到完全舒服的，才想着自己试着做做看';
+ const {envelope}=submit({reply:'没有很厉害的\n'+detail+'\n被你这么一夸，都有点不好意思了',innerVoice:'她居然觉得我厉害。还是别吓到她了。'},'好厉害！');
+ assert.equal(envelope.reply,detail);
+ assert.equal(envelope.innerVoice,'她居然觉得我厉害。');
+});
+test('preserve explicit disclosure, quoted words, real danger, non-praise, and a sole reaction',()=>{
+ for(const reply of ['我想让你知道\n被你这么一夸，我都有点不好意思了','我想让你知道\n其实被你这么一夸，我都有点不好意思了','“没有很厉害的”\n是他说的','没有很厉害的\n药效一般','被你这么一夸，都有点不好意思了','没有很厉害的\n[表情包]']){
+  const v='她睡着了。关门轻点，别吓到她。';
+  const out=submit({reply,innerVoice:v},reply.includes('药效')?'副作用厉害吗':'好厉害！').envelope;
+  assert.equal(out.reply,reply);assert.equal(out.innerVoice,v);
+ }
+});
+test('stock checks respect local opt outs and exemptions and reindex translated bubbles',()=>{
+ const reply='没有很厉害的\nMerci',input={reply,innerVoice:'嗯',zhTranslations:[{source:'Merci',text:'谢谢'}]};
+ for(const prefs of [{patterns:false},{defaults:false},{exceptions:['没有很厉害的']}]){
+  const local=wordingFor({scopes:{'["a","m"]':prefs}},'a','m');
+  assert.equal(checkOutput(input,local,'好厉害').reply,reply);
+ }
+ const out=checkOutput(input,rules,'好厉害');
+ assert.equal(out.reply,'Merci');assert.equal(out.zhTranslations[0].bubbleIndex,0);
+});

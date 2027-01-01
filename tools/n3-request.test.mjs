@@ -586,3 +586,9 @@ test('P5 Chinese ellipsis is optional, preserves authored register and keeps amb
   assert.doesNotMatch(system,/Leave shared details implicit|always omit|never use punctuation/i);
  }
 });
+test('P5 first-turn wording covers mechanical denial, intentional disclosure and private endings',async()=>{
+ const [system]=await sampleRequest({});
+ for(const cue of ['Never mechanically repeat or negate their wording','Share a feeling only when you want them to know it','Never append advice to yourself'])
+  assert.equal(system.content.split(cue).length,2);
+ assert.doesNotMatch(system.content,/A word, an echo/);
+});

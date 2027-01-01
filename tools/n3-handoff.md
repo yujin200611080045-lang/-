@@ -257,3 +257,7 @@ R 中新增三项。160 项本地 N3 测试通过。sampleRequest({}) 全部消�
 依据用户提出的理解能力与省略、[普通话自然会话零回指研究摘要](https://www.unive.it/web/fileadmin/user_upload/eventi/IACL-31/doc/BoAs_IACL_final.pdf#page=34)、[汉语省略的语法约束](https://dornsife.usc.edu/ling/wp-content/uploads/sites/50/2023/10/2023-OUP-Nominal-ellipsis.pdf) 和[普通话后补成分](https://escholarship.org/content/qt5933z383/qt5933z383_noSplash_686a94d8485f4cff94f28d937528cf1c.pdf#page=62)。研究描述语言现象，应用于私聊是设计推论。N.preset 的 conversation 和 language 原位替换。共同背景可省，歧义需说明。短答和后补遵循角色语体，不设字数、倒装频率或标点禁令。
 
 R 新增 P5 Chinese ellipsis 检查正式、简短、英语和缺失语言设定的请求原文、可选性和单次注入。161 项 N3 通过。沿用 V1004 两个样例，6317 → 6438，6444 → 6565。未验证真实模型语感。后续精简保留“能听懂才省略”和“作者语体优先”两项。
+
+## V1006 · P5-02/06/07 机械否认、心理解说和心声自劝
+
+按用户对夸奖场景的反馈，N.preset 改写 conversation、inner-expression 和 contrast-1。online-n3-output.outputGuide 在当轮约束心声收尾。checkOutput 中 trimStock 只处理明确匹配的中文冗余开头或末句，保留有内容的部分，翻译序号按处理后气泡计算。匹配有限，单句不删空，关闭默认或句式检查、豁免、引用和明确表达意愿等情况保留。无重试、无历史改写。测试覆盖普通请求、截图结构、原话保护、开关与翻译。165 项 N3 通过。仍待真实语境验证，不能以规则推断全部表达意愿。
