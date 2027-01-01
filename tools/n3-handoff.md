@@ -111,3 +111,7 @@ This batch covers current adapters for calls, couple space, games, creative work
 Project role Moments from the same saved feed used by the role's public profile, including legacy role posts and posts scoped to the active mask. Retain the source post ID and distinguish the actual act of publishing from claims or opinions in the post. Include only visible public comments available at the request cutoff. Exclude image payloads and do not infer that a counterpart read, authored or took part in the post. A projection disappears with its source and does not write a second event or use another model call.
 
 Use the existing timeline, prompt budget and hub memory path. A published post is available for recall without becoming an automatic shared-activity opener. The active mask's own feed, the anonymous Q&A route and diary entries are outside this adapter.
+
+## V986 · N3 2.0 stage 3.1, public anonymous Q&A
+
+Use the saved role-profile questions and the active mask's anonymous page as the original sources. A question enters the shared timeline when an answer has been published and its publication time is within the request cutoff. Untimed or unanswered items remain in the app. Use distinct page namespaces for identical saved IDs and project only the public text and the known answer author. Do not carry the anonymous visitor's identity, linked chat ID or other internal metadata into recall. The records are quotations, and neither page creates an automatic shared-activity opener or a second stored event.

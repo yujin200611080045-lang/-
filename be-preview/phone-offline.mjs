@@ -86,7 +86,8 @@ function recordedTime(row,cutoff){
  return '原记录于 '+row.time+'（非剧情时间）';
 }
 // Materialize a scoped view of existing app records. Never persist copies in chat history.
-const appNames={call:'语音通话',couple:'情侣空间分享',meal:'餐桌分享',pet:'宠物照料',film:'共同片单',plant:'共同盆栽',kitchen:'共同厨房',game:'五子棋',creative:'造物',homestead:'家园',commission:'已揭晓委托',moment:'角色朋友圈'};
+const appNames={call:'语音通话',couple:'情侣空间分享',meal:'餐桌分享',pet:'宠物照料',film:'共同片单',plant:'共同盆栽',kitchen:'共同厨房',game:'五子棋',creative:'造物',homestead:'家园',commission:'已揭晓委托',moment:'角色朋友圈','anonymous-qa':'公开匿名问答'};
+const appEvidenceKinds={call:'recorded-conversation',moment:'published-post','anonymous-qa':'published-answer'};
 export function experienceLabel(source){return Object.hasOwn(appNames,source)?appNames[source]:''}
 function sharedKind(id){
  if(id.startsWith('couple-meal:'))return 'meal';
@@ -153,7 +154,24 @@ function roleMomentRows(posts,cutoff){
  }
  return rows;
 }
-export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=false,active=false,space=[],games=[],works=[],commissions=[],home=[],calls=[],roleMoments=[],branchId,query=''}={}){
+function publishedQuestionRows(questions,owner,cutoff){
+ const rows=[];
+ for(const row of questions){
+  if(typeof row?.id!=='string'||!row.id||typeof row.question!=='string'||typeof row.answer!=='string')continue;
+  const question=row.question.trim(),answer=row.answer.trim();
+  if(!question||!answer)continue;
+  const asked=Date.parse(row.time),published=Date.parse(row.answeredAt);
+  if(!Number.isFinite(published)||published>cutoff||asked>published)continue;
+  const author=owner==='role'?'我':'对方';
+  rows.push({
+   id:'anonymous-qa:'+owner+':'+row.id,time:row.answeredAt,kind:'reported',
+   text:'匿名来访者问：'+memoryExcerpt(question,320)+'\n'+author+'的公开回答：'+memoryExcerpt(answer,1100),
+   basis:'问答页面已公开的原文。提问人身份未公开，文字内容是发言者的表述。',
+  });
+ }
+ return rows;
+}
+export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=false,active=false,space=[],games=[],works=[],commissions=[],home=[],calls=[],roleMoments=[],roleQuestions=[],maskQuestions=[],branchId,query=''}={}){
  const memory=[],shared=[],seen=new Set();
  if(!roleId||!maskId)return {memory,shared};
  const end=Math.min(cutoff,Date.now());
@@ -165,7 +183,7 @@ export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=fals
   const provenance=experienceSource({
    id:sourceId,source:source||(draft?'creative':'app'),scope,occurredAt:row.occurredAt??row.time,recordedAt:row.recordedAt??row.editedAt??row.summaryAt??row.time,
    visibility:source&&publicText?'shared':'role-only',
-   evidenceKind:source==='call'?'recorded-conversation':source==='moment'?'published-post':draft?'private-draft':'app-record',
+   evidenceKind:appEvidenceKinds[source]??(draft?'private-draft':'app-record'),
   });
   const key=experienceSourceKey(provenance);
   if(seen.has(key)||!readableExperienceSource(provenance,scope,end,{historical}))return;
@@ -192,6 +210,9 @@ export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=fals
  }
  for(const r of callExperienceRows(calls,roleId,maskId,end,{historical,query}))add(r,'call',r.text,r.id.slice(5));
  for(const r of roleMomentRows(roleMoments,end))add(r,'moment',r.text,r.id.slice('role-moment:'.length));
+ for(const [questions,owner] of [[roleQuestions,'role'],[maskQuestions,'mask']]){
+  for(const r of publishedQuestionRows(questions,owner,end))add(r,'anonymous-qa',r.text,r.id.slice('anonymous-qa:'.length));
+ }
  for(const r of commissions)if(r?.id?.startsWith('commission-memory-'))add(r,'commission','我为对方准备的一次委托已经揭晓。');
  for(const e of home){
   if(e?.result!=='completed'||!e.id||typeof e.action!=='string'||!e.action.trim()||!Array.isArray(e.participants)||!e.participants.includes('card:'+roleId)||!e.participants.includes('mask:'+maskId)||!Number.isFinite(e.ended)||e.ended>end||!Number.isFinite(new Date(e.ended).getTime()))continue;
@@ -241,7 +262,7 @@ function freshSharedApp(snapshot,after){
  for(const row of snapshot.apps??[]){
   const t=experienceStamp(row);
   if(!(t>start&&t<=end)||!row.knownText?.trim()||!experienceLabel(row.source))continue;
-  if(row.source==='commission'||row.source==='moment'||row.source==='creative'&&!row.id.startsWith('creative-feedback:')||row.knownText==='双方在情侣空间领养了宠物。')continue;
+  if(['commission','moment','anonymous-qa'].includes(row.source)||row.source==='creative'&&!row.id.startsWith('creative-feedback:')||row.knownText==='双方在情侣空间领养了宠物。')continue;
   if(!best||t>experienceStamp(best))best=row;
  }
  return best;

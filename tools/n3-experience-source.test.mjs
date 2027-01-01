@@ -102,3 +102,24 @@ test('published role posts use the original text and comments available at the c
   assert.doesNotMatch(context,/若原话题已结束/);
  }
 });
+
+test('anonymous questions become recallable at publication without carrying the questioner identity',()=>{
+ const answered={id:'qa',time:ended,answeredAt:summarized,question:'可以聊聊蓝鲸吗？',answer:'我喜欢蓝鲸的歌。',cid:'private-author',replyId:'private-origin'};
+ const roleQuestions=[answered,answered,{...answered,id:'old',answeredAt:undefined,question:'时间不明'},{...answered,id:'pending',answer:'',question:'待回答问题'}];
+ const read=cutoff=>appExperienceView({...scope,cutoff,historical:true,roleQuestions});
+ assert.deepEqual(read(between),{memory:[],shared:[]});
+ const current=read(late);
+ assert.equal(current.memory[0].kind,'reported');
+ assert.deepEqual(current.shared.map(r=>r.id),['anonymous-qa:role:qa']);
+ const [row]=current.shared;
+ assert.equal(Date.parse(row.time),Date.parse(summarized));
+ assert.equal(row.provenance.recordedAt,summarized);
+ assert.equal(row.provenance.evidenceKind,'published-answer');
+ assert.doesNotMatch(JSON.stringify(current),/private-author|private-origin|待回答问题|时间不明/);
+ const snapshot=experienceTimelineSnapshot({},[],{scope,cutoff:late,sharedRecords:current.shared});
+ for(const mode of ['online','offline']){
+  const {text}=timelineContextWindow(snapshot,'你公开回答里说的蓝鲸',{mode,openingAfter:between});
+  assert.match(text,/匿名来访者问：可以聊聊蓝鲸吗？\n我的公开回答：我喜欢蓝鲸的歌。/);
+  assert.doesNotMatch(text,/若原话题已结束/);
+ }
+});

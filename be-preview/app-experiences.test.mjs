@@ -26,9 +26,9 @@ test('shared timeline has visible, dated, deduplicated app events only',()=>{
 test('scoped read reflects deleted games, other roles and disabled spaces',()=>{
  const pick=(a,b)=>legacy.slice(legacy.indexOf('function '+a+'('),legacy.indexOf('\n}',legacy.indexOf('function '+a+'('))+2);
  const game=legacy.split('\n').find(l=>l.startsWith('function beGomokuMemory('));
- const moments=legacy.split('\n').filter(l=>/^function beRoleProfile(?:Data|Moments)\(/.test(l)).join('\n');
+ const profile=legacy.split('\n').filter(l=>/^function (?:beRoleProfile(?:Data|Moments|Questions)|beAnonymousRows)\(/.test(l)).join('\n');
  const db={coupleSpaces:{ab:{status:'active',mealBook:[row('couple-meal:x')]}},cognitiveHub:{lifeProfiles:{a:{sharedExperiences:[home]}}}};
- const read=new Function('window','db','pair','beCreativeMemory',[game,moments,pick('beAppExperienceView'),'return beAppExperienceView'].join('\n'))({__beOffline:api,__beCoupleMeals:{mealMemoryMaterials:b=>b}},db,(c,m)=>c.id+m.id,()=>[]);
+ const read=new Function('window','db','pair','beCreativeMemory',[game,profile,pick('beAppExperienceView'),'return beAppExperienceView'].join('\n'))({__beOffline:api,__beCoupleMeals:{mealMemoryMaterials:b=>b}},db,(c,m)=>c.id+m.id,()=>[]);
  const c={id:'a'},m={id:'b',gomokuGames:[{id:1,cid:'a',time},{id:2,cid:'x',time}]};
  assert.equal(read(c,m).shared.length,3);m.gomokuGames=[];db.coupleSpaces.ab.status='closed';
  assert.deepEqual(read(c,m).shared.map(r=>r.source),['homestead']);assert.equal(read(c,{id:'x'}).shared.length,0);
@@ -41,4 +41,16 @@ test('scoped read reflects deleted games, other roles and disabled spaces',()=>{
  assert.deepEqual(visible[0].provenance.scope,{roleId:'a',maskId:'b',branchId:'ab'});
  db.roleProfiles.ab.moments=[];
  assert.equal(read(c,m).shared.some(r=>r.source==='moment'),false);
+ const qa={id:'qa',question:'匿名提问',answer:'角色公开回答',time,answeredAt:time};
+ db.roleProfiles.ab.questions=[qa,{...qa,id:'pending',question:'未公开问题',answer:null}];
+ db.roleProfiles.ax.questions=[{...qa,answer:'另一个分支的回答'}];
+ db.anonymousQA={b:[{...qa,answer:'当前面具的公开回答',cid:'hidden-role',replyId:'hidden-reply'}],x:[{...qa,answer:'其他面具的回答'}]};
+ const questions=read(c,m).shared.filter(r=>r.source==='anonymous-qa');
+ assert.deepEqual(questions.map(r=>r.id),['anonymous-qa:role:qa','anonymous-qa:mask:qa']);
+ assert.match(questions[0].text,/我的公开回答：角色公开回答/);
+ assert.match(questions[1].text,/对方的公开回答：当前面具的公开回答/);
+ assert.doesNotMatch(JSON.stringify(questions),/未公开|另一个分支|其他面具|hidden-role|hidden-reply/);
+ delete db.anonymousQA.b;
+ db.roleProfiles.ab.questions=[];
+ assert.equal(read(c,m).shared.some(r=>r.source==='anonymous-qa'),false);
 });
