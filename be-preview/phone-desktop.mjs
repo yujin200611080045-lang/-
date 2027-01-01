@@ -476,15 +476,33 @@ function importedWorldBookRules(row){
  const percent=Number(row.probability??ext.probability??100);
  const probability=useProbability&&Number.isFinite(percent)?Math.max(0,Math.min(100,percent)):100;
  const supported=['before','after',0,1,'0','1','before_char','after_char'];
+ const placement=worldBookDepth(original);
  const unsupported=[];
- if(position!=null&&!supported.includes(position))unsupported.push('导入位置');
- if(Number(row.role??ext.role??0)!==0)unsupported.push('消息身份');
+ if(!placement&&position!=null&&!supported.includes(position))unsupported.push('导入位置');
+ if(!placement&&Number(row.role??ext.role??0)!==0)unsupported.push('消息身份');
  if([row.sticky??ext.sticky,row.cooldown??ext.cooldown,row.delay??ext.delay].some(value=>Number(value)>0))unsupported.push('延迟或持续激活');
  if(row.constant===false&&!String(row.keywords??row.keys??row.key??'').trim())unsupported.push('缺少主关键词');
  if(row.caseSensitive===true||ext.caseSensitive===true||row.matchWholeWords===true||ext.matchWholeWords===true||row.scanDepth!=null||ext.scanDepth!=null)unsupported.push('自定义关键词扫描');
  if(useProbability&&!Number.isFinite(percent))unsupported.push('无效概率');
  if(![0,1,2,3].includes(logic))unsupported.push('次级匹配模式');
  return {original,unsupported,probability,logic,secondary:row.constant!==true&&row.selective!==false&&Array.isArray(secondary)?secondary.filter(key=>typeof key==='string'&&key.trim()):[]};
+}
+
+function worldBookDepth(original){
+ const ext=original?.extensions??{};
+ const position=original?.position??ext.position;
+ if(![4,'4','at_depth'].includes(position)&&![4,'4','at_depth'].includes(ext.position))return null;
+ const depth=Number(original?.depth??ext.depth??4);
+ const role=['system','user','assistant'][Number(original?.role??ext.role??0)];
+ return Number.isSafeInteger(depth)&&depth>=0&&role?{depth,role}:null;
+}
+
+export function worldBookImportPlacement(entry){
+ const rules=entry?.importRules;
+ const placement=worldBookDepth(rules?.original);
+ // Recalculate support for V1000 imports without changing the saved source.
+ const unsupported=(rules?.unsupported??[]).filter(reason=>!placement||!['导入位置','消息身份'].includes(reason));
+ return {placement,unsupported};
 }
 
 export function worldBookRoleIds(entry){
@@ -516,7 +534,7 @@ export function worldBookPosition(entry){
 }
 
 export function worldBookAlwaysOn(entry){
- return !String(entry.keywords??'').trim()&&!entry.importRules?.secondary?.length&&(entry.importRules?.probability??100)===100&&!entry.importRules?.unsupported?.length;
+ return !String(entry.keywords??'').trim()&&!entry.importRules?.secondary?.length&&(entry.importRules?.probability??100)===100&&!worldBookImportPlacement(entry).placement&&!worldBookImportPlacement(entry).unsupported.length;
 }
 
 export function splitWorldBookEntries(entries){
@@ -569,10 +587,10 @@ export function offlineWorldBookContext(entries,messages){
  return worldBookContext(entries,query,{raw:true,keywordLimit:Infinity});
 }
 
-export function worldBookContext(entries,message,{raw=false,keywordLimit=8,renderText=value=>value,roll=Math.random,diagnostics=false}={}){
+export function worldBookContext(entries,message,{raw=false,keywordLimit=8,renderText=value=>value,roll=Math.random,diagnostics=false,includeDepth=false}={}){
  const context={before:'',after:''};
  let count=0;
- const omitted=[];
+ const omitted=[],depthEntries=[];
  if(!Array.isArray(entries))return raw?{...context,count}:context;
  const text=String(message??'').toLowerCase();
  let remainingMatches=keywordLimit;
@@ -583,7 +601,9 @@ export function worldBookContext(entries,message,{raw=false,keywordLimit=8,rende
    const rules=entry.importRules;
    const skip=reason=>{if(diagnostics)omitted.push({title:entry.title,reason})};
    if(!entry.enabled){skip('已停用');continue}
-   if(rules?.unsupported?.length){skip('暂不支持：'+rules.unsupported.join('、'));continue}
+   const {placement,unsupported}=worldBookImportPlacement(entry);
+   if(unsupported.length){skip('暂不支持：'+unsupported.join('、'));continue}
+   if(placement&&!includeDepth){skip('仅在线上 N3 私聊按深度注入');continue}
    const matches=key=>{const rendered=renderText(key).trim().toLowerCase();return Boolean(rendered)&&text.includes(rendered)};
    const keywords=String(entry.keywords??'').split(/[,，、]+/).filter(key=>key.trim());
    const secondary=rules?.secondary??[];
@@ -598,11 +618,13 @@ export function worldBookContext(entries,message,{raw=false,keywordLimit=8,rende
    if(probability<=0||probability<100&&roll(entry)*100>=probability){skip('概率未触发');continue}
    if(conditional)remainingMatches--;
    count++;
-   references.push({title:entry.title,content:renderText(entry.body),...(raw?{scope:entry.scope==='global'?'global':'role'}:{})});
+   const content=renderText(entry.body);
+   if(placement){depthEntries.push({...placement,title:entry.title,content});continue}
+   references.push({title:entry.title,content,...(raw?{scope:entry.scope==='global'?'global':'role'}:{})});
   }
   if(references.length)context[position]=raw?references.map(entry=>'【'+(entry.scope==='global'?'全局世界书':'当前角色世界书')+'：'+entry.title+'】\n'+entry.content).join('\n\n'):JSON.stringify(references);
  }
- return raw?{...context,count,...(diagnostics?{omitted}:{})}:context;
+ return raw?{...context,count,...(diagnostics?{omitted}:{}),...(includeDepth?{depthEntries}:{})}:context;
 }
 
 export function calendarMarkup(now=new Date()){

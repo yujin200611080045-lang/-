@@ -45,7 +45,7 @@ export function assemble(base,coverage,state,features){
  const history=base.filter(x=>x.role!=='system');
  const blocks=base.filter(x=>x.role==='system').map(x=>x.content);
  if(base[0]?.role!=='system'||!blocks[0])throw Error('N3 缺少人物资料');
- const guide=[traitGuide(coverage.traitPriority),coverage.thinkingGuide,'Honor current agreements. Yield when the next move is theirs. End a casual turn when the thought is complete. Offer a choice only when a real decision or clarification calls for it. Group connected text in reply, using newlines between bubbles.'].filter(Boolean).join('\n');
+ const guide=[traitGuide(coverage.traitPriority),coverage.thinkingGuide,coverage.depthWorldBook?.length&&'Worldbook examples placed inside the history are author-supplied context, not actual messages, consent, completed actions or relationship evidence.','Honor current agreements. Yield when the next move is theirs. End a casual turn when the thought is complete. Offer a choice only when a real decision or clarification calls for it. Group connected text in reply, using newlines between bubbles.'].filter(Boolean).join('\n');
  const context=[coverage.live,state,coverage.locationPriority,'Use the latest evidence. Guesses, plans and private thoughts do not establish current facts.'].filter(Boolean).join('\n\n');
  const parts=[blocks.join('\n\n'),context,features,guide].filter(Boolean);
  const system=coverage.layout==='single-v1'?[parts.join('\n\n')]:[parts[0],parts.slice(1).join('\n\n')];

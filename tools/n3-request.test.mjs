@@ -515,3 +515,22 @@ test('N3 turn guidance ships once and permits choices for real decisions',async(
  assert.equal(rows[0].content.split('End a casual turn when the thought is complete.').length,2);
  assert.match(rows[0].content,/Offer a choice only when a real decision or clarification calls for it/);
 });
+
+test('worldbook depth is applied to retained wire messages after bubble grouping and counts toward the cap',async()=>{
+ for(const layout of ['single-v1','layered-v1']){
+  const f=fixture(layout,'好',false);
+  f.cog.replyCoverage.depthWorldBook=[
+   {title:'示例',role:'user',depth:1,content:'引导示例'},
+   {title:'当前',role:'assistant',depth:0,content:'尾部示例'}
+  ];
+  await f.go();
+  assert.deepEqual(Array.from(f.sent[0].slice(-4),row=>[row.role,row.content]),[
+   ['assistant','好'],['user','引导示例'],['user','【气泡序列】["一","二"]'],['assistant','尾部示例']
+  ]);
+  assert.equal(f.cog.messages.length,4);
+ }
+ const f=fixture('single-v1','好',false);
+ f.cog.replyCoverage.depthWorldBook=[{title:'长例',role:'system',depth:1,content:'甲'.repeat(2000)}];
+ await assert.rejects(f.go({n3InputChars:1000}),/文本超限/);
+ assert.equal(f.sent.length,0);
+});

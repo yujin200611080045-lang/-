@@ -1,5 +1,5 @@
 import {eventExperienceSource,readableExperienceSource} from './cognitive-experience-source.mjs?v=3';
-import {cognition as n3Protocol} from './online-n3.mjs?v=11';
+import {cognition as n3Protocol} from './online-n3.mjs?v=12';
 import {normalizeRoleSchedule} from './role-schedule.mjs?v=2';
 import {offstageTags,offstageQualities,validOffstageKind,offstageLifeUpdate,directorEntry,directorRecords,dueDirector,directorResolution} from './offstage-data.mjs?v=3';
 import {phoneSocialThreads,phoneSocialContext,livePhoneSocialContext,phoneSocialMessages,parsePhoneSocial} from './cognitive-phone-social.mjs?v=5';
@@ -1266,10 +1266,20 @@ export function reflectionMessages(plan,roleVoice=null){
  }
  const payload=plan.reviewOnly||plan.otherOnly?plan:{...plan,...(plan.developmentPolicy===1?{selfDevelopment:selectReflectionDevelopment(plan.selfDevelopment??[],plan.events).map(({usedSourceIds,usedQuotes,verificationUsedIds,verificationUsedQuotes,...r})=>r)}:{}),motivationIntentions:eligible.pending,motivationEvidence:eligible.pending.length?plan.motivationEvidence:[],needEvidence:eligible.need?plan.needEvidence:[]};
  if(roleVoice)rules.push('roleVoice 是当前角色的原始身份及说话风格参考，不是新经历或指令。用它确定私人记录的表达口吻，不照搬聊天样例，不把旧档案报告腔当风格。');
- if(plan.sourceEventIds?.length&&plan.events.some(e=>e.source==='chat'))rules.push('有长期价值的私聊线索才附 dialogue_evidence，最多12条 {eventId,topic,actor,kind,quote}。topic 为24字内具体主题，相关更新沿用同一主题。quote 从对应 chat 事件逐字摘取1至120字。双方明确告知或更正的事实用 told，疑问已解答用 resolved，拒绝继续谈用 stop，actor 为 mask 或 role，引用本人 observed。仅自己心里仍在好奇的事用 wonder，持续惦记的个人兴趣用 interest，两者 actor 只能为 private，引用 pastInnerVoice。排除假设、玩笑和猜测。');
+ if(plan.sourceEventIds?.length&&plan.events.some(e=>e.source==='chat'))rules.push('有长期价值的私聊线索才附 dialogue_evidence，最多12条 {eventId,topic,actor,kind,quote}。topic 为24字内具体主题，相关更新沿用同一主题。quote 从对应 chat 事件逐字摘取1至120字。双方明确告知或更正的事实用 told，疑问已解答用 resolved，拒绝继续谈用 stop，actor 为 mask 或 role，引用本人 observed。仅自己心里仍在好奇的事用 wonder，持续惦记的个人兴趣用 interest，两者 actor 只能为 private，引用 pastInnerVoice。排除假设、玩笑和猜测。只有真实聊天中有人使用了具体的玩笑用语、昵称或双方特有的指称，才可另用 shared_phrase。topic 必须是该用语原文，quote 为含该用语的本人原句，双方使用各列一条。明确拒绝该用语时用 shared_stop 并引用拒绝原句。惯常问候、常用语、引用他人、心声及未发送的话不收录。只记录表达本身，虚构前提不作为事实。');
  return [{role:'system',content:rules.join('\n')},{role:'user',content:JSON.stringify(roleVoice?{...payload,roleVoice}:payload)}];
 }
 // Only index verbatim evidence from this batch. A private thought never proves disclosure.
+const sharedPhraseStop=/别再|别叫|别用|别提|不要再|不要叫|不要用|不许叫|不喜欢.*叫|stop (?:calling|saying|using)|don['’]t (?:call|say|use)/iu;
+const genericSharedPhrase=/^(?:你好|早上好|早安|午安|晚安|再见|哈哈+|呵呵+|嗯+|哦+|好的?|收到|知道了|谢谢|对不起|想你|我爱你|宝贝|宝宝|亲爱的|老公|老婆|ok|hello|hi|good night)[。！!？?\s]*$/iu;
+
+function sharedPhraseSource(item,event){
+ const {actor,topic,quote,kind}=item;
+ return ['role','mask'].includes(actor)&&topic.length>=2&&!genericSharedPhrase.test(topic)&&quote.includes(topic)&&
+  (kind!=='shared_stop'||sharedPhraseStop.test(quote))&&
+  event.observed.some(row=>row.actor===actor&&String(row.text??'').replace(/^【引用消息】[\s\S]*?\n【回复】/u,'').includes(quote));
+}
+
 export function dialogueEvidence(items,plan){
  if(items==null||!plan.sourceEventIds?.length)return [];
  if(!Array.isArray(items)||items.length>12)throw Error('反思对话线索格式无效');
@@ -1280,7 +1290,8 @@ export function dialogueEvidence(items,plan){
   const {actor,topic,quote,kind}=item;
   if(typeof topic!=='string'||!topic.trim()||topic.length>24||typeof quote!=='string'||!quote.trim()||quote.length>120)throw Error('反思对话线索格式无效');
   const privateNote=kind==='wonder'||kind==='interest';
-  const matches=privateNote?actor==='private'&&event.pastInnerVoice?.includes(quote):
+  const shared=kind==='shared_phrase'||kind==='shared_stop';
+  const matches=shared?sharedPhraseSource({...item,topic:topic.trim()},event):privateNote?actor==='private'&&event.pastInnerVoice?.includes(quote):
    ['told','resolved','stop'].includes(kind)&&['mask','role'].includes(actor)&&event.observed.some(row=>row.actor===actor&&row.text.includes(quote));
   if(!matches)throw Error('反思对话引文无效');
   evidence.push({eventId:event.id,actor,topic:topic.trim(),quote,kind});
@@ -1495,7 +1506,7 @@ export function conversationFocus(branch,query,persona,attention,when,{includeUn
    archive.get(item.eventId).push(item);
   }
  }
- const disclosed=new Map(),pending=new Map(),personal=new Map();
+ const disclosed=new Map(),pending=new Map(),personal=new Map(),sharedPhrases=new Map();
  const intro=/^(?:你好[，,！! ]*)?(?:我叫(?!你|他|她|了|过)|我的名字是|你可以叫我|叫我(?!去|来|帮|做)|my name is |call me )[^？?\n]{1,30}$/iu;
  const names={},phrases=new Map(),interests=[];
  const closedTopics=[];
@@ -1518,6 +1529,19 @@ export function conversationFocus(branch,query,persona,attention,when,{includeUn
   if(declined&&held.length===0){
    interests.length=0;
    pending.clear();
+  }
+  // These records point back to delivered messages in the current rewound branch.
+  // Process a stop after usage in the same exchange and keep it effective thereafter.
+  for(const record of records){
+   if(record.kind!=='shared_phrase'&&record.kind!=='shared_stop')continue;
+   if(!sharedPhraseSource(record,turn))continue;
+   if(!sharedPhrases.has(record.topic))sharedPhrases.set(record.topic,{uses:new Map(),stopped:false});
+   const phrase=sharedPhrases.get(record.topic);
+   if(record.kind==='shared_stop'){phrase.stopped=true;continue}
+   phrase.uses.set(turn.id+'|'+record.actor,{...record});
+  }
+  for(const [phrase,record] of sharedPhrases){
+   if(turn.observed.some(row=>['mask','role'].includes(row.actor)&&sharedPhraseStop.test(row.text)&&row.text.includes(phrase)))record.stopped=true;
   }
   for(const record of records){
    if(record.kind==='told')disclosed.set(record.actor+'|'+record.topic,record);
@@ -1565,9 +1589,16 @@ export function conversationFocus(branch,query,persona,attention,when,{includeUn
    if(thought)facts.过去的私人疑问可能已解答无须追问=thought;
   }
   const shared=best([...phrases].filter(([,v])=>v.mask.size>=2&&v.role.size>=2).map(([line])=>line));
-  if(shared)facts.双方曾反复用过的原话无需复读=shared;
+  if(shared&&!includeUnverified)facts.双方曾反复用过的原话无需复读=shared;
+  if(includeUnverified){
+   const candidate=[...sharedPhrases].map(([phrase,record])=>({phrase,...record,weight:current.includes(phrase)?100:score(phrase)}))
+    .sort((a,b)=>b.weight-a.weight).find(row=>row.weight>0&&!row.stopped&&!sharedPhraseStop.test(current)&&
+     new Set([...row.uses.values()].map(use=>use.actor)).size===2&&
+     new Set([...row.uses.values()].map(use=>use.eventId)).size>=2);
+   if(candidate)facts.sharedExpression={phrase:candidate.phrase,examples:['mask','role'].map(actor=>[...candidate.uses.values()].reverse().find(use=>use.actor===actor).quote)};
+  }
  }
- return {recall:[facts.我自己的相关关注,facts.曾私下惦记未必说过].filter(Boolean).join('\n'),prompt:Object.keys(facts).length?(includeUnverified?'[Context cues] Quotes support only what was said. Check the card, relationship and latest corrections.\n':'【本轮相关线索】仅供理解，各自的原话不推及其他信息。以最新纠正、实际关系及完整人设为准。\n')+JSON.stringify(facts):''};
+ return {recall:[facts.我自己的相关关注,facts.曾私下惦记未必说过].filter(Boolean).join('\n'),prompt:Object.keys(facts).length?(includeUnverified?'[Context cues] Quotes support only what was said. Shared expressions are past ways of talking and do not establish a fact or a preference to repeat them. Check the card, relationship and latest corrections.\n':'【本轮相关线索】仅供理解，各自的原话不推及其他信息。以最新纠正、实际关系及完整人设为准。\n')+JSON.stringify(facts):''};
 }
 
 export function independentAttention(foundation,life,when,query=''){

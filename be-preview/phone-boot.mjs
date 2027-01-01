@@ -1,6 +1,6 @@
 import {checkOutput,outputGuide} from "./online-n3-output.mjs?v=10";
-import {fitRequest,protectedText} from "./online-n3-budget.mjs?v=1";
-import * as onlineN3 from './online-n3.mjs?v=11';
+import {fitRequest,protectedText} from "./online-n3-budget.mjs?v=2";
+import * as onlineN3 from './online-n3.mjs?v=12';
 import {createX} from './phone-x.mjs?v=4';
 import * as healthApp from './phone-health.mjs?v=3';
 import * as chatRows from './phone-chat-rows.mjs?v=5';
@@ -41,11 +41,11 @@ import * as roleLife from './role-life.mjs?v=3';
 import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport} from './cognitive-export.mjs?v=9';
 import * as memorySummary from './memory-summary.mjs?v=13';
 import {initializationMessages} from './cognitive-initialization.mjs?v=10';
-import {CognitiveCore,acknowledgementCue,sharingInvitation,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=213';
+import {CognitiveCore,acknowledgementCue,sharingInvitation,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=214';
 import * as chatContrast from './chat-contrast.mjs?v=17';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
-import * as desktop from './phone-desktop.mjs?v=81';
+import * as desktop from './phone-desktop.mjs?v=82';
 import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=5';
 import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-widget.mjs?v=4';
 import { openCourseEditor } from './phone-course-editor.mjs?v=3';
@@ -503,7 +503,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=1000',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=1001',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);

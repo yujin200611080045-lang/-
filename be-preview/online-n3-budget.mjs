@@ -13,11 +13,24 @@ function turns(rows){
  }
  return groups;
 }
+function insertDepthEntries(systems,history,entries){
+ if(!entries.length)return [...systems,...history];
+ const buckets=new Map();
+ for(const {depth,role,content} of entries){
+  const index=Math.max(0,history.length-depth);
+  if(!buckets.has(index))buckets.set(index,[]);
+  buckets.get(index).push({role,content});
+ }
+ return [...systems,...history.flatMap((row,index)=>[...(buckets.get(index)??[]),row]),...(buckets.get(history.length)??[])];
+}
+
 export function fitRequest(messages,coverage,limit){
  const systems=messages.filter(x=>x.role==='system'),groups=turns(messages.filter(x=>x.role!=='system'));
  const profile=coverage.budgetProfile,identity=coverage.roleSource?.identityMaterial?.length||0;
  const hard=Number.isSafeInteger(limit)&&limit>0?limit:0;
- const initial=sum(messages),history=sum(groups.flat()),system=initial-history;
+ const depthEntries=coverage.depthWorldBook??[];
+ const depthChars=sum(depthEntries);
+ const initial=sum(messages)+depthChars,history=sum(groups.flat()),system=initial-history;
  const variable=profile?profile.historyChars+profile.contextChars+profile.summaryChars:0;
  // Reserve the actual fixed prompt. Share the existing soft allocations across dynamic blocks.
  const fixed=Math.max(identity,system-(coverage.live?.length||0)-(coverage.stateChars||0)-(coverage.featureChars||0));
@@ -48,6 +61,6 @@ export function fitRequest(messages,coverage,limit){
   used-=sum(g);dropped++;return false;
  });
  const current=groups.at(-1)?.at(-1)?.role==='user'?sum(groups.at(-1)):0;
- if(hard&&used>hard)throw Error('N3 文本超限，保留必要内容后仍需 '+used+' 字符，上限 '+hard+'。人设及世界书 '+identity+'，其他系统资料 '+(sum(systems)-identity)+'，保留对话 '+(used-sum(systems)-current)+'，本轮输入 '+current+'。请调整模型预设上限或资料后重试。');
- return {messages:[...systems,...keep.flat()],stats:{initialChars:initial,sentChars:used,targetChars:target,hardChars:hard,identityChars:identity,systemChars:sum(systems),pendingChars:current,exampleCharsRemoved:examples,summaryCharsRemoved:summaries,omittedRounds:dropped,softExceeded:used>target}};
+ if(hard&&used>hard)throw Error('N3 文本超限，保留必要内容后仍需 '+used+' 字符，上限 '+hard+'。人设及世界书 '+identity+'，其他系统资料 '+(sum(systems)+depthChars-identity)+'，保留对话 '+(used-sum(systems)-depthChars-current)+'，本轮输入 '+current+'。请调整模型预设上限或资料后重试。');
+ return {messages:insertDepthEntries(systems,keep.flat(),depthEntries),stats:{initialChars:initial,sentChars:used,targetChars:target,hardChars:hard,identityChars:identity,systemChars:sum(systems)+depthChars,...(depthEntries.length?{depthChars}:{}),pendingChars:current,exampleCharsRemoved:examples,summaryCharsRemoved:summaries,omittedRounds:dropped,softExceeded:used>target}};
 }

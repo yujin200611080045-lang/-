@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {CognitiveCore as api,conversationFocus} from '../be-preview/cognitive-core.mjs';
+import {CognitiveCore as api,conversationFocus,dialogueEvidence} from '../be-preview/cognitive-core.mjs';
 import {sourceUnit,buildRoleFoundation,readRoleFoundation} from '../be-preview/cognitive-ownership.mjs';
 import {worldBookAlwaysOn} from '../be-preview/phone-desktop.mjs';
 const scope={roleId:'a',maskId:'m',branchId:'c'},time='2026-12-31T10:00:00Z',persona='我喜欢水彩。',hub=api.enableForChat({},scope);
@@ -117,4 +117,20 @@ test('old derived traits are re-checked against colloquial restrictions when rea
  assert.equal(material.status,'ready');
  assert.deepEqual(material.data.personality,[]);
  assert.equal(previous.roleFoundations.a.data.personality.length,1);
+});
+
+test('shared language requires two speakers and valid original turns and respects withdrawal',()=>{
+ const a={id:'a',time:'2026-12-28T00:00:00Z',source:'chat',observed:[{actor:'mask',text:'拼好夫又开团了'}]};
+ const b={id:'b',time:'2026-12-29T00:00:00Z',source:'chat',observed:[{actor:'role',text:'今天不拼好夫了'}]};
+ const c={id:'c',time:'2026-12-30T00:00:00Z',source:'chat',observed:[{actor:'mask',text:'不要再说拼好夫了'}]};
+ const records=[a,b].map(turn=>({eventId:turn.id,actor:turn.observed[0].actor,topic:'拼好夫',kind:'shared_phrase',quote:turn.observed[0].text}));
+ const plan={events:[a,b],sourceEventIds:['a','b']};
+ assert.throws(()=>dialogueEvidence([{...records[0],actor:'role'}],plan),/引文无效/);
+ assert.throws(()=>dialogueEvidence([{...records[0],kind:'shared_stop'}],plan),/引文无效/);
+ const archived={id:'r',time:'2026-12-29T12:00:00Z',source:'reflection',dialogueEvidence:dialogueEvidence(records,plan)};
+ const focus=(events,invalidated,now=time)=>conversationFocus({events,history:events.map(event=>({eventId:event.id,invalidated:event.id===invalidated}))},'拼好夫还开团吗','',{},now,{includeUnverified:true}).prompt;
+ assert.match(focus([a,b,archived]),/sharedExpression.*拼好夫又开团了.*今天不拼好夫了/);
+ assert.doesNotMatch(focus([a,b,archived],'b'),/sharedExpression/);
+ assert.doesNotMatch(focus([a,b,archived,c]),/sharedExpression/);
+ assert.doesNotMatch(focus([a,b,archived],null,a.time),/sharedExpression/);
 });

@@ -116,6 +116,10 @@ test('imported lore uses secondary triggers and probability without becoming per
  assert.equal(context('今天出门',0.7).count,0);
  assert.match(context('今天出门',0.2).before,/小林出门/);
  assert.deepEqual(rows.map(worldBookAlwaysOn),[false,false,false]);
- assert.match(context('今天出门',0.2).omitted[1].reason,/暂不支持/);
+ assert.match(context('今天出门',0.2).omitted[1].reason,/仅在线上 N3/);
+ const online=worldBookContext(rows,'今天出门',{raw:true,includeDepth:true,roll:()=>0});
+ assert.deepEqual(online.depthEntries,[{title:'depth',depth:0,role:'assistant',content:'never'}]);
+ const priorImport={...rows[2],importRules:{...rows[2].importRules,unsupported:['导入位置','消息身份']}};
+ assert.equal(worldBookContext([priorImport],'',{raw:true,includeDepth:true}).depthEntries.length,1);
  assert.equal(rows[0].body,'{{char}}出门');
 });
