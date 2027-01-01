@@ -5,6 +5,8 @@ const text=(x,n=300)=>typeof x==='string'?x.trim().slice(0,n):'';
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
 const fields=['personality','values','interests','personalNeeds','personalGoals','self'];
 // Derived summaries are never authoritative. Keep only intact, bounded source units.
+const settingCondition=/示例|例句|假设|如果|假如|除非|一旦|以后|之后|阶段|热恋|婚后|恋爱|交往|好感|确认关系|确立关系|告白后|表白后|暧昧|初识|未来|台词|前提|仅当|只有|触发|例如|再三|在一起后|恋人|示范|\b(?:after|before|until|example|when|if|once|unless|only)\b/iu;
+const neutralHeading=/^(?:#+\s*)?[【[]?(?:性格|兴趣|爱好|个人爱好|外貌|基本资料|基本信息|价值观|自我认知|人物性格|personality|interests|hobbies|values|appearance)[】\]:：]?$/iu;
 export function sourceUnit(source,quote){
  if(typeof quote!=='string'||typeof source!=='string'||!quote||!source)return '';
  const i=source.indexOf(quote);
@@ -12,14 +14,32 @@ export function sourceUnit(source,quote){
  const before=source.slice(0,i),after=source.slice(i+quote.length);
  const start=before.lastIndexOf('\n')+1,end=after.indexOf('\n');
  let line=source.slice(start,end<0?source.length:i+quote.length+end).trim();
- // A heading can govern several paragraphs. Never detach a line from that scope.
- const headings=before.slice(0,start).split('\n').filter(s=>/^(?:#{1,6}\s|【|\[|.*[：:]\s*$)/u.test(s.trim()));
- if(headings.length){
-  const last=headings.at(-1).trim();
-  if(!/^(?:#+\s*)?[【[]?(?:性格|兴趣|爱好|个人爱好|外貌|基本资料|基本信息|价值观|自我认知|人物性格|personality|interests|hobbies|values|appearance)[】\]:：]?$/iu.test(last))return '';
-  line=last+'\n'+line;
+ // Markdown headings can nest. A neutral child heading does not remove
+ // the conditions declared by its parent.
+ const preceding=before.slice(0,start).split('\n').map(value=>value.trim()).filter(Boolean);
+ const headings=[];
+ let nearby='';
+ for(const entry of preceding){
+  const heading=entry.match(/^(#{1,6})\s+/u);
+  const section=/^(?:【|\[)|[：:]$/u.test(entry);
+  if(heading){
+   const depth=heading[1].length;
+   while(headings.length&&headings.at(-1).depth>=depth)headings.pop();
+   headings.push({depth,text:entry});
+   nearby='';
+  }else if(section){
+   if(headings.at(-1)?.depth===7)headings.pop();
+   headings.push({depth:7,text:entry});
+   nearby='';
+  }else if(settingCondition.test(entry)){
+   nearby=entry;
+  }
  }
- if(line.length>140||/示例|例句|假设|如果|假如|除非|一旦|以后|之后|阶段|热恋|婚后|恋爱|交往|好感|确认关系|确立关系|告白后|表白后|暧昧|初识|未来|台词|前提|仅当|只有|触发|例如|再三|在一起后|恋人|示范|\b(?:after|before|until|example|when|if|once|unless|only)\b/iu.test(line))return '';
+ if(nearby||headings.some(h=>!neutralHeading.test(h.text)))return '';
+ const nextLine=after.slice(end<0?after.length:end+1).split('\n').find(value=>value.trim());
+ if(nextLine&&/^(?:[-–—*]\s*)?(?:但仅|但是只|前提|仅限|只限|此处仅|否则|仅当|只有|only\b|unless\b|provided\b)/iu.test(nextLine.trim()))return '';
+ if(headings.length)line=headings.map(h=>h.text).join('\n')+'\n'+line;
+ if(line.length>140||settingCondition.test(line))return '';
  return line;
 }
 const bookKey=books=>JSON.stringify(books.map(b=>[b.title,b.body]));

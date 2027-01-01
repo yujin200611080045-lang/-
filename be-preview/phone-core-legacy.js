@@ -1450,7 +1450,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.973',
+      '导航栏位置检测 · V0.10.1.974',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -5407,11 +5407,11 @@ async function beOfflineEndMeeting(c,m,{close=true}={}){
      if(!witnessed)status='noEvidence';
      else {
       // The shared hub already received verified events on chapter acceptance. Reflect those events, never the prose summary.
-      let plan=core.reflectionPlan(db.cognitiveHub,scope,true,Date.now(),10,db.cards.find(c=>c.id===scope.roleId)?.prompt,db.masks.find(m=>m.id===scope.maskId)?.name);
+      let plan=beScopedReflectionPlan(scope,true,Date.now(),10);
       const remaining=()=>{const p=core.offlineReflectionProgress(db.cognitiveHub,scope,closedIds);return p.pending+p.repair+p.otherPending};
       for(let i=0;plan&&remaining()&&i<3;i++){
        if(!await beReflectCognition(scope,true))throw Error('认知反思未完成，请重试');
-       plan=core.reflectionPlan(db.cognitiveHub,scope,true,Date.now(),10,db.cards.find(c=>c.id===scope.roleId)?.prompt,db.masks.find(m=>m.id===scope.maskId)?.name);
+       plan=beScopedReflectionPlan(scope,true,Date.now(),10);
       }
       status=remaining()?'pending':'completed';
      }
@@ -5832,7 +5832,7 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null,expand=false
   const basePrompt=beOfflineBuildPrompt(c,m,thread,{reroll,wordingState,lengthReference:expected,chapterId:expected?.id,chapterTime:expected?.time,captureCognition:v=>{cognitiveContext=v},captureQualityEvidence:v=>{qualityEvidence=v}}),commitCognition=!!cognitiveContext;
   const modelPreset=beCognitivePreset(c),writingPreset=api.resolveOfflinePreset(db.offlinePresets,thread.presetId);
   const prompt=expand?api.offlineExpansionPrompt(basePrompt,expected,thread.range):basePrompt;
-  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.973',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
+  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.974',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
   beOfflineRememberPrompt(key,prompt,traceLabel);
   const metrics={},raw=await request(modelPreset,prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,effort:beThinkingSettings('offline',c).effort,silent:true,offlineOutputLimit:thread.outputLimit,offlineMaxWords:thread.range.max,taskScope:'offline-longform:'+key});
   const result=api.offlineLocalResult(raw,thread.range,metrics.finishReason,{commitCognition});
@@ -5930,9 +5930,16 @@ function beCognitiveMaterials(c,m,index,when,replay=false){
  // Live requests retain untimed legacy material; historical requests require a known occurrence.
  const strictBoundary=historical||replay;
  const shared=beAppExperienceView(c,m,cutoff,strictBoundary).memory;
- const foundationBooks=beRoleFoundationWorldBook(c);
- return {foundationBooks,settingSources:beInitialSettingSources(c,m,foundationBooks),rolePersona:c.prompt??'',peerName:m.name,initialRelationship:c.initialRelationships?.[m.id]??'',persona:resolveChatPlaceholders(c.prompt??'',c,m,chatMaskProfile(c,m)),relationship:beCognitiveRelationship(c,m),
+ return {...beCognitiveSettingMaterials(c,m),initialRelationship:c.initialRelationships?.[m.id]??'',persona:resolveChatPlaceholders(c.prompt??'',c,m,chatMaskProfile(c,m)),relationship:beCognitiveRelationship(c,m),
   memory:[...summaries,...beCognitiveMaterialBoundary(shared,cutoff,strictBoundary)]};
+}
+function beCognitiveSettingMaterials(c,m){
+ const foundationBooks=beRoleFoundationWorldBook(c);
+ return {foundationBooks,settingSources:beInitialSettingSources(c,m,foundationBooks),rolePersona:c.prompt??'',peerName:m.name};
+}
+function beScopedReflectionPlan(scope,force,now,batchLimit){
+ const {c,m}=beCognitiveTarget(scope),materials=beCognitiveSettingMaterials(c,m);
+ return window.__beCognitive.CognitiveCore.reflectionPlan(db.cognitiveHub,scope,force,now,batchLimit,materials.rolePersona,m.name,materials);
 }
 function beRoleFoundationWorldBook(c){
  return window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id)
@@ -5940,7 +5947,10 @@ function beRoleFoundationWorldBook(c){
   .map(({title,body},index)=>({id:'world-role-'+index,title,body}));
 }
 function beInitialSettingSources(c,m,worldBook){
- const sources=[],add=(id,type,value)=>{if(typeof value==='string'&&value.trim())sources.push({id,type,text:value.trim()});};
+ const sources=[];
+ const add=(id,type,value,sourceTitle)=>{
+  if(typeof value==='string'&&value.trim())sources.push({id,type,text:value.trim(),...(typeof sourceTitle==='string'?{sourceTitle}:{})});
+ };
  const persona=chatPersonaContext(c,m),peer=bePersonaPeerIdentity(c,m);
  add('persona','角色原始设定',persona);
  add('identity','公开面具设定',publicChatIdentity(c,m));
@@ -5950,7 +5960,7 @@ function beInitialSettingSources(c,m,worldBook){
  const permanent=entries.filter(e=>!String(e.keywords??'').trim());
  const world=window.__beDesktop.worldBookContext(worldBook?permanent.filter(entry=>entry.scope==='global'):permanent,[persona,chatUserName(m),c.initialRelationships?.[m.id]].filter(Boolean).join('\n'),{raw:true,keywordLimit:Infinity});
  add('world-before','有效世界书',world.before);add('world-after','有效世界书',world.after);
- worldBook?.forEach(entry=>add(entry.id,'有效世界书',entry.body));
+ worldBook?.forEach(entry=>add(entry.id,'有效世界书',entry.body,entry.title));
  return sources;
 }
 function beCanInitializeFromSettings(branch,hasBranch=true){return (!hasBranch||branch.enabled)&&!branch.initialization&&!(branch.events??[]).length&&!(branch.history??[]).length;}
@@ -5960,10 +5970,10 @@ function beCognitiveSources(c,m,scope){
   const text=typeof value==='string'?value.trim().slice(0,max):'';
   if(text)sources.push({id,type,text,...reference});
  };
- sources.push(...beInitialSettingSources(c,m));
+ sources.push(...beCognitiveSettingMaterials(c,m).settingSources);
  for(const row of beCognitiveMemory(scope).slice(-6))add(row.id,'长期记忆摘要',row.text,1100,{end:row.end,time:row.time});
  for(const row of beCreativeMemory(c,m))add(row.id,'创作经历（已保存事实）',row.text,500,{time:row.time});
- const oldView=window.__beCognitive.CognitiveCore.view(db.cognitiveHub,scope);
+ const oldView=window.__beCognitive.CognitiveCore.view(db.cognitiveHub,scope,c.prompt,beCognitiveSettingMaterials(c,m));
  const events=new Map(oldView.events.map(event=>[event.id,event]));
  const anchors=new Map(oldView.history.map(row=>[row.eventId,row]));
  for(const row of oldView.state.memory.slice(-6)){
@@ -6161,8 +6171,8 @@ function beReflectionStatus(scope){
  const error=b.attempts.findLast(row=>row.kind==='经验反思');
  const runtime=beReflectionRuntime.get(scope.branchId);
  const batchLimit=beReflectionBatchLimit.get(scope.branchId)??10;
- const plan=core.reflectionPlan(db.cognitiveHub,scope,true,null,batchLimit,db.cards.find(c=>c.id===scope.roleId)?.prompt,db.masks.find(m=>m.id===scope.maskId)?.name);
- const auto=core.reflectionPlan(db.cognitiveHub,scope,false,Date.now(),batchLimit,db.cards.find(c=>c.id===scope.roleId)?.prompt,db.masks.find(m=>m.id===scope.maskId)?.name);
+ const plan=beScopedReflectionPlan(scope,true,null,batchLimit);
+ const auto=beScopedReflectionPlan(scope,false,Date.now(),batchLimit);
  const invalid=b.history.some(row=>row.needsRecompute);
  const value={enabled:b.enabled,...coverage,completed:reflections.length,
   batch:plan?.otherOnly?plan.otherEvidence.length:plan?.reviewOnly?plan.reviewEventIds.length:(plan?.sourceEventIds.length??0),otherOnly:plan?.otherOnly===true,reviewOnly:plan?.reviewOnly===true,busy:beReflectionActive.has(scope.branchId),
@@ -6215,7 +6225,8 @@ async function beReflectCognition(scope,force=true){
  const p=beCognitivePreset(c);if(!p?.url||!p.model){if(force)throw Error('该角色尚未配置文字模型');return false}
  const batchLimit=beReflectionBatchLimit.get(key)??10;
  const chatting=()=>beChatJobs.has(key)||beChatSending.has(key)||beOfflineSending===key;
- const plan=core.reflectionPlan(db.cognitiveHub,scope,force,Date.now(),batchLimit,db.cards.find(c=>c.id===scope.roleId)?.prompt,db.masks.find(m=>m.id===scope.maskId)?.name);
+ const settings=beCognitiveSettingMaterials(c,m);
+ const plan=beScopedReflectionPlan(scope,force,Date.now(),batchLimit);
  const w=memoryWindow(c,m),historyProfile=core.contextBudget(w.history.at(-1)?.content??'',w.history.slice(-4).map(r=>chatMessageModelContent(r))),recent=window.__beMemorySummary.hybridHistory(w,'',historyProfile,core,chatModelHistory);
  const archivePlan=window.__beMemorySummary.archivePlan(w,recent.recentStart,{force,maxRounds:20,maxChars:batchLimit<10?Math.max(1000,batchLimit*1800):18000});
  if(!plan&&!archivePlan)return false;
@@ -6233,6 +6244,8 @@ async function beReflectCognition(scope,force=true){
  };
  const assertReflectionCurrent=()=>{
   assertIdentityCurrent();
+  const {c:role,m:mask}=beCognitiveTarget(scope);
+  if(JSON.stringify(beCognitiveSettingMaterials(role,mask))!==JSON.stringify(settings))throw deferred('认知来源已变化，反思需要重新计算');
   if(!core.canContinueReflection(db.cognitiveHub,scope,plan,branchBefore))throw deferred('原始认知证据或角色配置已变化，反思需要重新计算');
  };
  const currentArchiveRows=()=>{
@@ -6264,7 +6277,7 @@ async function beReflectCognition(scope,force=true){
    if(plan)try{
     assertReflectionCurrent();
     beCheckReflectionCoverage(raw,plan);
-    next=core.commitReflection(oldHub,scope,plan,{id:uid(),time:new Date().toISOString(),raw,apiCalls:metrics.apiCalls??1,allowAppendOnlyRebase:true,compactAudit:true});
+    next=core.commitReflection(oldHub,scope,plan,{id:uid(),time:new Date().toISOString(),raw,apiCalls:metrics.apiCalls??1,allowAppendOnlyRebase:true,compactAudit:true,materials:settings});
     if(next===oldHub){if(oldHub?.branches?.[branchKey]?.version!==plan.version)throw deferred('新增聊天与本次反思的状态更新冲突，保留原始经历并重新安排反思');throw Error('认知反思未应用');}
    }catch(e){if(e.code==='BE_TASK_DEFERRED')reflectionDeferred=true;else failures.push('认知：'+e.message);next=oldHub}
    if(archivePlan)try{
@@ -6344,7 +6357,7 @@ function beCognitivePage(){
  beApplyWallpaper(page,beWallpaperImage(beWallpaperTarget('desktop')),'cognitive');
  const back=page.querySelector('#beCogBack');back.onclick=()=>{if(beCognitiveSelection.roleId!=null){Object.assign(beCognitiveSelection,{roleId:null,peer:null,module:'now',layer:'display'});beCognitivePage()}else openApp('home')};
  window.__beCognitive.mountCognitiveHub(root,{
-  roles:db.cards,masks:db.masks,selected:beCognitiveSelection,scopeFor:beCognitiveScope,read:()=>db.cognitiveHub,
+  roles:db.cards,masks:db.masks,selected:beCognitiveSelection,scopeFor:beCognitiveScope,read:()=>db.cognitiveHub,readSettings:beCognitiveSettingMaterials,
   readClock:(c,m)=>beRoleClock(c,new Date(),historyFor(c,m),false,m)?.roleLocal,readMaskId:()=>db.mid,avatarFor:o=>momentImageValid(o?.avatar)?o.avatar:null,onRoleView:role=>{back.textContent=role?'‹ 角色':'‹ 桌面'},
   previewArchiveVoice:bePreviewArchiveVoice,saveArchiveVoice:beApplyArchiveVoice,clearArchiveVoice:beClearArchiveVoice,
   openSocial:beOpenSocialCognition,readSocial:()=>db.socialCognition,readMemoryVersion:scope=>db.memorySummaries?.[scope.branchId],
@@ -6362,7 +6375,7 @@ function beCognitivePage(){
    await beSaveAppValue(db,'memorySummaries',{...previous,[scope.branchId]:next});
   },
   legacy:scope=>beCognitiveMemory(scope,Infinity,true),pending:scope=>{const {c,m}=beCognitiveTarget(scope);return beCognitivePending(scope).length+beOfflineCognitionPending(c,m).length},initialize:beInitializeCognition,initializeRoleFoundation:beInitializeRoleFoundation,foundationWorldBookCount:role=>beRoleFoundationWorldBook(role).length,recompute:beRecomputeCognition,recomputeError:scope=>{const {c,m}=beCognitiveTarget(scope),api=window.__beOffline,thread=api.offlineThread(m.offlineThreads,c.id);return beOfflineCognitionPending(c,m,thread).length?(thread.cognitionError||api.offlineSceneEnds(thread).at(-1)?.cognitionError||''):''},
-  exportExperiment:exportCognitiveExperiment,reflect:beReflectCognition,reflectionStatus:beReflectionStatus,reflectionPlan:scope=>window.__beCognitive.CognitiveCore.reflectionPlan(db.cognitiveHub,scope,true,null,beReflectionBatchLimit.get(scope.branchId)??10,db.cards.find(c=>c.id===scope.roleId)?.prompt,db.masks.find(m=>m.id===scope.maskId)?.name),
+  exportExperiment:exportCognitiveExperiment,reflect:beReflectCognition,reflectionStatus:beReflectionStatus,reflectionPlan:scope=>beScopedReflectionPlan(scope,true,null,beReflectionBatchLimit.get(scope.branchId)??10),
   toggle:async(scope,on)=>{
    if(window.__beSavePending())await window.__beWaitForStore();
    const next=window.__beCognitive.CognitiveCore.enable(db.cognitiveHub,scope,on);
@@ -7793,7 +7806,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.973'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.974'});
 }
 function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}

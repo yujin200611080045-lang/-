@@ -58,3 +58,50 @@ test('save first, extract only on changed card and preserve saves on failure',as
  assert.equal(await save(),true);
  assert.deepEqual(calls,['save','extract','save']);
 });
+test('nested headings and adjacent qualifications cannot turn a condition into a standing trait',()=>{
+ for(const card of [
+  '# After dating\n## Hobbies\nDraws a rose every day.',
+  '如果关系确定了才会这样。\n每天送我玫瑰。',
+  '每天送我玫瑰。\n仅限结婚以后。',
+ ]){
+  const line=card.includes('rose')?'Draws a rose every day.':'每天送我玫瑰。';
+  assert.equal(sourceUnit(card,line),'');
+ }
+ assert.match(sourceUnit('# Hobbies\nDraws daily.','Draws daily.'),/Draws daily/);
+});
+test('book invalidation reaches replay, hub editing and reflection without deleting old evidence',()=>{
+ const sources=[{id:'b',type:'有效世界书',text:'薄荷绿色票根',sourceTitle:'收藏'}];
+ const input={text:'我收藏薄荷绿色票根',basis:'资料明确说明',kind:'subjective',evidence:['b']};
+ const initialized=api.initialize(hub,scope,{id:'init',time,raw:JSON.stringify({personality:[input],memory:[input]}),sources});
+ const branchKey=JSON.stringify([scope.roleId,scope.maskId,scope.branchId]);
+ const branch=initialized.branches[branchKey];
+ const chat={id:'chat',source:'chat',time,observed:[{actor:'mask',text:'今天早上出门'}]};
+ const testHub={...initialized,branches:{...initialized.branches,[branchKey]:{
+  ...branch,events:[chat],history:[{eventId:'chat',version:branch.version+1,chatIndex:0,applied:false}],version:branch.version+1,
+ }}};
+ const check=(settings,expected)=>{
+  const materials={settingSources:settings,foundationBooks:[],rolePersona:persona};
+  const values=[
+   api.view(testHub,scope,persona,materials).state,
+   api.editableRecords(testHub,scope,time,materials),
+   api.replayContext(testHub,scope,'票根',time,materials).personality,
+   api.reflectionPlan(testHub,scope,true,null,10,persona,'me',materials)?.prior,
+  ];
+  for(const value of values)assert.equal(JSON.stringify(value??{}).includes('薄荷绿色票根'),expected);
+ };
+ check(sources,true);
+ check([],false);
+ check([{...sources[0],sourceTitle:'另一条世界书'}],false);
+ assert.equal(testHub.branches[branchKey].initialization.sources[0].text,'薄荷绿色票根');
+});
+test('compact initial traits retain conditions at the end of the text and evidence',()=>{
+ const condition='，仅限对方先确认关系时。';
+ const value='这是一段角色说明。'.repeat(20)+condition;
+ const sources=[{id:'p',type:'角色原始设定',text:value}];
+ const initialized=api.initialize(hub,scope,{id:'init',time,sources,raw:JSON.stringify({
+  personality:[{text:value,basis:value,kind:'subjective',evidence:['p']}],
+ })});
+ const material=api.replayContext(initialized,scope,'角色',time,{settingSources:sources}).personality.core[0];
+ assert.ok(material.text.endsWith(condition));
+ assert.ok(material.basis.endsWith(condition));
+});

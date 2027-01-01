@@ -11,7 +11,7 @@ import {emptyLife,normalizeLifeUpdate,evolveLife,lifeContext,lifePrompt} from '.
 import {dimensionRegistry,normalizeDimensions,resolveDimension} from './cognitive-dimensions.mjs?v=1';
 import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
 import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
-import {sourceUnit,roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=11';
+import {sourceUnit,roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=12';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
 import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey,normalizeMemoryUses,verifyMemoryUses} from './cognitive-memory.mjs?v=18';
 import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.mjs?v=5';
@@ -63,6 +63,25 @@ const presetState=(initialization,seed)=>{
  return seedRelationshipState({...emptyState(),...Object.fromEntries(lists.map(key=>[key,from(key)])),initialEvents,unresolved,active:unresolved,updatedAt:time},seed);
 };
 const CHECKPOINT_INTERVAL=10;
+// Only the current projection changes. Historical evidence stays available for audit.
+function projectSettingEvidence(branch,settingSources,when){
+ const initialization=branch.initialization;
+ if(!initialization||!settingSources)return branch;
+ const key=(source,withTitle=false)=>JSON.stringify([source.type,source.text,withTitle?source.sourceTitle:null]);
+ const valid=new Set(settingSources.flatMap(source=>[key(source),key(source,true)]));
+ const settingTypes=new Set(['有效世界书','角色原始设定','角色卡初始关系','角色卡初始情感关系（不覆盖人物身份）','公开面具设定','当前对象身份依据']);
+ const sources=initialization.sources.map(source=>{
+  if(source.invalidated||!settingTypes.has(source.type)||valid.has(key(source,typeof source.sourceTitle==='string')))return source;
+  return {...source,invalidated:when};
+ });
+ if(sources.every((source,i)=>source===initialization.sources[i]))return branch;
+ const removed=new Set(sources.filter(source=>source.invalidated).map(source=>source.id));
+ const data=Object.fromEntries(Object.entries(initialization.data).map(([key,rows])=>[
+  key,rows.filter(row=>!row.evidence.some(id=>removed.has(id))),
+ ]));
+ const projected={...initialization,sources,data};
+ return {...branch,initialization:projected,state:rebuildCognitiveState(branch,branch.history,projected)};
+}
 function checkpointFor(branch,state){
  const latest=branch.history.findLastIndex(row=>!row.invalidated&&!row.discarded&&row.snapshot);
  const count=branch.history.slice(latest+1).filter(row=>!row.invalidated&&!row.discarded&&row.applied!==false).length;
@@ -359,10 +378,15 @@ function relevant(rows,query,max,contextQuery=''){
 export const Reflection={
  plan(event){return ['fast',...(event.resolves||event.establishedEnd||event.importance>=65?['consolidate']:[]),...(event.importance>=90?['reflect']:[])]},
 };
-const compact=row=>({
- ...(row.label?{label:row.label,value:row.value}:{}),...(row.text?{text:text(row.text,140)}:{}),
- ...(row.kind?{kind:row.kind}:{}),basis:text(row.reason??row.basis,70),id:row.eventId??row.id,
-});
+const compact=row=>{
+ // Initialization entries are already bounded by their parser. Keep complete
+ // statements and their basis so that a trailing condition survives projection.
+ const fromInitialization=Array.isArray(row.evidence)&&row.evidence.some(id=>typeof id==='string');
+ return {
+  ...(row.label?{label:row.label,value:row.value}:{}),...(row.text?{text:text(row.text,fromInitialization?420:140)}:{}),
+  ...(row.kind?{kind:row.kind}:{}),basis:text(row.reason??row.basis,fromInitialization?420:70),id:row.eventId??row.id,
+ };
+};
 const recent=(rows,count)=>rows.slice(-count).reverse().map(compact);
 // Live affect recall retains substantial ongoing feelings even when several new axes were appended.
 // No fixed valence dictionary or personality-independent emotion floor; time evolution remains authoritative.
@@ -1956,7 +1980,7 @@ export const CognitiveCore={
   const protocolBlock=n3?n3Protocol(ctx,query,{notice,seedRule,memoryRule,actions}):liveProtocol+notice+seedRule+(n2?memoryRule+actions+'\n':'认知数据块可选 memory_use:[{id,effect,channel,quote,reason}]，最多2条；仅记录本轮确实参考的 memory ID，effect 为 understanding/feeling/choice/expression（理解/感受/选择/表达），channel 为 reply/innerVoice，quote 必须逐字引用本轮正式回复或心声里与该影响对应的短句，reason 简短说明关联。没有可明确指出的影响就省略；不要为了记录而修改回复或心声，不因注入资料就标记使用。可选 action_intentions:[{label,quote,intention}]，仅当本轮真实回复明确实施了值得后续追踪的自身意图时填写（最多3条）；label 使用已有或本轮实际更新的动机维度，quote 逐字引用实际角色回复，intention 简述自身目的。普通闲聊无需填写，发出回复不代表目的已实现。不要为满足高分动机而在正常闲聊中追加行动建议；未表达的意愿可继续存在，不需要转成承诺、邀约或待办。若本人有实际需要、计划或原则与眼下相处发生冲突，先按人设决定是否表达、调整安排或暂缓；不要默认放弃自己的需要，也不要为证明主体性而强行提出要求。若已有安排落空，按真实经过与人物在意程度理解其影响；接受对方决定、调整自己的安排、表达失望与需求满足分别判断，不凭回复礼貌或提出新安排而自动消除原有需要。若真实回复已经实施自身意图，按上述字段记录；只有心里想过、没有实施则不填。\n');
   return {instruction:protocolBlock+stateBlock,protocolBlock,stateBlock,stats:{...projection.stats,dayRecallCount:today.length,baseVariant:coverage?.baseVariant??'unspecified',budget:prepared.context.contextBudget,history:coverage?.historyBudget}};
  },
- editableRecords(hub,scope,when){return editableRecords(StateStore.read(hub,scope),when)},
+ editableRecords(hub,scope,when=new Date().toISOString(),materials){return editableRecords(projectSettingEvidence(StateStore.read(hub,scope),materials?.settingSources,when),when)},
  reviseRecord(hub,scope,key,expected,replacement,time){const branch=StateStore.read(hub,scope);return StateStore.write(hub,scope,reviseCognitiveRecord(branch,key,expected,replacement,time))},
  memoryArchive(hub,scope,when){return archivedMemory(StateStore.read(hub,scope),when,{includeConsolidated:true})},
  roleCognitionContext,
@@ -2076,7 +2100,12 @@ export const CognitiveCore={
  },
  roleFoundationMessages,
  initializeRoleFoundation(hub,roleId,{persona,raw,time,id,peerName,worldBook,allowPartialNetwork}){return putRoleFoundation(hub,roleId,persona,raw,time,id,peerName,worldBook,allowPartialNetwork)},
- reflectionPlan(hub,scope,force=false,now=null,maxBatch=10,persona,peerName){return reflectionPlan(StateStore.read(hub,scope),force,now,maxBatch,false,readRoleFoundation(hub,scope.roleId,persona),peerName)},
+ reflectionPlan(hub,scope,force=false,now=null,maxBatch=10,persona,peerName,materials){
+  const when=new Date(now??Date.now()).toISOString();
+  const branch=projectSettingEvidence(StateStore.read(hub,scope),materials?.settingSources,when);
+  const foundation=readRoleFoundation(hub,scope.roleId,persona,when,materials?.foundationBooks);
+  return reflectionPlan(branch,force,now,maxBatch,false,foundation,peerName);
+ },
  reflectionProgress(hub,scope){
   const c=reflectionCoverage(StateStore.read(hub,scope));
   return {pending:c.pending.length,processed:c.integrated.size,repairPending:c.repair.length,fastRecovered:c.eligible.filter(({row,e})=>row.applied!==false&&e.audit?.cognitiveRecovery?.status==='recovered').length,missingFast:c.eligible.filter(({row,e})=>row.applied===false&&['chat','offline'].includes(e.source)).length,recovered:c.eligible.filter(({row,e})=>row.applied===false&&c.integrated.has(e.id)).length};
@@ -2088,13 +2117,14 @@ export const CognitiveCore={
   if(!before.events.every((e,i)=>current.events[i]===e)||!before.history.every((r,i)=>current.history[i]===r))return false;
   return appendedReflectionEvents(current,plan)!==null;
  },
- commitReflection(hub,scope,plan,{id,time,raw,apiCalls=1,allowAppendOnlyRebase=false,compactAudit=false}){
+ commitReflection(hub,scope,plan,{id,time,raw,apiCalls=1,allowAppendOnlyRebase=false,compactAudit=false,materials}){
   const branch=StateStore.read(hub,scope),rebased=branch.version!==plan.version;
   const appended=rebased&&allowAppendOnlyRebase?appendedReflectionEvents(branch,plan):rebased?null:[];
   if(!branch.enabled||appended===null)return hub;
-  const stored=hub?.roleFoundations?.[scope.roleId],foundation=plan.roleNetworkId?readRoleFoundation(hub,scope.roleId,stored?.sourcePersona):null;
+  const stored=hub?.roleFoundations?.[scope.roleId],foundation=plan.roleNetworkId?readRoleFoundation(hub,scope.roleId,materials?.rolePersona??stored?.sourcePersona,time,materials?.foundationBooks):null;
   if(plan.roleNetworkId&&foundation?.id!==plan.roleNetworkId)return hub;
-  const current=rebased?plan:reflectionPlan(branch,true,null,plan.batchLimit,plan.reviewOnly===true,foundation);
+  const projection=projectSettingEvidence(branch,materials?.settingSources,time);
+  const current=rebased?plan:reflectionPlan(projection,true,null,plan.batchLimit,plan.reviewOnly===true,foundation);
   if(!current||JSON.stringify([current.sourceEventIds,current.reviewEventIds??[],current.otherEvidence?.map(e=>e.id)??[]])!==JSON.stringify([plan.sourceEventIds,plan.reviewEventIds??[],plan.otherEvidence?.map(e=>e.id)??[]])||!text(id,100)||!Number.isFinite(Date.parse(time)))return hub;
   const parsed=parseReflection(raw,current),result=current.reviewOnly?{...parsed,beliefOps:[],memoryCandidate:null,memoryCandidates:[],selfReview:current.requiredSelfReview?parsed.selfReview:null,behaviorFeedback:parsed.behaviorFeedback.filter(f=>current.requiredBehaviorIds.includes(f.sourceEventId)),habitObservations:parsed.habitObservations.filter(o=>current.offlineHabitRepairIds?.includes(o.sourceEventId)&&parsed.behaviorFeedback.some(f=>f.sourceEventId===o.sourceEventId)),habitOutcomes:[],motivationFeedback:[],latentOps:[],otherOps:[],otherProfileScanned:false,relationship_delta:[],mood_delta:[]}:current.otherOnly?{...parsed,beliefOps:[],memoryCandidate:null,memoryCandidates:[],selfReview:null,behaviorFeedback:[],habitObservations:[],habitOutcomes:[],motivationFeedback:[],latentOps:[],relationship_delta:[],mood_delta:[]}:parsed;
   if(rebased&&reflectionRebaseConflict(appended,result))return hub;
@@ -2154,7 +2184,10 @@ export const CognitiveCore={
   const changes=event.audit?.changes??[],only=key=>changes.filter(r=>r.key===key&&typeof r.label==='string'&&Number.isFinite(r.after)).slice(0,4).map(r=>({label:r.label,value:r.after,...(Number.isFinite(r.afterTime??r.before)?{delta:Math.round((r.after-(r.afterTime??r.before))*10)/10}:{})}));
   return {status:'partial',metrics:{emotion:only('emotion'),relationships:only('relationships'),motivation:only('motivation'),mood:only('mood')}};
  },
- view(hub,scope,persona){return {scope,ownership:scopeDescription(scope),roleFoundation:readRoleFoundation(hub,scope.roleId,persona),personality:text(persona,30000),...StateStore.read(hub,scope),aesthetic:scopedLife(hub,scope)}},
+ view(hub,scope,persona,materials){
+  const when=new Date().toISOString();
+  return {scope,ownership:scopeDescription(scope),roleFoundation:readRoleFoundation(hub,scope.roleId,persona,when,materials?.foundationBooks),personality:text(persona,30000),...projectSettingEvidence(StateStore.read(hub,scope),materials?.settingSources,when),aesthetic:scopedLife(hub,scope)};
+ },
  prepareApp(hub,scope,query,when,index,materials){
   return this.prepare(hub,scope,query,when,index,{...materials,liveReply:true,appAccess:true,recallSituations:[]});
  },
@@ -2163,18 +2196,7 @@ export const CognitiveCore={
   if(!branch.enabled)return null;
   if(Number.isInteger(index))branch=StateHistory.rewind(branch,index,when);
   if(materials?.historicalReplay)branch=cognitionBefore(branch,when);
-  // Filter stale initialization evidence before projecting this branch. Preserve the persisted history.
-  if(branch.initialization&&materials?.settingSources){
-   const valid=new Set(materials.settingSources.map(s=>JSON.stringify([s.type,s.text])));
-   const init=branch.initialization;
-   const sources=init.sources.map(s=>!s.invalidated&&['有效世界书','角色原始设定','角色卡初始情感关系（不覆盖人物身份）','公开面具设定','当前对象身份依据'].includes(s.type)&&!valid.has(JSON.stringify([s.type,s.text]))?{...s,invalidated:when}:s);
-   if(sources.some((s,i)=>s!==init.sources[i])){
-    const removed=new Set(sources.filter(s=>s.invalidated).map(s=>s.id));
-    const data=Object.fromEntries(Object.entries(init.data).map(([k,rows])=>[k,rows.filter(r=>!r.evidence.some(id=>removed.has(id)))]));
-    const initialization={...init,sources,data};
-    branch={...branch,initialization,state:rebuildCognitiveState(branch,branch.history,initialization)};
-   }
-  }
+  branch=projectSettingEvidence(branch,materials?.settingSources,when);
   const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when,materials?.foundationBooks);
   const privateChat=materials?.liveReply&&!materials.appAccess;
   const attention=privateChat?independentAttention(foundation,branch.state.personalLife,when,query):{};
@@ -2192,7 +2214,7 @@ export const CognitiveCore={
   return {...selected,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n'+affectContinuityRule+'\n'+affectRegulationRule+'\n'+(context.clock?lifeTimeContinuityRule+'\n':'')+ (context.intervalAffectTrace?.length?intervalAffectRule+'\n':'')+(context.clock?anticipationRule+'\n':'')+(contactInterval(context.clock)?'当前消息间隔按时钟中的实际消息间隔理解；结合 recentSituations、unresolved、personalLife 与角色自身需求判断其意义，不能将未联系的时间直接等同等待或情绪变化。\n':'')+'他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束；动机强度并非行动优先级，未完成事项仅在当前相关时进入交流，不因存在就反复提醒或重启话题。\n'+contextNotes.map(([,note])=>note).join('')+'\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
  },
  replayContext(hub,scope,query,when,materials){
-  const branch=StateStore.read(hub,scope),context=CognitiveContextBuilder.build(branch,query,when,{...materials,memoryIndexScope:'cognition:'+scopeKey(scope)});const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=phoneSocialContext(branch,query,4,when);if(foundation.status==='ready'){context.roleFoundation=compactRoleFoundation(foundation);context.ownership=scopeDescription(scope)}const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)context.aesthetic=aesthetic;return context;
+  const branch=projectSettingEvidence(StateStore.read(hub,scope),materials?.settingSources,when),context=CognitiveContextBuilder.build(branch,query,when,{...materials,memoryIndexScope:'cognition:'+scopeKey(scope)});const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when,materials?.foundationBooks);context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=phoneSocialContext(branch,query,4,when);if(foundation.status==='ready'){context.roleFoundation=compactRoleFoundation(foundation);context.ownership=scopeDescription(scope)}const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)context.aesthetic=aesthetic;return context;
  },
  offlineContext(hub,scope,query,when,materials,{historical=false,chapterId,sceneChapterIds=[],sceneElapsedMinutes=0,sceneElapsedByChapter={}}={}){
   const sceneMaterials=branch=>{

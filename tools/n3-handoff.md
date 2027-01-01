@@ -66,3 +66,6 @@ Keep recent chat intact. Older evidence removes an unedited memory summary only 
 
 ## V973 · Retire the legacy Individual Profile launcher
 Restore the V971 cognition modules and data flow after V972 targeted the wrong feature. Remove the separate Individual Profile app from the desktop catalog while retaining historical data and the chat relationship editor route. Continue the growth history work within Cognitive Hub under the original handoff plan.
+
+## V974 · N3 2.0 stage 1 validation
+Apply current source validation to hub views and editing, replay and reflection. Validate world-book title and exact content on new dedicated-book sources, retain legacy matching by source type and content. Reject completed reflection when settings changed while it was in flight. Preserve full bounded initialization statements under context compression and reject excerpts under nested or adjacent conditions. Historical records stay intact. 62 deterministic tests. Stage 2 still owns structured links between persona traits and their conditions.

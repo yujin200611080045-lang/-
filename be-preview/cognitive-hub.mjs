@@ -7,7 +7,7 @@ import {eventMemoryCandidates} from './cognitive-memory.mjs?v=18';
 import {lifeContext} from './cognitive-life.mjs?v=11';
 import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
-import {CognitiveCore} from './cognitive-core.mjs?v=191';
+import {CognitiveCore} from './cognitive-core.mjs?v=195';
 import {developmentLabels,developmentStages,developmentNeedsReview,developmentVerificationSummary} from './cognitive-self-development.mjs?v=4';
 
 const modules=[
@@ -258,7 +258,7 @@ function displaySections(module,view,role,mask,records,summaries,lifeArchive=[])
  return [];
 }
 
-export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute,recomputeError,exportExperiment,reflect,reflectionPlan,reflectionStatus,initializeRoleFoundation,foundationWorldBookCount=()=>0,reviseRecord,editMemory,openSocial,readMemoryVersion=()=>null,readSocial=()=>null,previewArchiveVoice,saveArchiveVoice,clearArchiveVoice,readClock,readMaskId,avatarFor=()=>null,onRoleView=()=>{}}){
+export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,readSettings=()=>undefined,legacy,toggle,configure,initialize,pending,recompute,recomputeError,exportExperiment,reflect,reflectionPlan,reflectionStatus,initializeRoleFoundation,foundationWorldBookCount=()=>0,reviseRecord,editMemory,openSocial,readMemoryVersion=()=>null,readSocial=()=>null,previewArchiveVoice,saveArchiveVoice,clearArchiveVoice,readClock,readMaskId,avatarFor=()=>null,onRoleView=()=>{}}){
  const locked=typeof readMaskId==='function';
  const avatar=(person,cls='beCogAvatar')=>{const a=node('span',null,cls),src=avatarFor(person);if(src){const img=node('img');img.src=src;img.alt='';img.loading='lazy';a.append(img)}else a.textContent=(person?.name||'？').slice(0,1);return a};
  function chooseRole(id){Object.assign(selected,{roleId:id,module:'now',layer:'display',peer:null});paint();root.scrollTo?.({top:0,behavior:'instant'})}
@@ -294,7 +294,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   root.classList.add('beCogLayers');if(locked)root.classList.add('beCogModern');onRoleView(role);
   if(locked&&!role){selected.roleId=null;const intro=node('section',null,'beCogChooserIntro');intro.append(node('h1','选择角色'),node('p','查看角色的认知、关系与经历'));const grid=node('div',null,'beCogRoleGrid');for(const r of roles){const card=button('',()=>chooseRole(r.id));card.className='beCogRoleCard';card.setAttribute('aria-label','查看 '+r.name+' 的认知');card.append(avatar(r),node('strong',r.name),node('span','›','beCogChevron'));grid.append(card)}if(!roles.length)grid.append(node('p','请先在角色卡中添加角色。'));const identity=node('div',null,'beCogMaskLine');identity.append(avatar(mask),node('span',mask?'当前聊天面具 · '+mask.name:'请先在聊天中选择面具'));root.replaceChildren(intro,identity,grid);return}
   if(!role||!mask){root.replaceChildren(block('认知中枢','尚无可查看的角色或面具。'));return}
-  const scope=scopeFor(role,mask),hub=read(),view=CognitiveCore.view(hub,scope,role.prompt);
+  const scope=scopeFor(role,mask),hub=read(),settings=readSettings(role,mask),view=CognitiveCore.view(hub,scope,role.prompt,settings);
   const scopeId=JSON.stringify(scope);if(voicePreviewScope!==scopeId){voicePreview=null;voicePreviewScope=scopeId}
   lastBranch=hub?.branches?.[JSON.stringify([scope.roleId,scope.maskId,scope.branchId])];lastFoundation=hub?.roleFoundations?.[scope.roleId];lastMemory=readMemoryVersion(scope);lastSocial=readSocial();lastHub=hub;
   root.classList.add('beCogLayers');
@@ -346,7 +346,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
     ...(foundation?.networkWarning?[node('p','自身档案已保存。'+foundation.networkWarning+'，可重新提取。')]:[]),extract,status
    ]));
   }
-  const records=CognitiveCore.editableRecords(read(),scope),summaries=legacy(scope);
+  const records=CognitiveCore.editableRecords(hub,scope,undefined,settings),summaries=legacy(scope);
   if(selected.layer==='display'){
    const hero=node('section',null,'beCogOverview');
    hero.append(node('h1',role.name),node('small',view.state.updatedAt?'最近更新 · '+archiveFormatter(role.timeZone).full(view.state.updatedAt):'尚未形成新的认知'));
