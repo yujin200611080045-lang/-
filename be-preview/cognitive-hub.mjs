@@ -8,7 +8,7 @@ import {lifeContext} from './cognitive-life.mjs?v=11';
 import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
 import {buildPersonaIndex,personaApplicability,personaSituationEvidence} from './cognitive-persona-index.mjs?v=7';
-import {CognitiveCore} from './cognitive-core.mjs?v=215';
+import {CognitiveCore} from './cognitive-core.mjs?v=216';
 import {experienceLabel} from './phone-offline.mjs?v=76';
 import {eventExperienceSource,experienceSourceKey} from './cognitive-experience-source.mjs?v=3';
 import {developmentLabels,developmentStages,developmentNeedsReview,developmentVerificationSummary} from './cognitive-self-development.mjs?v=4';
@@ -190,8 +190,11 @@ function relationshipOverview(view,role,mask){
  if(r.development?.background&&r.development.origin==='seed')wrap.append(node('small','已有经历'),node('p',r.development.background));
  if(r.perceivedStage)wrap.append(node('small','我最近对这段关系的想法'),node('p',r.perceivedStage));
  if(r.feeling){wrap.append(node('p',r.feeling,'beCogRelationshipFeeling'));wrap.append(node('small',(r.feelingOrigin==='seed'?'起始感受 · 玩家设定':'感受记录')+(r.feelingTime?' · '+formatter.full(r.feelingTime):'')))}
- else if(!view.initialization){wrap.append(node('p','尚未提取初始认知，不代表角色没有感情。'));}
+ else if(!view.initialization&&!view.peerBaseline){wrap.append(node('p','尚未提取初始认知，不代表角色没有感情。'));}
  else {wrap.append(node('p','尚无独立的当前感受记录，请参考下方初始认知。'));const recent=(view.state.relationships??[]).filter(a=>a.eventId!==view.relationshipSeed?.id&&a.reason).at(-1);if(recent)wrap.append(node('small','最近的已有关系记录'),node('p',voiceText(view,'relationship',recent.eventId+':'+recent.label,recent.reason)))}
+ if(view.peerBaseline){
+  wrap.append(node('small','补提的初始感受 · '+date(view.peerBaseline.time)),...CognitiveCore.initialPeerRows(view.peerBaseline).map(row=>node('p',row.text)));
+ }
  if(view.initialization){
   const baseline=view.initialization.data??{},section=node('div',null,'beCogRelationshipQualities');section.append(node('h3','初始认知 · 人设与已有经历'),node('small','独立于当前关系身份；数值为模拟估计，不代表双方确认。'));
   let count=0;
@@ -199,7 +202,7 @@ function relationshipOverview(view,role,mask){
    const rows=(baseline[key]??[]).filter(r=>r.kind!=='unknown'&&r.evidence?.length&&r.evidence.every(id=>view.initialization.sources.some(source=>source.id===id&&!source.invalidated)));
    if(!rows.length)continue;count+=rows.length;section.append(node('small',label));for(const row of rows)section.append(node('p',(row.label&&Number.isFinite(row.value)?row.label+' · '+row.value+'　':'')+row.text));
   }
-  if(!count)section.append(node('p','资料中尚无可确认的初始情感条目。'));
+  if(!count&&!view.peerBaseline)section.append(node('p','资料中尚无可确认的初始情感条目。'));
   wrap.append(section);
  }
  const confirmation=node('div',null,'beCogRelationshipConfirmed');
@@ -293,7 +296,7 @@ function displaySections(module,view,role,mask,records,summaries,lifeArchive=[])
  return [];
 }
 
-export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,readSettings=()=>undefined,readExperiences=()=>[],legacy,toggle,configure,initialize,pending,recompute,recomputeError,exportExperiment,reflect,reflectionPlan,reflectionStatus,initializeRoleFoundation,foundationWorldBookCount=()=>0,reviseRecord,editMemory,openSocial,readMemoryVersion=()=>null,readSocial=()=>null,previewArchiveVoice,saveArchiveVoice,clearArchiveVoice,readClock,readMaskId,avatarFor=()=>null,onRoleView=()=>{}}){
+export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,readSettings=()=>undefined,readExperiences=()=>[],legacy,toggle,configure,initialize,pending,recompute,recomputeError,exportExperiment,reflect,reflectionPlan,reflectionStatus,initializeRoleFoundation,supplementPeer,foundationWorldBookCount=()=>0,reviseRecord,editMemory,openSocial,readMemoryVersion=()=>null,readSocial=()=>null,previewArchiveVoice,saveArchiveVoice,clearArchiveVoice,readClock,readMaskId,avatarFor=()=>null,onRoleView=()=>{}}){
  const locked=typeof readMaskId==='function';
  const avatar=(person,cls='beCogAvatar')=>{const a=node('span',null,cls),src=avatarFor(person);if(src){const img=node('img');img.src=src;img.alt='';img.loading='lazy';a.append(img)}else a.textContent=(person?.name||'？').slice(0,1);return a};
  function chooseRole(id){Object.assign(selected,{roleId:id,module:'now',layer:'display',peer:null});paint();root.scrollTo?.({top:0,behavior:'instant'})}
@@ -311,6 +314,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,readS
   }
   updateClock?.();reflectionRefresh?.();
  },3000);
+ let partialNotice='';
  async function action(work,status){
   if(running)return;
   running=true;
@@ -329,7 +333,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,readS
   root.classList.add('beCogLayers');if(locked)root.classList.add('beCogModern');onRoleView(role);
   if(locked&&!role){selected.roleId=null;const intro=node('section',null,'beCogChooserIntro');intro.append(node('h1','选择角色'),node('p','查看角色的认知、关系与经历'));const grid=node('div',null,'beCogRoleGrid');for(const r of roles){const card=button('',()=>chooseRole(r.id));card.className='beCogRoleCard';card.setAttribute('aria-label','查看 '+r.name+' 的认知');card.append(avatar(r),node('strong',r.name),node('span','›','beCogChevron'));grid.append(card)}if(!roles.length)grid.append(node('p','请先在角色卡中添加角色。'));const identity=node('div',null,'beCogMaskLine');identity.append(avatar(mask),node('span',mask?'当前聊天面具 · '+mask.name:'请先在聊天中选择面具'));root.replaceChildren(intro,identity,grid);return}
   if(!role||!mask){root.replaceChildren(block('认知中枢','尚无可查看的角色或面具。'));return}
-  const scope=scopeFor(role,mask),hub=read(),settings=readSettings(role,mask),view=CognitiveCore.view(hub,scope,role.prompt,settings);
+  const scope=scopeFor(role,mask),hub=read(),settings=readSettings(role,mask),view=CognitiveCore.view(hub,scope,role.prompt??'',settings);
   const scopeId=JSON.stringify(scope);if(voicePreviewScope!==scopeId){voicePreview=null;voicePreviewScope=scopeId}
   lastBranch=hub?.branches?.[JSON.stringify([scope.roleId,scope.maskId,scope.branchId])];lastFoundation=hub?.roleFoundations?.[scope.roleId];lastMemory=readMemoryVersion(scope);lastSocial=readSocial();lastHub=hub;
   root.classList.add('beCogLayers');
@@ -372,12 +376,28 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,readS
    const ready=foundation?.status==='ready'&&foundation.selfExtracted!==false;
    const extract=button(ready?'重新提取角色资料':'提取角色资料',()=>action(async()=>{
     status.textContent='正在提取角色资料…';
-    await initializeRoleFoundation(scope);
+    try{await initializeRoleFoundation(scope)}catch(error){
+     if(read()===hub)throw error;
+     partialNotice=error.message;
+    }
    },status));
    extract.disabled=!role.prompt?.trim()&&!worldCount;
+   const feelings=CognitiveCore.initialPeerRows(view.initialization).length?view.initialization:view.peerBaseline;
+   const canRepair=!!supplementPeer&&!feelings&&(defaultChatOn||view.enabled);
+   const repair=canRepair?button('补提初始情感',()=>action(async()=>{
+    status.textContent='正在从原始设定补提初始情感…';
+    await supplementPeer(scope);
+   },status)):null;
+   if(partialNotice){status.textContent=partialNotice;partialNotice=''}
    head.append(block('角色资料提取',[
+    node('p','角色自身档案 · '+(ready?'已提取':foundation?.status==='stale'?'原设已变更，需重新提取':'未提取')),
+    node('small','人物关系网 · '+(foundation?.networkWarning?'需重新提取':foundation?.socialNetwork?'已提取（'+(foundation.socialNetwork.edges??[]).length+' 条）':'未提取')),
+    node('small',mask.name+' · 初始认知 · '+(view.initialization?(Object.values(view.initialization.data??{}).some(rows=>rows.some(r=>r.kind!=='unknown'))?'已提取':'暂无有效条目'):'未初始化')),
+    node('small','对当前面具的初始感受 · '+(feelings?'已提取 · '+date(feelings.time):'暂无有效条目')),
+    ...(feelings?CognitiveCore.initialPeerRows(feelings).map(row=>node('p',row.text)):[]),
+    ...(repair?[node('small','仅从原始设定补提，调用一次模型，保留当前感受和相处记录。'),repair]:[]),
     node('p',extract.disabled?'先保存角色设定或绑定专属世界书，再回来提取。':'将从已保存的角色卡和 '+worldCount+' 条已启用的专属世界书提取自身档案与人物关系。'),
-    ...(ready?[node('small','上次提取 · '+date(foundation.time))]:[]),
+    ...(foundation?.time?[node('small','上次提取 · '+date(foundation.time))]:[]),
     ...(foundation?.networkWarning?[node('p','自身档案已保存。'+foundation.networkWarning+'，可重新提取。')]:[]),extract,status
    ]));
   }

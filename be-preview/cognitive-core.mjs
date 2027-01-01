@@ -70,6 +70,16 @@ const presetState=(initialization,seed)=>{
 const CHECKPOINT_INTERVAL=10;
 // Only the current projection changes. Historical evidence stays available for audit.
 const settingSourceTypes=new Set(['有效世界书','角色原始设定','角色卡初始关系','角色卡初始情感关系（不覆盖人物身份）','公开面具设定','当前对象身份依据']);
+// A late reading of the card is not a new experience or a state checkpoint.
+function initialPeerRows(init){
+ const valid=new Set((init?.sources??[]).filter(s=>!s.invalidated).map(s=>s.id));
+ return (init?.data?.relationshipProfile??[]).filter(r=>r.kind!=='unknown'&&r.evidence?.length&&r.evidence.every(id=>valid.has(id)));
+}
+function peerBaseline(branch,sources,when){
+ const saved=branch.peerBaseline;
+ if(!saved||!sources||Date.parse(saved.time)>Date.parse(when)||initialPeerRows(branch.initialization).length)return null;
+ return saved.sources.every(s=>sources.some(t=>t.id===s.id&&t.type===s.type&&t.text===s.text&&t.sourceTitle===s.sourceTitle))?saved:null;
+}
 function projectSettingEvidence(branch,settingSources,when){
  const initialization=branch.initialization;
  if(!initialization||!settingSources)return branch;
@@ -788,9 +798,10 @@ export function recallLiveBeliefs(rows,query,contextQuery='',max=5){
  });
 }
 export const CognitiveContextBuilder={
- build(branch,query,when,{persona,relationship,initialRelationship,memory=[],budgetProfile,clock,offlineElapsedMinutes,memoryIndexScope,recallSituations,liveReply=false,allowEcho=false,attentionCue='',originalChat,experienceScope,strictExperienceCutoff=false}={}){
+ build(branch,query,when,{persona,relationship,initialRelationship,settingSources,memory=[],budgetProfile,clock,offlineElapsedMinutes,memoryIndexScope,recallSituations,liveReply=false,allowEcho=false,attentionCue='',originalChat,experienceScope,strictExperienceCutoff=false}={}){
   const {state}=branch;
-  const initialSetting=text(initialRelationship,500),confirmed=state.relationshipSnapshot?.confirmed;
+  const fallback=!state.relationshipSnapshot?.feeling&&!state.relationshipProfile.length&&!settingSources?.some(s=>s.id==='initial-relationship')&&peerBaseline(branch,settingSources,when);
+  const initialSetting=text(initialRelationship,500)||text(fallback?initialPeerRows(fallback)[0]?.text:'',500),confirmed=state.relationshipSnapshot?.confirmed;
   const currentIdentity=confirmed;
   const events=new Map(branch.events.map(e=>[e.id,e]));
   const time={...TimeEngine.at(state,when,branch.settings.emotionHalfLife),evolutionVersion:branch.settings.evolutionVersion,motivationHalfLife:MOTIVATION_HALF_LIFE,latentHalfLife:LATENT_HALF_LIFE};
@@ -2284,6 +2295,18 @@ export const CognitiveCore={
   if(!Number.isInteger(emotionHalfLife)||emotionHalfLife<0||emotionHalfLife>10080)throw Error('请输入 0 至 10080 分钟');
   return StateStore.write(hub,scope,{...branch,settings:{...branch.settings,emotionHalfLife}});
  },
+ initialPeerRows,
+ supplementPeer(hub,scope,{id,time,sources,raw}){
+  const branch=StateStore.read(hub,scope);
+  if(!id||!Number.isFinite(Date.parse(time))||!Array.isArray(sources)||sources.some(s=>!settingSourceTypes.has(s.type)||s.invalidated||s.messageId||s.end!=null))throw Error('请使用有效的原始设定');
+  const projected=projectSettingEvidence(branch,sources,time);
+  if(initialPeerRows(projected.initialization).length||peerBaseline(projected,sources,time))return hub;
+  const data=parseInitialization(raw,sources);
+  const rows=initialPeerRows({data,sources});
+  if(!rows.length)throw Error('未找到对当前面具的初始感受依据。请检查人设或补充角色卡的初始情感关系。');
+  const baseline={id,time,sources,data:{relationshipProfile:rows}};
+  return StateStore.write(hub,scope,{...branch,enabled:!this.hasBranch(hub,scope)||branch.enabled,version:branch.version+1,peerBaseline:baseline});
+ },
  initialize(hub,scope,{id,time,sources,raw}){
   const branch=StateStore.read(hub,scope);
   if(branch.initialization)return hub;
@@ -2310,7 +2333,8 @@ export const CognitiveCore={
  },
  view(hub,scope,persona,materials){
   const when=new Date().toISOString();
-  return {scope,ownership:scopeDescription(scope),roleFoundation:readRoleFoundation(hub,scope.roleId,persona,when,materials?.foundationBooks),personality:text(persona,30000),...projectSettingEvidence(StateStore.read(hub,scope),materials?.settingSources,when),aesthetic:scopedLife(hub,scope)};
+  const projected=projectSettingEvidence(StateStore.read(hub,scope),materials?.settingSources,when);
+  return {scope,ownership:scopeDescription(scope),roleFoundation:readRoleFoundation(hub,scope.roleId,persona,when,materials?.foundationBooks),personality:text(persona,30000),...projected,peerBaseline:peerBaseline(projected,materials?.settingSources,when),aesthetic:scopedLife(hub,scope)};
  },
  prepareApp(hub,scope,query,when,index,materials){
   return this.prepare(hub,scope,query,when,index,{...materials,liveReply:true,appAccess:true,recallSituations:[]});
@@ -2521,8 +2545,8 @@ export const CognitiveCore={
    const data=prior?Object.fromEntries(Object.entries(prior.data??{}).map(([name,rows])=>[name,Array.isArray(rows)?rows.filter(row=>row.evidence?.length&&row.evidence.every(id=>ids.has(id))):[]])):null;
    const initialization=prior&&sources.length&&Object.values(data).some(rows=>rows.length)?{id:prior.id,time:prior.time,version:1,sources,data,raw:JSON.stringify(data),apiCalls:prior.apiCalls??1}:null;
    const seed=old.relationshipSeed;
-   if(!initialization&&!seed)continue;
-   const branch={...emptyBranch(),enabled:old.enabled!==false,version:1,...(initialization?{initialization}:{}),...(seed?{relationshipSeed:seed}:{})};
+   if(!initialization&&!seed&&!old.peerBaseline)continue;
+   const branch={...emptyBranch(),...(old.peerBaseline?{peerBaseline:old.peerBaseline}:{}),enabled:old.enabled!==false,version:1,...(initialization?{initialization}:{}),...(seed?{relationshipSeed:seed}:{})};
    branch.state=presetState(initialization,seed);
    branches[key]=branch;
   }
