@@ -571,7 +571,18 @@ test('P5-03 preserve scoped originals without spotlighting the wrong relationshi
 });
 test('P5 voice and turn guidance reach the ordinary request once without prescribed length',async()=>{
  const [system]=await sampleRequest({});
- for(const cue of ['Leave shared details implicit','Ask out of genuine interest or need','Past replies give context, not a script','Break lines where you would tap send','What matters to you here?'])
+ for(const cue of ['Trust them to follow what you both know','Ask out of genuine interest or need','Past replies give context, not a script','Break lines where you would tap send','What matters to you here?'])
   assert.equal(system.content.split(cue).length,2,cue);
  assert.doesNotMatch(system.content,/What caught your attention|Answer what caught|【情绪浓度强化】/);
+});
+
+test('P5 Chinese ellipsis is optional, preserves authored register and keeps ambiguous actors explicit',async()=>{
+ for(const language of ['说话一贯正式，使用完整句和句号。','刚到。','Speak English in full sentences.','']){
+  const rows=await sampleRequest({language});
+  const system=rows.filter(r=>r.role==='system').map(r=>r.content).join('\n');
+  if(language)assert.ok(system.includes(language));
+  for(const cue of ['Trust them to follow what you both know','In Chinese, if it fits your voice','omit a clear subject or object','answer with a fragment, or add a detail afterward','Name who did what when unclear'])
+   assert.equal(system.split(cue).length,2,cue);
+  assert.doesNotMatch(system,/Leave shared details implicit|always omit|never use punctuation/i);
+ }
 });

@@ -251,3 +251,9 @@ N3 suppresses optional module examples when the dedicated language field or a re
 依据固定方案 §4–5 的日常私聊、共同语境、人物与情境、心声和表达提醒以及用户反复反馈的强制追问。N.preset 和 N.assemble 原位精简，N.thinkingGuide 只保留整轮关注。保留拒绝、真实选择、独立行动、心声与禁词机制。高情绪强度开关继续保留，模型侧去掉中文标签。P5-03 的 authorExampleCue 对同分、带条件的示例标题和识别到的上级限制放弃额外定位。作者原文照常发送。尚不能可靠理解任意自由文本或主动选出适用关系。
 
 R 中新增三项。160 项本地 N3 测试通过。sampleRequest({}) 全部消息内容拼接的 JS 长度 6543 → 6317，带单组林乔到家示例 6773 → 6444。仅比较固定样例字符长度，非 token 或真实语感。普通请求一次，未调用付费模型。待验仍包括历史口吻强化、心声实际体验、旧规则逐项对照和跨角色语感。
+
+## V1005 · P5-02 中文省略与共同理解
+
+依据用户提出的理解能力与省略、[普通话自然会话零回指研究摘要](https://www.unive.it/web/fileadmin/user_upload/eventi/IACL-31/doc/BoAs_IACL_final.pdf#page=34)、[汉语省略的语法约束](https://dornsife.usc.edu/ling/wp-content/uploads/sites/50/2023/10/2023-OUP-Nominal-ellipsis.pdf) 和[普通话后补成分](https://escholarship.org/content/qt5933z383/qt5933z383_noSplash_686a94d8485f4cff94f28d937528cf1c.pdf#page=62)。研究描述语言现象，应用于私聊是设计推论。N.preset 的 conversation 和 language 原位替换。共同背景可省，歧义需说明。短答和后补遵循角色语体，不设字数、倒装频率或标点禁令。
+
+R 新增 P5 Chinese ellipsis 检查正式、简短、英语和缺失语言设定的请求原文、可选性和单次注入。161 项 N3 通过。沿用 V1004 两个样例，6317 → 6438，6444 → 6565。未验证真实模型语感。后续精简保留“能听懂才省略”和“作者语体优先”两项。
