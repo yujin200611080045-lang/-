@@ -1,3 +1,4 @@
+import {eventExperienceSource} from './cognitive-experience-source.mjs?v=1';
 import {cognition as n3Protocol} from './online-n3.mjs?v=5';
 import {normalizeRoleSchedule} from './role-schedule.mjs?v=2';
 import {offstageTags,offstageQualities,validOffstageKind,offstageLifeUpdate,directorEntry,directorRecords,dueDirector,directorResolution} from './offstage-data.mjs?v=3';
@@ -14,7 +15,7 @@ import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-
 import {buildPersonaIndex,personaApplicability,personaRelationshipEvidence} from './cognitive-persona-index.mjs?v=2';
 import {sourceUnit,roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=12';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
-import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey,normalizeMemoryUses,verifyMemoryUses} from './cognitive-memory.mjs?v=18';
+import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey,normalizeMemoryUses,verifyMemoryUses} from './cognitive-memory.mjs?v=19';
 import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.mjs?v=5';
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=5';
 import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallBehaviorHabits,habitRecallCandidate} from './cognitive-habits.mjs?v=7';
@@ -51,7 +52,10 @@ export const StateStore={
 };
 export const EventStore={
  list(branch){return branch.events},
- append(branch,event){return branch.events.some(row=>row.id===event.id)?null:[...branch.events,event]},
+ append(branch,event,scope){
+  if(branch.events.some(row=>row.id===event.id))return null;
+  return [...branch.events,scope?{...event,provenance:eventExperienceSource(event,scope)}:event];
+ },
 };
 const presetState=(initialization,seed)=>{
  if(!initialization)return seedRelationshipState(emptyState(),seed);
@@ -772,9 +776,11 @@ export const CognitiveContextBuilder={
    return admissibleOfflineEvidence(event)?{id,kind:'subjective',text:text(event.understanding??event.observed.map(row=>row.text).join(' '),235),...(liveReply?{time:event.time,observed:(event.observed??[]).filter(r=>['mask','role'].includes(r.actor)).slice(0,6).map(r=>({actor:r.actor,text:text(r.text,280)})),status:'awaiting-confirmation',...(clock&&anticipationTiming(event,when)?{anticipation:anticipationTiming(event,when)}:{})}:{})}:null;
   }).filter(Boolean);
   
-  const archive=archivedMemory(branch,when,{includeConsolidated:true}),archivedIds=new Set(archive.map(r=>r.eventId));
-  const covered=new Set(archive.flatMap(r=>r.sourceIds??[]));
-  const pool=[...memory,...archive,...state.memory.filter(r=>!archivedIds.has(r.eventId)&&!covered.has(r.eventId))].filter(row=>row.kind!=='unknown'&&text(row.text));
+  const archive=archivedMemory(branch,when,{includeConsolidated:true});
+  const archivedIds=new Set(archive.map(row=>row.eventId));
+  const appRecords=memory.filter(row=>row.provenance?.source!=='homestead'||!archivedIds.has(row.provenance.id));
+  const covered=new Set(archive.flatMap(row=>row.sourceIds??[]));
+  const pool=[...appRecords,...archive,...state.memory.filter(row=>!archivedIds.has(row.eventId)&&!covered.has(row.eventId))].filter(row=>row.kind!=='unknown'&&text(row.text));
   const situations=recentSituations(branch,when,events);
   const cue=Array.isArray(recallSituations)?buildRecallCue(query,recallSituations.length?recallSituations:situations,state):'';
   const recallPool=liveReply?projectRevisedMemory(pool,branch,when).filter(row=>{
@@ -2090,7 +2096,7 @@ export const CognitiveCore={
   if(article.director&&!director)return hub;
   const perception=offstagePerception(article,body),tags=offstageTags(article),qualities=offstageQualities(article),lifeUpdate=normalizeLifeUpdate({...offstageLifeUpdate(article,body),personalEvent:summary,social,...(article.lifeUpdate?.share?.action==='keep'&&typeof article.lifeUpdate.share.evidence==='string'&&article.lifeUpdate.share.evidence.trim().length>=4&&body.includes(article.lifeUpdate.share.evidence.trim())?{share:article.lifeUpdate.share}:{})});
   const event={id,time,source:'offstage',evolutionVersion:branch.settings.evolutionVersion,participants:[scope.roleId],branchId:scope.branchId,observed:[{actor:'role',text:summary},...(perception?[{actor:'role',kind:'offstage-perception',text:perception}]:[])],messageIds:[],closed:true,visibility:'role-fiction',lifeUpdate,offstage:{title,body,summary,thread,...(typeof article.subtitle==='string'&&article.subtitle.trim().length>=8&&article.subtitle.trim().length<=72&&!/[\r\n]/.test(article.subtitle.trim())&&(article.subtitleMode==='original'||body.includes(article.subtitle.trim()))?{subtitle:article.subtitle.trim(),...(article.subtitleMode==='original'?{subtitleMode:'original'}:{})}:{}),kind:tags[0]??article.kind,...(tags.length?{tags}:{}),...(qualities.length?{qualities}:{}),reason,...(perception?{perception,perceptionVersion:1}:{}),...(director?{director}:{})},audit:{parse:'ok',commit:'applied',apiCalls:1}};
-  const events=EventStore.append(branch,event),state=updateState(branch.state,event),version=branch.version+1;
+  const events=EventStore.append(branch,event,scope),state=updateState(branch.state,event),version=branch.version+1;
   return StateStore.write(hub,scope,{...branch,events,state,version,history:[...branch.history,{eventId:id,version,applied:true,chatIndex:null,replyId:null,...checkpointFor(branch,state)}]});
  },
  phoneSocialGraph(hub,scope,persona,peerName,books){const b=StateStore.read(hub,scope),f=readRoleFoundation(hub,scope.roleId,persona,undefined,books);const g=networkWithLife(mergeRoleSocialNetwork(f.socialNetwork,b.state.socialNetwork,{peerName}),b.state.personalLife);return {people:g.people.slice(0,80).map(({id,name,context})=>({id,name,context})),edges:g.edges.slice(-100).map(({id,from,to,type,label,note,status})=>({id,from,to,type,label,note,status}))}},
@@ -2109,7 +2115,7 @@ export const CognitiveCore={
   const observed=records.map(e=>({actor:'phone',text:'【角色手机 · '+name+'】'+e.title+'：'+e.body}));
   const memoryCandidates=records.map(e=>({text:('我手机的'+name+'里保存的记录：'+e.title+'；'+e.body).slice(0,650),kind:'reported',focus:'experience',basis:'已保存的虚构手机记录；内容不等于现实事件已经完成，不是用户发言',sourceIds:[id],source:'inspectphone'}));
   const event={id,time,source:'inspectphone',evolutionVersion:branch.settings.evolutionVersion,participants:[scope.roleId],branchId:scope.branchId,observed,messageIds:[],phoneApp:{id:appId,name,kind,entries:records},memoryCandidates,closed:true,visibility:'role-fiction',audit:{parse:'ok',commit:'applied',apiCalls:1}};
-  const events=EventStore.append(branch,event),state=updateState(branch.state,event),version=branch.version+1;
+  const events=EventStore.append(branch,event,scope),state=updateState(branch.state,event),version=branch.version+1;
   return StateStore.write(hub,scope,{...branch,events,state,version,history:[...branch.history,{eventId:id,version,applied:true,chatIndex:null,replyId:null,...checkpointFor(branch,state)}]});
  },
  recordPhoneSocial(hub,scope,{id,time,raw,rolePersona,roleName,maskName,foundationBooks}){
@@ -2118,7 +2124,7 @@ export const CognitiveCore={
   const foundation=readRoleFoundation(hub,scope.roleId,rolePersona,time,foundationBooks),graph=networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:maskName}),branch.state.personalLife);
   const result=parsePhoneSocial(raw,{id,time,graph,roleName,maskName,prior:phoneSocialThreads(branch)});
   const event={id,time,source:'inspectphone',evolutionVersion:branch.settings.evolutionVersion,participants:[scope.roleId,scope.maskId],branchId:scope.branchId,observed:result.observed,messageIds:[],phoneThreads:result.threads,networkPeople:result.people,networkOps:result.ops,closed:true,visibility:'role-fiction',audit:{parse:'ok',commit:'applied',apiCalls:1}};
-  const events=EventStore.append(branch,event),state=updateState(branch.state,event),version=branch.version+1;
+  const events=EventStore.append(branch,event,scope),state=updateState(branch.state,event),version=branch.version+1;
   return StateStore.write(hub,scope,{...branch,events,state,version,history:[...branch.history,{eventId:id,version,applied:true,chatIndex:null,replyId:null,...checkpointFor(branch,state)}]});
  },
  roleFoundationMessages,
@@ -2157,7 +2163,7 @@ export const CognitiveCore={
    memory:result.memoryCandidate?id:null,memoryCandidate:result.memoryCandidate,memoryCandidates:result.memoryCandidates,...(result.developmentOps?.length?{developmentOps:result.developmentOps}:{}),...(result.developmentChecks?.length?{developmentChecks:result.developmentChecks}:{}),beliefOps:result.beliefOps,selfReview:result.selfReview,selfReviewedEventIds:result.selfReview?result.reviewCoverage.selfReviewedEventIds:[],reviewCoverage:result.reviewCoverage,behaviorFeedback:result.behaviorFeedback,habitObservations:result.habitObservations,habitOutcomes:result.habitOutcomes,motivationFeedback:result.motivationFeedback,needProfiles:current.reviewOnly||current.otherOnly?[]:result.needProfiles,latentOps:result.latentOps,latentPolicy:current.latentPolicy??0,evidencePolicy:current.evidencePolicy??0,otherOps:result.otherOps,otherProfileScanned:result.otherProfileScanned,otherReviewedEventIds:result.otherProfileScanned?plan.otherEvidence?.map(row=>row.id)??[]:[],otherOnly:plan.otherOnly===true,...(result.networkOps?.length?{networkOps:result.networkOps}:{}),...(result.relationshipDevelopment?{relationshipDevelopment:result.relationshipDevelopment}:{}),...(result.relationshipSnapshot?{relationshipSnapshot:{...result.relationshipSnapshot,...(result.relationshipSnapshot.perceivedStage===branch.state.relationshipSnapshot?.perceivedStage?{perceivedStage:null}:{})}}:{}),
    selfCandidate:null,subconscious:null,emotion:[],mood:result.mood_delta,relationship:result.relationship_delta,motivation:[],importance:null,closed:true,visibility:'participated',
    audit:{parse:'ok',commit:'applied',context:current,raw,normalized:result,apiCalls,...(compactAudit?{projectionVersion:1}:{}),...(rebased?{rebase:{from:plan.version,to:branch.version,appended:appended.map(e=>e.id)}}:{}),time:{...TimeEngine.at(branch.state,time,branch.settings.emotionHalfLife),evolutionVersion:12}}};
-  const events=EventStore.append(branch,event);
+  const events=EventStore.append(branch,event,scope);
   if(!events)return hub;
   const state=updateState(branch.state,event),version=branch.version+1;
   event.audit.changes=stateChanges(branch.state,state,event);
@@ -2387,7 +2393,7 @@ export const CognitiveCore={
   if(branch.state.unresolved.includes(validated.event_update?.resolveEventId))event.resolves=validated.event_update.resolveEventId;
   const anticipation=validated.event_update?.anticipation;
   if(applied&&!event.closed&&anticipation&&observed.some(o=>o.actor===anticipation.actor&&o.text.includes(anticipation.quote))&&Number.isFinite(Date.parse(event.time)))event.anticipation={dueAt:new Date(Date.parse(event.time)+anticipation.dueInMinutes*60000).toISOString(),actor:anticipation.actor,quote:anticipation.quote};
-  const events=EventStore.append(branch,event);
+  const events=EventStore.append(branch,event,scope);
   if(!events)return hub;
   const state=applied?updateState(withBaselines(branch.state,branch.initialization),event):branch.state,version=branch.version+1;
   if(audit){

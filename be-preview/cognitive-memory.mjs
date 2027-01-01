@@ -91,7 +91,8 @@ export function directMemory(ranked,max=4,{includePinned=false}={}){
  return selected;
 }
 export function memoryCard(r,{summaryChars=180}={}){
- return {id:r.memoryId,...(/^summary:\d+:\d+$/.test(r.id??'')?{summaryRef:r.id}:{}),text:summaryExcerpt(r.text,r.recallQuery,/^summary:\d+:\d+$/.test(r.id??'')?summaryChars:180),...(r.occurredAt?{occurredFrom:r.occurredFrom??r.occurredAt,occurredAt:r.occurredAt}:{}),kind:r.kind??'subjective',...(r.playerRevision?{playerRevision:r.playerRevision}:{}),...(r.source?{source:r.source}:{}),...(r.person?{person:r.person}:{}),...(r.focus?{focus:r.focus}:{}),basis:clip(r.basis,100),importance:r.importance,activity:r.activity,...(r.consolidatedInto?.length?{consolidatedInto:r.consolidatedInto}:{}),
+ const source=r.provenance?{source:r.provenance.source,evidenceKind:r.provenance.evidenceKind,visibility:r.provenance.visibility}:null;
+ return {id:r.memoryId,...(/^summary:\d+:\d+$/.test(r.id??'')?{summaryRef:r.id}:{}),text:summaryExcerpt(r.text,r.recallQuery,/^summary:\d+:\d+$/.test(r.id??'')?summaryChars:180),...(r.occurredAt?{occurredFrom:r.occurredFrom??r.occurredAt,occurredAt:r.occurredAt}:{}),kind:r.kind??'subjective',...(r.playerRevision?{playerRevision:r.playerRevision}:{}),...(r.source?{source:r.source}:{}),...(source?{provenance:source}:{}),...(r.person?{person:r.person}:{}),...(r.focus?{focus:r.focus}:{}),basis:clip(r.basis,100),importance:r.importance,activity:r.activity,...(r.consolidatedInto?.length?{consolidatedInto:r.consolidatedInto}:{}),
   ...(r.memoryMeta.subjectiveFeeling?{subjectiveFeeling:clip(r.memoryMeta.subjectiveFeeling,120)}:{}),...(r.memoryMeta.whyRemembered?{whyRemembered:clip(r.memoryMeta.whyRemembered,100)}:{}),
   recall:{match:r.match,emotional:r.emotional>0,unresolved:r.unresolved,topics:r.topics}};
 }
@@ -213,6 +214,6 @@ export function archivedMemory(branch,when,{includeConsolidated=false}={}){
  return events.flatMap(e=>eventMemoryCandidates(e).flatMap(candidate=>{
   const refs=candidate.capture==='turn'?byKey.get(memoryKey({...candidate,eventId:e.id})):covered.get(e.id);
   if(refs?.length&&!includeConsolidated)return [];
-  return [{kind:'subjective',...candidate,...memoryOccurrence((candidate.sourceIds??(e.source==='reflection'?[]:[e.id])).map(id=>byId.get(id)).filter(Boolean),candidate.sourceIds??(e.source==='reflection'?[]:[e.id])),eventId:e.id,time:e.time,...(refs?.length?{consolidatedInto:[...new Set(refs)]}:{})}];
+  return [{kind:'subjective',...candidate,...(e.provenance?{provenance:e.provenance}:{}),...memoryOccurrence((candidate.sourceIds??(e.source==='reflection'?[]:[e.id])).map(id=>byId.get(id)).filter(Boolean),candidate.sourceIds??(e.source==='reflection'?[]:[e.id])),eventId:e.id,time:e.time,...(refs?.length?{consolidatedInto:[...new Set(refs)]}:{})}];
  }));
 }

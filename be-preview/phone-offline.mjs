@@ -1,3 +1,4 @@
+import {experienceSource} from './cognitive-experience-source.mjs?v=1';
 import {cognitivePerspective} from './cognitive-perspective.mjs?v=2';
 import {rankSummaryText,summaryExcerpt} from './memory-summary.mjs?v=5';
 // Offline transcripts remain independent; cross-mode memory is scoped to one person and identity.
@@ -96,41 +97,58 @@ function sharedKind(id){
  if(id.startsWith('couple-post:'))return 'couple';
  return '';
 }
-export function callExperienceRows(history,roleId,maskId,cutoff=Infinity){
+export function callExperienceRows(history,roleId,maskId,cutoff=Infinity,{historical=false,query=''}={}){
  const rows=[],end=Math.min(Date.now(),cutoff);
  if(!roleId||!maskId||!Array.isArray(history))return rows;
  for(const row of history){
   const ev=row?.callEvent;
   if(!ev||!row.id||row.chatHidden||row.cid!==roleId||row.mid!==maskId||!ev.duration||!(Date.parse(row.time)<=end))continue;
-  const summary=ev.summaryState==='done'&&typeof ev.summary==='string'?ev.summary.trim():'';
-  const lines=Array.isArray(ev.transcript)?ev.transcript:[];
-  const recent=[];let remaining=summary?460:1400;
-  for(let i=lines.length-1;i>=0&&remaining>20&&recent.length<18;i--){
-   const line=lines[i];
-   if(!['assistant','user'].includes(line?.role)||typeof line.content!=='string'||!line.content.trim())continue;
-   const body=line.content.trim(),limit=Math.min(remaining-8,420);
-   const fragment=body.length>limit?'…'+body.slice(1-limit):body;
-   recent.unshift((line.role==='assistant'?'我':'对方')+'：'+JSON.stringify(fragment));
-   remaining-=recent[0].length+1;
+  const summaryTime=Date.parse(ev.summaryAt);
+  const summaryVisible=Number.isFinite(summaryTime)?summaryTime<=end:!historical;
+  const summary=summaryVisible&&ev.summaryState==='done'&&typeof ev.summary==='string'?ev.summary.trim():'';
+  const lines=(Array.isArray(ev.transcript)?ev.transcript:[]).flatMap((line,index)=>
+   ['assistant','user'].includes(line?.role)&&typeof line.content==='string'&&line.content.trim()
+    ?[{...line,index,text:line.content.trim()}]:[]);
+  const match=query.trim()?rankSummaryText(lines,query).find(hit=>hit.lexical>0)?.row:null;
+  const ordered=[...(match?[match]:[]),...lines.slice().reverse().filter(row=>row!==match)];
+  const selected=[];
+  let remaining=summary?560:1400;
+  for(const line of ordered){
+   if(remaining<=20||selected.length>=18)break;
+   const limit=Math.min(remaining-8,420);
+   const excerpt=match===line?summaryExcerpt(line.text,query,limit):line.text.length>limit?'…'+line.text.slice(1-limit):line.text;
+   const display=(line.role==='assistant'?'我':'对方')+'：'+JSON.stringify(excerpt);
+   selected.push({index:line.index,display});
+   remaining-=display.length+1;
   }
+  const recent=selected.sort((a,b)=>a.index-b.index).map(row=>row.display);
   if(!summary&&!recent.length)continue;
   const text=[summary?'通话摘要（我指角色）：'+(summary.length>940?summary.slice(0,480)+'…'+summary.slice(-450):summary):'',recent.length?'通话原话节选（我指角色）：\n'+recent.join('\n'):''].filter(Boolean).join('\n');
-  rows.push({id:'call:'+row.id,time:row.time,occurredAt:row.time,kind:'experience',basis:'已结束的语音通话，原话优先于摘要，不推断约定已履行',text});
+  rows.push({id:'call:'+row.id,time:row.time,occurredAt:row.time,...(summary&&Number.isFinite(summaryTime)?{summaryAt:ev.summaryAt}:{}),kind:'experience',basis:'已结束的语音通话，原话优先于摘要，不推断约定已履行',text});
  }
  return rows;
 }
-export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=false,active=false,space=[],games=[],works=[],commissions=[],home=[],calls=[]}={}){
+export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=false,active=false,space=[],games=[],works=[],commissions=[],home=[],calls=[],branchId,query=''}={}){
  const memory=[],shared=[],seen=new Set();
  if(!roleId||!maskId)return {memory,shared};
  const end=Math.min(cutoff,Date.now());
- function add(row,source,publicText=row?.text){
+ const scope={roleId,maskId,branchId};
+ function add(row,source,publicText=row?.text,sourceId=row?.id){
   if(!row||typeof row.id!=='string'||!row.id||typeof row.text!=='string'||!row.text.trim()||seen.has(row.id))return;
   const at=Date.parse(row.occurredAt??row.time),written=Date.parse(row.editedAt??row.time);
   if(!Number.isFinite(at)?historical:at>end)return;
   if(Number.isFinite(written)&&written>end||historical&&row.editedAt&&!Number.isFinite(written))return;
-  seen.add(row.id);memory.push(row);
+  const draft=row.id.startsWith('creative-draft:');
+  const provenance=experienceSource({
+   id:sourceId,source:source||(draft?'creative':'app'),scope,occurredAt:row.occurredAt??row.time,recordedAt:row.editedAt??row.summaryAt??row.time,
+   visibility:source&&publicText?'shared':'role-only',
+   evidenceKind:source==='call'?'recorded-conversation':draft?'private-draft':'app-record',
+  });
+  seen.add(row.id);
+  memory.push({...row,provenance});
+
   if(!source||!publicText||!Number.isFinite(at))return;
-  shared.push({id:row.id,source,time:new Date(at).toISOString(),text:publicText,knownText:publicText});
+  shared.push({id:row.id,source,time:new Date(at).toISOString(),text:publicText,knownText:publicText,provenance});
  }
  if(active)for(const r of space){
   const id=String(r?.id??''),source=sharedKind(id);
@@ -147,12 +165,12 @@ export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=fals
   else if(r?.id?.startsWith('creative-feedback:'))add(r,'creative');
   else if(r?.id?.startsWith('creative-draft:'))add(r,'');
  }
- for(const r of callExperienceRows(calls,roleId,maskId,end))add(r,'call');
+ for(const r of callExperienceRows(calls,roleId,maskId,end,{historical,query}))add(r,'call',r.text,r.id.slice(5));
  for(const r of commissions)if(r?.id?.startsWith('commission-memory-'))add(r,'commission','我为对方准备的一次委托已经揭晓。');
  for(const e of home){
   if(e?.result!=='completed'||!e.id||typeof e.action!=='string'||!e.action.trim()||!Array.isArray(e.participants)||!e.participants.includes('card:'+roleId)||!e.participants.includes('mask:'+maskId)||!Number.isFinite(e.ended)||e.ended>end||!Number.isFinite(new Date(e.ended).getTime()))continue;
   const time=new Date(e.ended).toISOString();
-  add({id:'home-completed:'+e.id,text:'我和对方在家园一起完成了'+e.action.trim().slice(0,80)+'。',time,occurredAt:time,basis:'双方实际参与的家园活动，不推断现实行动或情绪',kind:'experience'},'homestead');
+  add({id:'home-completed:'+e.id,text:'我和对方在家园一起完成了'+e.action.trim().slice(0,80)+'。',time,occurredAt:time,basis:'双方实际参与的家园活动，不推断现实行动或情绪',kind:'experience'},'homestead',undefined,e.id);
  }
  shared.sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
  return {memory,shared};

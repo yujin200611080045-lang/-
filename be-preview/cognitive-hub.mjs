@@ -8,7 +8,8 @@ import {lifeContext} from './cognitive-life.mjs?v=11';
 import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
 import {buildPersonaIndex,personaApplicability,personaRelationshipEvidence} from './cognitive-persona-index.mjs?v=2';
-import {CognitiveCore} from './cognitive-core.mjs?v=197';
+import {CognitiveCore} from './cognitive-core.mjs?v=198';
+import {experienceLabel} from './phone-offline.mjs?v=69';
 import {developmentLabels,developmentStages,developmentNeedsReview,developmentVerificationSummary} from './cognitive-self-development.mjs?v=4';
 
 const modules=[
@@ -289,7 +290,7 @@ function displaySections(module,view,role,mask,records,summaries,lifeArchive=[])
  return [];
 }
 
-export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,readSettings=()=>undefined,legacy,toggle,configure,initialize,pending,recompute,recomputeError,exportExperiment,reflect,reflectionPlan,reflectionStatus,initializeRoleFoundation,foundationWorldBookCount=()=>0,reviseRecord,editMemory,openSocial,readMemoryVersion=()=>null,readSocial=()=>null,previewArchiveVoice,saveArchiveVoice,clearArchiveVoice,readClock,readMaskId,avatarFor=()=>null,onRoleView=()=>{}}){
+export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,readSettings=()=>undefined,readExperiences=()=>[],legacy,toggle,configure,initialize,pending,recompute,recomputeError,exportExperiment,reflect,reflectionPlan,reflectionStatus,initializeRoleFoundation,foundationWorldBookCount=()=>0,reviseRecord,editMemory,openSocial,readMemoryVersion=()=>null,readSocial=()=>null,previewArchiveVoice,saveArchiveVoice,clearArchiveVoice,readClock,readMaskId,avatarFor=()=>null,onRoleView=()=>{}}){
  const locked=typeof readMaskId==='function';
  const avatar=(person,cls='beCogAvatar')=>{const a=node('span',null,cls),src=avatarFor(person);if(src){const img=node('img');img.src=src;img.alt='';img.loading='lazy';a.append(img)}else a.textContent=(person?.name||'？').slice(0,1);return a};
  function chooseRole(id){Object.assign(selected,{roleId:id,module:'now',layer:'display',peer:null});paint();root.scrollTo?.({top:0,behavior:'instant'})}
@@ -460,7 +461,17 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,readS
     root.replaceChildren(head,tabs,mountRelationshipGrowth(peerArchiveRows(view,role,records,summaries),{roleName:role.name,peerName:mask.name,formatTime:archiveFormatter(role.timeZone).full}),relationshipOverview(view,role,mask));return;
    }
    if(selected.module==='memory'||selected.module==='timeline'){
-    root.replaceChildren(head,tabs,...displaySections(selected.module,view,role,mask,records,summaries,selected.module==='memory'?CognitiveCore.lifeArchive(hub,scope):[]),button(selected.module==='memory'?'查看认知时间线':'查看全部记忆',()=>navigate('display',selected.module==='memory'?'timeline':'memory')));return;
+    const memory=selected.module==='memory';
+    const life=memory?CognitiveCore.lifeArchive(hub,scope):[];
+    const storedIds=new Set(life.map(row=>row.sourceEventId));
+    const applications=memory?readExperiences(role,mask).filter(row=>!storedIds.has(row.provenance?.id)).map(row=>({
+     text:row.knownText,time:row.time,meta:experienceLabel(row.source),
+     details:[row.provenance?.recordedAt&&row.provenance.recordedAt!==row.time?'记录时间 '+format.full(row.provenance.recordedAt):''].filter(Boolean),
+    })):[];
+    show(...displaySections(selected.module,view,role,mask,records,summaries,life),
+     ...(applications.length?[archiveList('功能经历',applications,format,{searchable:true})]:[]),
+     button(memory?'查看认知时间线':'查看全部记忆',()=>navigate('display',memory?'timeline':'memory')));
+    return;
    }
    const peers=socialArchiveGroups(records),linkedPeers=linkedSocialPeerGroups(lastSocial,role.id),lifeSocial=lifeContext(view.state.personalLife,new Date().toISOString(),{full:true}).social;
    const lifePeers=lifeSocial?.people??[];

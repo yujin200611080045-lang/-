@@ -1450,7 +1450,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.976',
+      '导航栏位置检测 · V0.10.1.977',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -2277,7 +2277,7 @@ async function beSummarizeCall(record,p,number){
  const ev=record.callEvent;if(beCallSummaryJobs.has(record.id))return;
  beCallSummaryJobs.add(record.id);ev.summaryState='pending';refreshChatTranscript();
  const commit=patch=>beChatMutation(async()=>{const live=db.history.find(r=>r.id===record.id&&r.cid===record.cid&&r.mid===record.mid);if(live?.callEvent!==ev)return;const previous={...ev};Object.assign(ev,patch);try{await save()}catch(error){for(const k of Object.keys(ev))if(!Object.hasOwn(previous,k))delete ev[k];Object.assign(ev,previous);throw error}});
- try{const raw=await request(p,[{role:'system',content:window.__bePromptRegistry?.callSummaryRule??'根据提供的实际通话文字，以角色本人的第一人称（我）准确记录通话内容、重要信息、约定及未完成事项。assistant 是本人，user 是对方；注意区分对方说过的话、我的感受与已发生的事实，不编造。只输出中文总结。'},{role:'user',content:JSON.stringify(ev.transcript)}],'call-summary',number,null,{silent:true,taskScope:'call-summary:'+record.id});if(!raw.trim())throw Error('总结为空');await commit({summary:raw.trim(),summaryState:'done',summaryError:''})}
+ try{const raw=await request(p,[{role:'system',content:window.__bePromptRegistry?.callSummaryRule??'根据提供的实际通话文字，以角色本人的第一人称（我）准确记录通话内容、重要信息、约定及未完成事项。assistant 是本人，user 是对方；注意区分对方说过的话、我的感受与已发生的事实，不编造。只输出中文总结。'},{role:'user',content:JSON.stringify(ev.transcript)}],'call-summary',number,null,{silent:true,taskScope:'call-summary:'+record.id});if(!raw.trim())throw Error('总结为空');await commit({summary:raw.trim(),summaryAt:new Date().toISOString(),summaryState:'done',summaryError:''})}
  catch(e){try{await commit({summaryState:'failed',summaryError:e.message})}catch{}}
  finally{beCallSummaryJobs.delete(record.id);if(view==='chat'&&pair()===JSON.stringify([record.cid,record.mid]))refreshChatTranscript();const d=document.querySelector('#beCallRecordDialog');if(d?.dataset.record===record.id)bePaintCallRecord(d,record)}
 }
@@ -5000,10 +5000,10 @@ function beOfflineOpen(c,m){
  beOfflineSelection={cid:c.id,mid:m.id};openApp('offlinechat');
 }
 // One scope and one authoritative timeline snapshot for all interaction modes.
-function beAppExperienceView(c,m,cutoff=Infinity,historical=false,brief=false){
+function beAppExperienceView(c,m,cutoff=Infinity,historical=false,brief=false,query=''){
  const api=window.__beOffline,space=db.coupleSpaces?.[pair(c,m)],active=space?.status==='active';
  const at=Math.min(cutoff,Date.now()),home=db.cognitiveHub?.lifeProfiles?.[c.id]?.sharedExperiences;
- return api.appExperienceView({roleId:c.id,maskId:m.id,cutoff:at,historical,active,
+ return api.appExperienceView({roleId:c.id,maskId:m.id,branchId:pair(c,m),cutoff:at,historical,active,query,
   calls:window.__beHistoryIndex?.all?.(db.history,c.id,m.id)??[],
   space:active?[...(window.__beCoupleMeals?.mealMemoryMaterials(space.mealBook)??[]),...(window.__beCoupleSpace?.memoryMaterials(space)??[])]:[],
   games:beGomokuMemory(c,m,at),works:beCreativeMemory(c,m,at,brief),
@@ -5034,7 +5034,7 @@ function beOnlineExperienceContext(c,m,query,when,prior=[],onlineHistory,fullHis
  const api=window.__beOffline,context=String(query??'').slice(-800);
  if(!api)return '';
  const thread=api.offlineThread(m.offlineThreads,c.id);
- const appRows=beAppExperienceView(c,m,cutoff,true,true).shared;
+ const appRows=beAppExperienceView(c,m,cutoff,true,true,context).shared;
  const shared=beExperienceSnapshot(c,m,thread,{cutoff,onlineHistory:[],appRows});
  if(!shared.offline.length&&!shared.apps?.length)return '';
  const w=fullHistory===undefined?memoryWindow(c,m):null;
@@ -5832,7 +5832,7 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null,expand=false
   const basePrompt=beOfflineBuildPrompt(c,m,thread,{reroll,wordingState,lengthReference:expected,chapterId:expected?.id,chapterTime:expected?.time,captureCognition:v=>{cognitiveContext=v},captureQualityEvidence:v=>{qualityEvidence=v}}),commitCognition=!!cognitiveContext;
   const modelPreset=beCognitivePreset(c),writingPreset=api.resolveOfflinePreset(db.offlinePresets,thread.presetId);
   const prompt=expand?api.offlineExpansionPrompt(basePrompt,expected,thread.range):basePrompt;
-  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.976',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
+  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.977',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
   beOfflineRememberPrompt(key,prompt,traceLabel);
   const metrics={},raw=await request(modelPreset,prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,effort:beThinkingSettings('offline',c).effort,silent:true,offlineOutputLimit:thread.outputLimit,offlineMaxWords:thread.range.max,taskScope:'offline-longform:'+key});
   const result=api.offlineLocalResult(raw,thread.range,metrics.finishReason,{commitCognition});
@@ -5924,12 +5924,12 @@ function beCognitiveMaterialBoundary(rows,cutoff=Infinity,strict=true){
  if(cutoff===Infinity)return rows;
  return rows.filter(row=>{const t=Date.parse(row.occurredAt??row.time),written=Date.parse(row.editedAt??row.time);return (Number.isFinite(t)?t<=cutoff:!strict)&&(!Number.isFinite(written)||written<=cutoff)});
 }
-function beCognitiveMaterials(c,m,index,when,replay=false){
+function beCognitiveMaterials(c,m,index,when,replay=false,query=''){
  const scope=beCognitiveScope(c,m),historical=Number.isInteger(index),candidate=when??(historical?historyFor(c,m)[index]?.time:undefined),stamp=candidate instanceof Date?candidate.getTime():typeof candidate==='number'?candidate:Date.parse(candidate),cutoff=Number.isFinite(stamp)?stamp:historical||replay?-Infinity:Infinity;
  const summaries=beCognitiveMemory(scope,index).filter(row=>{if(!historical&&!replay)return true;const occurrence=Date.parse(row.occurredAt),edited=Date.parse(row.editedAt);return (!Number.isFinite(occurrence)||(replay?occurrence<cutoff:occurrence<=cutoff))&&(!Number.isFinite(edited)||(replay?edited<cutoff:edited<=cutoff))});
  // Live requests retain untimed legacy material; historical requests require a known occurrence.
  const strictBoundary=historical||replay;
- const shared=beAppExperienceView(c,m,cutoff,strictBoundary).memory;
+ const shared=beAppExperienceView(c,m,cutoff,strictBoundary,false,query).memory;
  return {...beCognitiveSettingMaterials(c,m),initialRelationship:c.initialRelationships?.[m.id]??'',persona:resolveChatPlaceholders(c.prompt??'',c,m,chatMaskProfile(c,m)),relationship:beCognitiveRelationship(c,m),
   memory:[...summaries,...beCognitiveMaterialBoundary(shared,cutoff,strictBoundary)]};
 }
@@ -6357,7 +6357,7 @@ function beCognitivePage(){
  beApplyWallpaper(page,beWallpaperImage(beWallpaperTarget('desktop')),'cognitive');
  const back=page.querySelector('#beCogBack');back.onclick=()=>{if(beCognitiveSelection.roleId!=null){Object.assign(beCognitiveSelection,{roleId:null,peer:null,module:'now',layer:'display'});beCognitivePage()}else openApp('home')};
  window.__beCognitive.mountCognitiveHub(root,{
-  roles:db.cards,masks:db.masks,selected:beCognitiveSelection,scopeFor:beCognitiveScope,read:()=>db.cognitiveHub,readSettings:beCognitiveSettingMaterials,
+  roles:db.cards,masks:db.masks,selected:beCognitiveSelection,scopeFor:beCognitiveScope,read:()=>db.cognitiveHub,readSettings:beCognitiveSettingMaterials,readExperiences:(c,m)=>beAppExperienceView(c,m).shared,
   readClock:(c,m)=>beRoleClock(c,new Date(),historyFor(c,m),false,m)?.roleLocal,readMaskId:()=>db.mid,avatarFor:o=>momentImageValid(o?.avatar)?o.avatar:null,onRoleView:role=>{back.textContent=role?'‹ 角色':'‹ 桌面'},
   previewArchiveVoice:bePreviewArchiveVoice,saveArchiveVoice:beApplyArchiveVoice,clearArchiveVoice:beClearArchiveVoice,
   openSocial:beOpenSocialCognition,readSocial:()=>db.socialCognition,readMemoryVersion:scope=>db.memorySummaries?.[scope.branchId],
@@ -6397,7 +6397,7 @@ async function beCognitiveChat(c,m,messages,msg,when,index,p,number,replyCoverag
  const initialBranch=core.view(chatHub,scope);if(!initialBranch.initialization&&!initialBranch.history.some(r=>r.applied!==false&&!r.invalidated&&!r.discarded))messages=styleLabAppend(messages,'【认知基线尚未提取】空的情绪、动机与关系数组表示尚未记录，不代表零好感或陌生。依据原始人设和有效世界书中明确属于当前对象的既有经历、主观情感和动机理解此刻；不要把首次线上消息当作首次相识。');
  const priorVoices=core.recentSubjectiveExperiences(history,when.toISOString());
  if(!core.view(chatHub,scope).enabled){const voices=core.focusChatContext({recentSubjectiveExperiences:priorVoices},msg).recentSubjectiveExperiences.filter(v=>v.pastInnerVoice||v.pastUnspokenWords);return {scope,messages:voices.length?styleLabAppend(messages,core.subjectiveContinuityRule+'\n【近期主观经历】\n'+JSON.stringify(voices)):messages,replyCoverage,unpack:raw=>({reply:raw,delta:null})};}
- const materials=beCognitiveMaterials(c,m,index,when,!!replyCoverage?.replay);
+ const materials=beCognitiveMaterials(c,m,index,when,!!replyCoverage?.replay,msg);
  if(initialAffection&&replyCoverage?.baseVariant==='N3-v1')delete materials.initialRelationship;
  const olderChat=replyCoverage?.rawRecall??[];
  if(Number.isInteger(replyCoverage?.recentStart)){
@@ -7806,7 +7806,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.976'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.977'});
 }
 function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
