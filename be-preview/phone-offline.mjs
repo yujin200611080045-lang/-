@@ -1,4 +1,4 @@
-import {experienceSource,experienceSourceKey,readableExperienceSource} from './cognitive-experience-source.mjs?v=2';
+import {experienceSource,experienceSourceKey,readableExperienceSource} from './cognitive-experience-source.mjs?v=3';
 import {cognitivePerspective} from './cognitive-perspective.mjs?v=2';
 import {rankSummaryText,summaryExcerpt} from './memory-summary.mjs?v=5';
 // Offline transcripts remain independent; cross-mode memory is scoped to one person and identity.
@@ -86,10 +86,13 @@ function recordedTime(row,cutoff){
  return '原记录于 '+row.time+'（非剧情时间）';
 }
 // Materialize a scoped view of existing app records. Never persist copies in chat history.
-const appNames={call:'语音通话',group:'群聊',couple:'情侣空间分享','voice-note':'语音留言',meal:'餐桌分享',pet:'宠物照料',film:'共同片单',plant:'共同盆栽',kitchen:'共同厨房',game:'五子棋',creative:'造物',homestead:'家园',commission:'已揭晓委托',moment:'角色朋友圈','mask-moment':'对方朋友圈','anonymous-qa':'公开匿名问答'};
-const appEvidenceKinds={call:'recorded-conversation',group:'recorded-conversation','voice-note':'published-voice-note',moment:'published-post','mask-moment':'published-post','anonymous-qa':'published-answer'};
+const appNames={call:'语音通话',group:'群聊',couple:'情侣空间分享','voice-note':'语音留言',meal:'餐桌分享',pet:'宠物照料',film:'共同片单',plant:'共同盆栽',kitchen:'共同厨房',game:'五子棋',creative:'造物',homestead:'家园',commission:'已揭晓委托',moment:'角色朋友圈','mask-moment':'对方朋友圈','anonymous-qa':'公开匿名问答',
+ 'room-letter':'已投递信件','room-plan':'共同计划','room-plan-status':'计划状态','room-note':'房间记录','room-capsule':'已抽取惊喜券'};
+const roomEvidenceKinds={'room-letter':'published-letter','room-plan':'recorded-plan','room-plan-status':'status-mark','room-note':'shared-room-record','room-capsule':'revealed-ticket'};
+const appEvidenceKinds={call:'recorded-conversation',group:'recorded-conversation','voice-note':'published-voice-note',moment:'published-post','mask-moment':'published-post','anonymous-qa':'published-answer',...roomEvidenceKinds};
 export function experienceLabel(source){return Object.hasOwn(appNames,source)?appNames[source]:''}
-function sharedKind(id){
+function sharedKind(id,source){
+ if(Object.hasOwn(roomEvidenceKinds,source)&&id.startsWith('couple-room:'+source+':'))return source;
  if(id.startsWith('couple-meal:'))return 'meal';
  if(id.startsWith('pet:'))return 'pet';
  if(id.startsWith('shared-film:'))return 'film';
@@ -234,7 +237,7 @@ export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=fals
   shared.push({id:row.id,source,time:new Date(provenance.occurredAt).toISOString(),text:publicText,knownText:publicText,provenance});
  }
  if(active)for(const r of space){
-  const id=String(r?.id??''),source=sharedKind(id);
+  const id=String(r?.id??''),source=sharedKind(id,r?.source);
   // A current pet profile has an adoption date, not a history of its growth.
   if(source==='pet'&&r.basis==='情侣空间宠物档案'){
    const text='双方在情侣空间领养了宠物。';
@@ -306,7 +309,7 @@ function freshSharedApp(snapshot,after){
  for(const row of snapshot.apps??[]){
   const t=experienceStamp(row);
   if(!(t>start&&t<=end)||!row.knownText?.trim()||!experienceLabel(row.source))continue;
-  if(['commission','group','voice-note','moment','mask-moment','anonymous-qa'].includes(row.source)||row.source==='creative'&&!row.id.startsWith('creative-feedback:')||row.knownText==='双方在情侣空间领养了宠物。')continue;
+  if(Object.hasOwn(roomEvidenceKinds,row.source)||['commission','group','voice-note','moment','mask-moment','anonymous-qa'].includes(row.source)||row.source==='creative'&&!row.id.startsWith('creative-feedback:')||row.knownText==='双方在情侣空间领养了宠物。')continue;
   if(!best||t>experienceStamp(best))best=row;
  }
  return best;

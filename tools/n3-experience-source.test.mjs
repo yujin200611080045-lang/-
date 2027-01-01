@@ -1,8 +1,80 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {EventStore} from '../be-preview/cognitive-core.mjs';
+import {CognitiveCore,EventStore} from '../be-preview/cognitive-core.mjs';
 import {appExperienceView,callExperienceRows,experienceTimelineSnapshot,timelineContextWindow} from '../be-preview/phone-offline.mjs';
 import {memoryMaterials,putPost,roleContext} from '../be-preview/phone-couple-space.mjs';
+import {mealMemoryMaterials,normalizeMealBook,putMeal} from '../be-preview/phone-couple-meals.mjs';
+
+test('room sources enforce letter delivery, capsule reveal and plan status boundaries',()=>{
+ const scope={roleId:'r',maskId:'m',branchId:'room'};
+ const at=new Date('2026-12-29T10:00:00').toISOString();
+ const before=new Date('2026-12-30T22:00:00').toISOString();
+ const after=new Date('2026-12-31T14:00:00').toISOString();
+ const base={status:'active',roomLife:[
+  {id:'letter',room:'letters',actor:'assistant',time:at,date:'2026-12-31',content:'蓝鲸信件正文'},
+  {id:'capsule',room:'capsules',actor:'user',time:at,drawn:after,content:'蓝鲸惊喜券'},
+  {id:'sealed',room:'capsules',actor:'assistant',time:at,content:'未抽取的券'},
+  {id:'book',room:'books',actor:'user',time:at,title:'蓝鲸图鉴',excerpt:'已经分享的书页'},
+  {id:'plan',room:'plans',actor:'assistant',time:at,date:'2027-01-10',title:'蓝鲸展览',done:after},
+  {id:'trip',room:'travel',actor:'user',time:at,title:'海边旅行记录',content:'回忆游览的地点'},
+  {id:'album',room:'album',actor:'assistant',time:at,content:'蓝鲸纪念册'},
+  {id:'game',room:'games',actor:'user',time:at,content:'本地模拟对手'},
+ ]};
+ const read=(when,state=base)=>appExperienceView({...scope,active:true,cutoff:Date.parse(when),historical:true,space:memoryMaterials(state)});
+ const early=read(before);
+ assert.doesNotMatch(JSON.stringify(early),/蓝鲸信件正文|蓝鲸惊喜券|未抽取|已被标为完成|本地模拟/);
+ assert.match(JSON.stringify(early.shared),/已经分享的书页|蓝鲸纪念册|海边旅行记录/);
+ assert.equal(early.memory.find(r=>r.provenance.source==='room-plan').kind,'plan');
+ const late=read(after);
+ const bySource=kind=>late.shared.find(r=>r.source===kind);
+ assert.equal(Date.parse(bySource('room-letter').provenance.recordedAt),Date.parse('2026-12-31T00:00:00'));
+ assert.equal(bySource('room-capsule').provenance.recordedAt,after);
+ assert.equal(bySource('room-plan-status').provenance.occurredAt,after);
+ assert.match(bySource('room-plan-status').text,/被标为完成/);
+ assert.equal(read(after,{...base,roomLife:base.roomLife.map(r=>r.id==='plan'?{...r,done:''}:r)}).shared.some(r=>r.source==='room-plan-status'),false);
+ const snapshot=experienceTimelineSnapshot({},[],{scope,cutoff:Date.parse(after),sharedRecords:late.shared});
+ assert.doesNotMatch(timelineContextWindow(snapshot,'蓝鲸信件',{openingAfter:Date.parse(at)-1}).text,/若原话题已结束/);
+});
+
+test('edited meal text is withheld until its saved version is available',()=>{
+ const scope={roleId:'r',maskId:'m',branchId:'meals'},day='2026-12-31';
+ const first=putMeal({}, {day,today:day,actor:'assistant',now:day+'T10:00:00Z',entry:{caption:'蓝鲸餐桌原文'}});
+ const edited=putMeal(first.book,{day,today:day,actor:'assistant',now:day+'T11:00:00Z',recordKey:first.recordKey,entry:{caption:'蓝鲸餐桌的新文字'}});
+ const normalized=normalizeMealBook(edited.book);
+ const read=(book,time)=>appExperienceView({...scope,active:true,historical:true,cutoff:Date.parse(time),space:mealMemoryMaterials(book)});
+ assert.match(read(first.book,day+'T10:30:00Z').shared[0].text,/餐桌原文/);
+ assert.deepEqual(read(normalized,day+'T10:30:00Z').shared,[]);
+ const [projected]=read(normalized,day+'T11:30:00Z').shared;
+ assert.match(projected.text,/餐桌的新文字/);
+ assert.equal(projected.provenance.occurredAt,day+'T10:00:00Z');
+ assert.equal(projected.provenance.recordedAt,day+'T11:00:00Z');
+});
+
+test('cognitive recall rechecks provenance scope and keeps plans separate from speech and interpretations',()=>{
+ const scope={roleId:'r',maskId:'m',branchId:'memory'},when='2026-12-31T16:00:00Z',time='2026-12-31T10:00:00Z';
+ const hub=CognitiveCore.enableForChat({},scope);
+ const make=(id,evidenceKind,text,other={})=>({
+  id,time,text,kind:evidenceKind==='recorded-plan'?'plan':'reported',
+  provenance:{id,scope,source:'room-plan',occurredAt:time,recordedAt:time,visibility:'shared',evidenceKind,...other},
+ });
+ const memory=[
+  make('valid','recorded-plan','蓝鲸 读书会计划'),
+  make('voice','recorded-conversation','蓝鲸 读书会发言'),
+  make('interpretation','interpretation','蓝鲸 读书会的解读'),
+  make('foreign','recorded-plan','蓝鲸 另一分支的秘密',{scope:{...scope,branchId:'other'}}),
+  make('future','recorded-plan','蓝鲸 明天才投递',{recordedAt:'2027-01-01T00:00:00Z'}),
+  make('bad-time','recorded-plan','蓝鲸 无法确定何时发布',{recordedAt:'invalid'}),
+ ];
+ const prepare=rows=>CognitiveCore.replayContext(hub,scope,'蓝鲸 读书会',when,{memory:rows});
+ for(const [row,claimType] of [[memory[0],'recorded-plan'],[memory[1],'recorded-speech'],[memory[2],'interpretation']]){
+  const card=prepare([row,...memory.slice(3)]).memory[0];
+  assert.equal(card.text,row.text);
+  assert.equal(card.provenance.claimType,claimType);
+  assert.equal(card.provenance.scope,undefined);
+ }
+ const live=CognitiveCore.prepareApp(hub,scope,'蓝鲸 读书会',when,undefined,{memory:memory.slice(0,1).concat(memory.slice(3,5))});
+ assert.doesNotMatch(JSON.stringify(live.context),/另一分支的秘密|明天才投递/);
+});
 
 test('couple voicemail and edited captions respect the original record and replay cutoff',()=>{
  const opened='2026-12-30T09:00:00Z',published='2026-12-30T10:00:00Z',edited='2026-12-30T12:00:00Z';

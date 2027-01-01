@@ -36,7 +36,8 @@ export function normalizeMeal(value={}){
  return {photo:imageOK(a.photo)?a.photo:'',food:typeof a.food==='string'?a.food.trim().slice(0,80):'',caption:typeof a.caption==='string'?a.caption.trim().slice(0,300):'',imagePrompt:typeof a.imagePrompt==='string'?a.imagePrompt.trim().slice(0,800):'',imageError:typeof a.imageError==='string'?a.imageError.slice(0,180):'',
  aspect:n(a.aspect,1,.2,5),contourEngine:['u2netp','graphcut','manual'].includes(a.contourEngine)?a.contourEngine:'',contour:JSON.stringify(a.contour)===JSON.stringify(fallbackContour())?[]:normalizeContour(a.contour),cutout:a.cutout!==false,
  line:choice(a.line,mealLines.map(x=>x[0]),'sticker'),lineColor:/^#[0-9a-f]{6}$/i.test(a.lineColor)?a.lineColor:'#ffffff',
- source:choice(a.source,['user','role-text','role-image'],'user'),time:typeof a.time==='string'?a.time.slice(0,40):''};
+ source:choice(a.source,['user','role-text','role-image'],'user'),time:typeof a.time==='string'?a.time.slice(0,40):'',
+ ...(typeof a.contentUpdatedAt==='string'&&a.contentUpdatedAt?{contentUpdatedAt:a.contentUpdatedAt.slice(0,40)}:{})};
 }
 export function normalizeMealImpression(raw,actor){
  const kind=raw?.kind,food=typeof raw?.food==='string'?raw.food.trim().slice(0,80):'',detail=typeof raw?.detail==='string'?raw.detail.trim().slice(0,240):'';
@@ -111,7 +112,13 @@ export function putMeal(value,{day,actor,meal='other',entry,today,now,recordKey}
  const book=normalizeMealBook(value),base=mealKey(day,actor,meal);let key;
  if(recordKey){if(!keyOK(recordKey)||!book.records[recordKey]||!(recordKey===base||recordKey.startsWith(base+'|')))throw Error('原分享不存在');key=recordKey}
  else{const token=String(now||'').replace(/[^0-9]/g,'').slice(0,20)||'share';let suffix=0;do{key=mealKey(day,actor,meal,token+'-'+suffix++)}while(book.records[key])}
- const r=normalizeMeal({...entry,time:recordKey?book.records[key].time:now});
+ const previous=recordKey?book.records[key]:null;
+ const r=normalizeMeal({...entry,time:previous?.time??now,contentUpdatedAt:undefined});
+ if(previous){
+  const changed=previous.caption!==r.caption||previous.food!==r.food||Boolean(previous.photo)!==Boolean(r.photo);
+  if(changed&&now)r.contentUpdatedAt=now;
+  else if(previous.contentUpdatedAt)r.contentUpdatedAt=previous.contentUpdatedAt;
+ }
  if(actor==='user'&&!r.photo)throw Error('请选择一张餐桌照片');
  if(actor==='assistant'&&!r.caption&&!r.photo)throw Error('角色还没有可分享的内容');
  r.source=actor==='user'?'user':r.photo?'role-image':'role-text';book.records[key]=r;
@@ -279,7 +286,7 @@ export function mealMemoryMaterials(value){
   if(!caption&&!photo)return [];
   const [day,actor,meal]=id.split('|'),name=meals.find(([key])=>key===meal)?.[1]||meal,self=actor==='assistant';
   const statement=(self?'本人分享':'对方分享')+'标记为 '+day+' 的'+name+(photo?'照片':'文字')+(r.food?'，餐食：'+String(r.food).slice(0,80):'')+(caption?'，留言：'+caption:'');
-  return [{id:'couple-meal:'+id,text:statement,basis:self?'本人当时的餐桌自述，不等于长期偏好或实际正在用餐':'对方在这个情侣空间分享的内容；未从照片推断食物、行为或偏好',kind:'subjective',time:r.time}];
+  return [{id:'couple-meal:'+id,text:statement,basis:self?'本人当时的餐桌自述，不等于长期偏好或实际正在用餐':'对方在这个情侣空间分享的内容；未从照片推断食物、行为或偏好',kind:'subjective',time:r.time,editedAt:r.contentUpdatedAt}];
  }),...mealImpressionMaterials(value)];
 }
 export function mealChatContext(value,day){

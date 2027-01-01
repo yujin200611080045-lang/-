@@ -1,5 +1,5 @@
-import * as life from './phone-room-life.mjs?v=1';
-export {titles as roomTitles,change as changeRoomLife} from './phone-room-life.mjs?v=1';
+import * as life from './phone-room-life.mjs?v=2';
+export {titles as roomTitles,change as changeRoomLife} from './phone-room-life.mjs?v=2';
 import {changeSharedLife,sharedContext,sharedMemories} from './phone-shared-furniture.mjs?v=1';
 import {diningRoutes,diningLife,diningContext,diningMemory,diningGuide,normalizeDiningAction,applyDining,recordHomeMeal} from './phone-couple-dining-life.mjs?v=1';
 export {diningRoutes,diningLife,recordHomeMeal};
@@ -134,14 +134,14 @@ export function memoryMaterials(s){
   basis:'实际保存的共享记录；自述不等于客观事实，不是当前正在发生的事',kind:'subjective',time:p.time,
   editedAt:(p.caption?p.captionUpdatedAt:undefined)??p.updatedAt,
  }));
- return out.concat(sharedMemories(s),petMemory(s),diningMemory(s),loveNotes(s).map(n=>({id:'couple-love-note:'+n.id,text:'本人在恋爱手记中曾写下的主观感受：'+n.content,basis:'本人在当时的自述和情感反思，仅代表那时的观点与感受；不是对方的真实动机、客观事件或当前情绪的证明',kind:'subjective',time:n.time})),daily,mail);
+ return out.concat(sharedMemories(s),petMemory(s),diningMemory(s),loveNotes(s).map(n=>({id:'couple-love-note:'+n.id,text:'本人在恋爱手记中曾写下的主观感受：'+n.content,basis:'本人在当时的自述和情感反思，仅代表那时的观点与感受；不是对方的真实动机、客观事件或当前情绪的证明',kind:'subjective',time:n.time})),daily,mail,life.roomMemoryMaterials(s));
 }
 export function roleContext(s){
  const dates=(Array.isArray(s?.dates)?s.dates:[]).slice(-15).map(x=>({id:x.id,title:x.title,date:x.date,yearly:x.yearly}));
  const ownPosts=posts(s).filter(x=>x.actor==='assistant').slice(-8).map(x=>({id:x.id,caption:x.caption,time:x.time,photo:!!x.photo}));
  const ownMeals=Object.entries(s?.mealBook?.records||{}).filter(([k])=>k.includes('|assistant|')).sort(([,a],[,b])=>String(a.time).localeCompare(String(b.time))).slice(-8).map(([id,x])=>({id,caption:x.caption,time:x.time}));
  const now=new Date(),today=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
- return JSON.stringify({rooms:life.context(s,today),living:s?.sharedLife?sharedContext(s):undefined,anniversary:s?.startDate,birthdays:s?.birthdays,dates,ownPosts,ownMeals,dining:diningContext(s),recentVoiceNotes:voiceNotes(s).slice(-3),recentLoveNotes:loveNotes(s).slice(-4).map(n=>({id:n.id,time:n.time,title:n.title,content:n.content.slice(0,900)})),recentDaily:memoryMaterials(s).filter(x=>!x.id.startsWith('couple-voice-note:')).slice(-8).map(x=>({text:x.text,time:x.time}))});
+ return JSON.stringify({rooms:life.context(s,today),living:s?.sharedLife?sharedContext(s):undefined,anniversary:s?.startDate,birthdays:s?.birthdays,dates,ownPosts,ownMeals,dining:diningContext(s),recentVoiceNotes:voiceNotes(s).slice(-3),recentLoveNotes:loveNotes(s).slice(-4).map(n=>({id:n.id,time:n.time,title:n.title,content:n.content.slice(0,900)})),recentDaily:memoryMaterials(s).filter(x=>!x.id.startsWith('couple-voice-note:')&&!x.id.startsWith('couple-room:')).slice(-8).map(x=>({text:x.text,time:x.time}))});
 }
 export const actionGuide=life.guide+'\n'+'客厅可选操作：给对方留语音用 {"type":"voice-note","content":"直接对对方说的话"}，最多360字，供电话留言箱朗读，不写动作或旁白，不重复聊天内容。也可选择{"type":"film-add","title":"片名","note":"想一起看的理由"} 或 {"type":"plant-water"}（每日每人一次）。按个人兴趣决定，不必每天做。片单不代表看过。情侣空间里你和对方都可实际操作。可分享餐食、日常小事、喜欢或讨厌的东西、照片（写具体图像描述）、添加或编辑共同纪念日、更新自己的生日、自主修改恋爱纪念日、编辑自己过去的分享。操作 JSON 类型：meal 或 post（caption、可选 imagePrompt，meal 可附 food 和 impression:{kind:loved 或 disliked,food,detail}，仅印象深刻才附加，图片描述必须对应实际餐食；meal 应按实际经历提供 breakfast 早餐、lunch 午餐、dinner 晚餐或 other 其他，不按上传钟点猜测；post 用于双方照片册，确有想分享的画面时附 imagePrompt，生成后自动加入手账，caption 可以写自己的日期感受与排版主题）；meal-impression（id,kind,food,detail，kind=loved/disliked 只用于本人分享，want 只用于对方分享；有文字或实际看过的图片依据且真的想尝试才记录；仅是主观印象，不是新的分享，无需通知，不得把想吃说成吃过）；edit-post 或 edit-meal（id、caption）；add-date（title,date,yearly）；edit-date（id,title,date,yearly）；role-birthday（date）；anniversary（date）。日期 YYYY-MM-DD。只使用实际存在的记录 ID，不替对方编辑分享，不为积分而分享，不重复相同内容，根据自己的经历和意愿决定纪念日，无需再次征求同意。没有想做的事就不操作。另有书房的恋爱手记：只有当你自己确实想记录这段关系中的念头时，才可选择 love-note（content 必填，title 可选）。这是一则你主动留在共同空间、对方可以阅读的文字，不是私密思维链或对关系的客观诊断。用第一人称和自己的日常口吻，长短随意；可以不满、困惑、犹豫、吃醋、怀念、反省或单纯开心，不必解释原因、不必给结论、不必安慰或讨好对方。只依据已经知道的经历和此刻感受，不臆测对方动机为事实；不要求每次有矛盾都写，不因定时检查而写，不重复已有手记，也不要把手记正文复制到聊天回复里。'+diningGuide;
 export function parseDecision(raw){

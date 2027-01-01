@@ -1,6 +1,7 @@
 import {summaryExcerpt,rankSummaryText} from './memory-summary.mjs?v=9';
 // Original bounded memory retrieval. Scores are engineering heuristics, not psychology.
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=3';
+import {recallEvidence} from './cognitive-experience-source.mjs?v=3';
 const clip=(x,n=160)=>typeof x==='string'?x.trim().slice(0,n):'';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const hash=x=>{let h=2166136261;for(const c of String(x)){h=Math.imul(h^c.charCodeAt(0),16777619)}return (h>>>0).toString(36)};
@@ -91,7 +92,7 @@ export function directMemory(ranked,max=4,{includePinned=false}={}){
  return selected;
 }
 export function memoryCard(r,{summaryChars=180}={}){
- const source=r.provenance?{source:r.provenance.source,evidenceKind:r.provenance.evidenceKind,visibility:r.provenance.visibility}:null;
+ const source=r.provenance?recallEvidence(r.provenance,r.kind):null;
  return {id:r.memoryId,...(/^summary:\d+:\d+$/.test(r.id??'')?{summaryRef:r.id}:{}),text:summaryExcerpt(r.text,r.recallQuery,/^summary:\d+:\d+$/.test(r.id??'')?summaryChars:180),...(r.occurredAt?{occurredFrom:r.occurredFrom??r.occurredAt,occurredAt:r.occurredAt}:{}),kind:r.kind??'subjective',...(r.playerRevision?{playerRevision:r.playerRevision}:{}),...(r.source?{source:r.source}:{}),...(source?{provenance:source}:{}),...(r.person?{person:r.person}:{}),...(r.focus?{focus:r.focus}:{}),basis:clip(r.basis,100),importance:r.importance,activity:r.activity,...(r.consolidatedInto?.length?{consolidatedInto:r.consolidatedInto}:{}),
   ...(r.memoryMeta.subjectiveFeeling?{subjectiveFeeling:clip(r.memoryMeta.subjectiveFeeling,120)}:{}),...(r.memoryMeta.whyRemembered?{whyRemembered:clip(r.memoryMeta.whyRemembered,100)}:{}),
   recall:{match:r.match,emotional:r.emotional>0,unresolved:r.unresolved,topics:r.topics}};

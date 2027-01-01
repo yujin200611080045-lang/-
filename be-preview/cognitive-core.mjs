@@ -1,4 +1,4 @@
-import {eventExperienceSource} from './cognitive-experience-source.mjs?v=2';
+import {eventExperienceSource,readableExperienceSource} from './cognitive-experience-source.mjs?v=3';
 import {cognition as n3Protocol} from './online-n3.mjs?v=5';
 import {normalizeRoleSchedule} from './role-schedule.mjs?v=2';
 import {offstageTags,offstageQualities,validOffstageKind,offstageLifeUpdate,directorEntry,directorRecords,dueDirector,directorResolution} from './offstage-data.mjs?v=3';
@@ -15,7 +15,7 @@ import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-
 import {buildPersonaIndex,personaApplicability,personaSituationEvidence,unverifiedPersonaCue} from './cognitive-persona-index.mjs?v=7';
 import {sourceUnit,roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=14';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
-import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey,normalizeMemoryUses,verifyMemoryUses} from './cognitive-memory.mjs?v=19';
+import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey,normalizeMemoryUses,verifyMemoryUses} from './cognitive-memory.mjs?v=20';
 import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.mjs?v=5';
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=5';
 import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallBehaviorHabits,habitRecallCandidate} from './cognitive-habits.mjs?v=7';
@@ -761,7 +761,7 @@ export function recallLiveBeliefs(rows,query,contextQuery='',max=5){
  });
 }
 export const CognitiveContextBuilder={
- build(branch,query,when,{persona,relationship,initialRelationship,memory=[],budgetProfile,clock,offlineElapsedMinutes,memoryIndexScope,recallSituations,liveReply=false,allowEcho=false,attentionCue='',originalChat}={}){
+ build(branch,query,when,{persona,relationship,initialRelationship,memory=[],budgetProfile,clock,offlineElapsedMinutes,memoryIndexScope,recallSituations,liveReply=false,allowEcho=false,attentionCue='',originalChat,experienceScope,strictExperienceCutoff=false}={}){
   const {state}=branch;
   const initialSetting=text(initialRelationship,500),confirmed=state.relationshipSnapshot?.confirmed;
   const currentIdentity=confirmed;
@@ -778,7 +778,13 @@ export const CognitiveContextBuilder={
   
   const archive=archivedMemory(branch,when,{includeConsolidated:true});
   const archivedIds=new Set(archive.map(row=>row.eventId));
-  const appRecords=memory.filter(row=>row.provenance?.source!=='homestead'||!archivedIds.has(row.provenance.id)||events.get(row.provenance.id)?.source!=='homestead');
+  const cutoff=Date.parse(when);
+  const appRecords=memory.filter(row=>{
+   const provenance=row.provenance;
+   if(!provenance)return true;
+   if(experienceScope&&!readableExperienceSource(provenance,experienceScope,cutoff,{historical:strictExperienceCutoff}))return false;
+   return provenance.source!=='homestead'||!archivedIds.has(provenance.id)||events.get(provenance.id)?.source!=='homestead';
+  });
   const covered=new Set(archive.flatMap(row=>row.sourceIds??[]));
   const pool=[...appRecords,...archive,...state.memory.filter(row=>!archivedIds.has(row.eventId)&&!covered.has(row.eventId))].filter(row=>row.kind!=='unknown'&&text(row.text));
   const situations=recentSituations(branch,when,events);
@@ -2250,7 +2256,7 @@ export const CognitiveCore={
   const privateChat=materials?.liveReply&&!materials.appAccess;
   const attention=privateChat?independentAttention(foundation,branch.state.personalLife,when,query):{};
   const focus=privateChat?conversationFocus(branch,query,materials.persona,attention,when,{includeUnverified:materials.protocolVariant==='N3-v1'}):{};
-  const context=CognitiveContextBuilder.build(branch,query,when,{...materials,allowEcho:privateChat,memoryIndexScope:'cognition:'+scopeKey(scope),attentionCue:focus.recall});
+  const context=CognitiveContextBuilder.build(branch,query,when,{...materials,allowEcho:privateChat,memoryIndexScope:'cognition:'+scopeKey(scope),attentionCue:focus.recall,experienceScope:scope,strictExperienceCutoff:materials?.historicalReplay||Number.isInteger(index)});
   context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=materials?.liveReply?livePhoneSocialContext(branch,query,when,context.liveRecallCue):phoneSocialContext(branch,query,4,when);delete context.liveRecallCue;context.networkSeedAllowed=!(branch.state.socialNetwork?.edges??[]).some(e=>e.kind==='configured');if(foundation.status==='ready')context.roleFoundation=compactRoleFoundation(foundation);
   if(Object.keys(attention).length)context.independentAttention=attention;
   const aesthetic=scopedLife(hub,scope,when);if(aesthetic)context.aesthetic=aesthetic;
@@ -2263,7 +2269,7 @@ export const CognitiveCore={
   return {...selected,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n'+affectContinuityRule+'\n'+affectRegulationRule+'\n'+(context.clock?lifeTimeContinuityRule+'\n':'')+ (context.intervalAffectTrace?.length?intervalAffectRule+'\n':'')+(context.clock?anticipationRule+'\n':'')+(contactInterval(context.clock)?'当前消息间隔按时钟中的实际消息间隔理解；结合 recentSituations、unresolved、personalLife 与角色自身需求判断其意义，不能将未联系的时间直接等同等待或情绪变化。\n':'')+'他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束；动机强度并非行动优先级，未完成事项仅在当前相关时进入交流，不因存在就反复提醒或重启话题。\n'+contextNotes.map(([,note])=>note).join('')+'\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
  },
  replayContext(hub,scope,query,when,materials){
-  const branch=projectSettingEvidence(StateStore.read(hub,scope),materials?.settingSources,when),context=CognitiveContextBuilder.build(branch,query,when,{...materials,memoryIndexScope:'cognition:'+scopeKey(scope)});const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when,materials?.foundationBooks);context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=phoneSocialContext(branch,query,4,when);if(foundation.status==='ready'){context.roleFoundation=compactRoleFoundation(foundation);context.ownership=scopeDescription(scope)}const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)context.aesthetic=aesthetic;return context;
+  const branch=projectSettingEvidence(StateStore.read(hub,scope),materials?.settingSources,when),context=CognitiveContextBuilder.build(branch,query,when,{...materials,memoryIndexScope:'cognition:'+scopeKey(scope),experienceScope:scope,strictExperienceCutoff:true});const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when,materials?.foundationBooks);context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=phoneSocialContext(branch,query,4,when);if(foundation.status==='ready'){context.roleFoundation=compactRoleFoundation(foundation);context.ownership=scopeDescription(scope)}const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)context.aesthetic=aesthetic;return context;
  },
  offlineContext(hub,scope,query,when,materials,{historical=false,chapterId,sceneChapterIds=[],sceneElapsedMinutes=0,sceneElapsedByChapter={}}={}){
   const sceneMaterials=branch=>{

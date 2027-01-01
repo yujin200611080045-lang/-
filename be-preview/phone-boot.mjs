@@ -20,10 +20,10 @@ import {createSnapshotPacker} from './phone-save-pack.mjs?v=4';
 import * as chatRepeat from './chat-repeat-guard.mjs?v=4';
 import {createImageService,installMealImageBridge} from './phone-image-api.mjs?v=4';
 import {createVideoService,downloadPetVideoInApp} from './phone-video-api.mjs?v=18';
-import * as coupleMeals from './phone-couple-meals.mjs?v=25';
+import * as coupleMeals from './phone-couple-meals.mjs?v=26';
 import * as couplePets from './phone-couple-pets.mjs?v=7';
 import * as petFrameFit from './phone-pet-frame-fit.mjs?v=1';
-import * as coupleSpace from './phone-couple-space.mjs?v=17';
+import * as coupleSpace from './phone-couple-space.mjs?v=18';
 import * as peaceApple from './phone-peace-apple.mjs?v=2';
 import * as floatingProfile from './phone-floating-profile.mjs?v=2';
 import * as terrarium from './phone-terrarium.mjs?v=1';
@@ -31,7 +31,7 @@ import * as snowflake from './phone-snowflake.mjs?v=1';
 
 import * as socialCognition from './phone-social-cognition.mjs?v=3';
 import {startSocialNotices} from './phone-social-notices.mjs?v=4';
-import * as offline from './phone-offline.mjs?v=75';
+import * as offline from './phone-offline.mjs?v=76';
 import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
 import {applyPageLayout} from './phone-page-layout.mjs?v=5';
 import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cognitive-behavior.mjs?v=24';
@@ -41,7 +41,7 @@ import * as roleLife from './role-life.mjs?v=3';
 import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport} from './cognitive-export.mjs?v=9';
 import * as memorySummary from './memory-summary.mjs?v=13';
 import {initializationMessages} from './cognitive-initialization.mjs?v=10';
-import {CognitiveCore,acknowledgementCue,sharingInvitation,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=205';
+import {CognitiveCore,acknowledgementCue,sharingInvitation,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=206';
 import * as chatContrast from './chat-contrast.mjs?v=17';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
@@ -55,7 +55,7 @@ import { cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } fro
 
 import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=728';
 
-import * as offstage from './phone-offstage.mjs?v=47';
+import * as offstage from './phone-offstage.mjs?v=48';
 import * as rolePhone from './phone-role-device.mjs?v=14';
 import * as loveCommission from './phone-love-commission.mjs?v=6';
 import * as linkedAccounts from './phone-linked-accounts.mjs?v=3';
@@ -91,7 +91,7 @@ function lazyApp(load,install){let job;return ()=>job??=(load().then(install).ca
 window.__beLoadImageSettings=lazyApp(()=>import('./phone-image-settings.mjs?v=3'),m=>window.__beMountImageSettings=m.mountImageSettings);
 window.__beLoadVideoSettings=lazyApp(()=>import('./phone-video-settings.mjs?v=12'),m=>window.__beMountVideoSettings=m.mountVideoSettings);
 window.__beLoadPetUI=lazyApp(()=>import('./phone-couple-pet-ui.mjs?v=26'),m=>window.__beCouplePets.mountPets=m.mountPets);
-window.__beLoadCognitiveHub=lazyApp(()=>import('./cognitive-hub.mjs?v=133'),m=>window.__beCognitive.mountCognitiveHub=m.mountCognitiveHub);
+window.__beLoadCognitiveHub=lazyApp(()=>import('./cognitive-hub.mjs?v=134'),m=>window.__beCognitive.mountCognitiveHub=m.mountCognitiveHub);
 window.__beLoadProfilePage=lazyApp(()=>import('./phone-profile-page.mjs?v=1'),m=>window.__beMountProfilePage=m.mountProfilePage);
 window.__beLoadChatSettings=lazyApp(()=>import('./phone-chat-settings-page.mjs?v=2'),m=>window.__beMountChatSettings=m.mountChatSettings);
 window.__beLoadSettingsPage=lazyApp(()=>import('./phone-settings-page.mjs?v=1'),m=>window.__beMountSettingsPage=m.mountSettingsPage);
@@ -503,7 +503,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=989',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=990',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);

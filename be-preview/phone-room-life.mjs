@@ -70,6 +70,52 @@ export function change(s,a,{actor='user',id,time,day,random=Math.random}){
  return null;
 }
 
+const archiveRooms={
+ letters:['信件','room-letter'],plans:['共同计划','room-plan'],
+ books:['共同书架','room-note'],works:['专属创作','room-note'],
+ travel:['旅行墙','room-note'],album:['纪念册','room-note'],
+ growth:['成长记录','room-note'],capsules:['惊喜券','room-capsule'],
+};
+export function roomMemoryMaterials(s){
+ if(s?.status!=='active')return [];
+ const rows=records(s);
+ return rows.flatMap(row=>{
+  const definition=Object.hasOwn(archiveRooms,row.room)?archiveRooms[row.room]:null;
+  const created=Date.parse(row.time);
+  if(!definition||!Number.isFinite(created)||!['assistant','user'].includes(row.actor))return [];
+  let released=created;
+  if(row.room==='letters'&&row.date){
+   if(!date(row.date))return [];
+   // The letter box opens by the device's calendar day, like the room UI.
+   released=Math.max(created,Date.parse(row.date+'T00:00:00'));
+  }
+  if(row.room==='capsules'){
+   const drawn=Date.parse(row.drawn);
+   if(!(drawn>=created))return [];
+   released=drawn;
+  }
+  const [label,source]=definition,author=row.actor==='assistant'?'我':'对方';
+  const title=txt(row.title,80),body=txt(row.content,900);
+  const excerpt=row.room==='books'?txt(row.excerpt,450):'';
+  if(!title&&!body&&!excerpt)return [];
+  const content=[title,body,excerpt&&'已分享摘录：'+excerpt].filter(Boolean).join('\n');
+  const plan=row.room==='plans';
+  const result=[{
+   id:'couple-room:'+source+':'+row.id,source,
+   text:author+'在'+label+'留下的记录'+(plan?'（计划）':'')+'：'+content,
+   kind:plan?'plan':'reported',time:row.time,recordedAt:new Date(released).toISOString(),
+   basis:plan?'共同计划的原文；计划内容本身不证明已经发生。':'当前共同空间内可见的原文，不证明对方已读或文字陈述属实。',
+  }];
+  const markedDone=Date.parse(row.done);
+  if(plan&&markedDone>=released)result.push({
+   id:'couple-room:room-plan-status:'+row.id,source:'room-plan-status',
+   text:'共同计划已被标为完成：'+(title||txt(body,160)),
+   kind:'reported',time:row.done,basis:'记录了计划的完成标记；未凭此推断执行细节或谁参与。',
+  });
+  return result;
+ });
+}
+
 // Only completed, dated experiences are eligible. No unreleased letters or plans.
 export function memories(s,day){
  const pool=[...records(s).filter(x=>['album','travel','growth'].includes(x.room)).map(x=>({title:x.title||x.content,date:x.date})),

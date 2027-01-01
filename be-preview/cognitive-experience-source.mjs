@@ -17,7 +17,23 @@ export function readableExperienceSource(provenance,scope,cutoff,{historical=fal
  if(scope&&(owner.roleId!==scope.roleId||owner.maskId!==scope.maskId||owner.branchId!==scope.branchId))return false;
  if(sharedOnly&&provenance.visibility!=='shared')return false;
  const occurred=Date.parse(provenance.occurredAt),recorded=Date.parse(provenance.recordedAt);
+ if(historical&&provenance.recordedAt&&!Number.isFinite(recorded))return false;
  return (Number.isFinite(occurred)?occurred<=cutoff:!historical)&&(!Number.isFinite(recorded)||recorded<=cutoff);
+}
+
+const claimTypes={
+ 'recorded-conversation':'recorded-speech','published-voice-note':'recorded-speech',
+ 'published-post':'reported-statement','published-answer':'reported-statement',
+ 'published-letter':'reported-statement','shared-room-record':'reported-statement',
+ 'revealed-ticket':'recorded-offer','recorded-plan':'recorded-plan','status-mark':'status-mark',
+ 'interpretation':'interpretation','stored-role-record':'reported-record',
+ 'role-experience':'first-person-account','private-draft':'draft','observed':'observation',
+};
+export function recallEvidence(provenance,kind){
+ const {source,evidenceKind,visibility}=provenance;
+ const claimType=Object.hasOwn(claimTypes,evidenceKind)?claimTypes[evidenceKind]:
+  kind==='plan'?'recorded-plan':kind==='reported'||kind==='subjective'?'reported-record':'saved-record';
+ return {source,evidenceKind,visibility,claimType};
 }
 
 export function eventExperienceSource(event,scope,recordedAt=new Date().toISOString()){

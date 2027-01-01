@@ -131,3 +131,11 @@ New messages have stable IDs; older append-only transcripts are read by group an
 The active couple space exposes saved role voicemail through the shared experience source, using the original text and note ID. It is recorded speech available for relevant recall, with no listening assumption, automatic topic opener, or extra model call. Room context keeps its existing recent voicemail field and avoids listing those notes again as daily posts.
 
 Daily photo posts preserve publication time and the current caption version time. Historical recall excludes a revised caption before it became available. Adding the photo itself does not hide a caption already recorded. Existing posts without a separate caption timestamp use their saved update time for recall, without inventing or overwriting prior caption versions.
+
+## V990 · N3 2.0 stages 3.1 and 3.2, shared room records and recall boundaries
+
+Use saved room records for delivered letters, drawn tickets, shared reading excerpts, work notes, travel, albums, growth and plans. Letter visibility follows the same local calendar as the letter box. An undrawn ticket stays outside the shared timeline. Plan text and a saved completion mark are separate entries. The mark does not establish how the plan was carried out. Simulated game opponents and private apps are outside this projection. Existing room prompt fields remain authoritative in the room itself.
+
+The shared table tracks when the current caption, food label or attachment-presence state was recorded. The recall cutoff honors that revision time; unchanged decorative edits retain the recorded content time. Earlier text is unavailable when its source only retained the latest version.
+
+Cognitive recall rechecks incoming source scope and timestamps at context assembly, including historical replay, while legacy memory without a source envelope remains readable. Memory cards expose an evidence category for recorded plans, status marks, speech, published statements and interpretations. A source category indicates the nature of the evidence without assigning a confidence score or proving the statement true. This is the first 3.2 batch; full knowledge updates, correction and conflict handling remain later work.
