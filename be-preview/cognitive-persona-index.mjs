@@ -9,10 +9,11 @@ const relationshipNames=new Map([
  ['a stranger','陌生人'],['a close friend','亲近的朋友'],['an ordinary friend','普通朋友'],
 ]);
 const durationPhrase=/(?:正式交往|交往|恋爱|确立恋爱关系|成为伴侣|确立伴侣关系)(?:已满|满|至少)\s*(?:[0-9]+|[一二两三四五六七八九十]+)\s*(?:天|周)(?:后|时|以上)?/u;
-const isSceneCondition=value=>{
+const naturalConditionCue=/(?:^|[，。；：,!\s])(?:[他她我](?:只|总|还)?\s*)?(?:一[^，。；\n]{1,28}(?:就|便)|每逢|每当|只要|等到|要是|只会在|只有在|真(?:的)?成了恋人|熟起来以后)|\b(?:whenever|as long as|once)\b/iu;
+export function hasPersonaCondition(value){
  const opening=value.split(/[，,]/u,1)[0];
- return conditionCue.test(value)||explicitConditionLead.test(value)||socialScene.test(opening)||namedRelation.test(opening)||durationPhrase.test(opening);
-};
+ return conditionCue.test(value)||naturalConditionCue.test(value)||explicitConditionLead.test(value)||socialScene.test(opening)||namedRelation.test(opening)||durationPhrase.test(opening);
+}
 const exampleCue=/例句|示例|对话范例|台词样例|examples?|sample dialogue/iu;
 const conditionCue=/如果|假如|除非|只有|只在|仅在|仅限|仅当|前提|[^，。\n]{1,20}的时候|(?:在|面对|遇到|和)[^，。\n]{1,20}(?:时|的情况下)|(?:确认关系|确立关系|确立恋爱关系|确认恋爱关系|确立伴侣关系|成为恋人|成为伴侣|相识|熟悉|交往|表白|告白|结婚|订婚|热恋|同居|分手|分开|争吵|冷战)(?:前|后|初期|阶段)|(?:关系|恋爱|交往)阶段|初识|暧昧期|婚后|\b(?:if|unless|once|when|only|after|before|until|provided)\b/iu;
 const temporaryCue=/^(?:当前(?:状态|心情|处境)?|近期(?:状态|心情)?|暂时|此刻|今天|这几天|current(?: state)?|currently|today|temporary)(?:$|[\s：:]|在|感到|很|正)/iu;
@@ -36,6 +37,11 @@ function indexSource(source){
   offset+=raw.length;
   const line=raw.trim();
   if(!line){scopeLine=null;lastEntry=null;continue}
+  const qualifier=/^(?:[-–—*]\s*)?(?:但仅|但是只|但需要|仍须|还须|必须|只在|前提|仅限|只限|此处仅|否则|仅当|只有|only\b|unless\b|provided\b)/iu.test(line);
+  if(qualifier&&lastEntry){
+   if(lastEntry.kind!=='example')lastEntry.kind='conditional';
+   lastEntry.conditions.push(line);
+  }
   const heading=headingFor(line);
   if(heading){
    while(sections.length&&sections.at(-1).depth>=heading.depth)sections.pop();
@@ -44,22 +50,17 @@ function indexSource(source){
    lastEntry=null;
    continue;
   }
-  const qualifier=/^(?:[-–—*]\s*)?(?:但仅|但是只|但需要|仍须|还须|必须|只在|前提|仅限|只限|此处仅|否则|仅当|只有|only\b|unless\b|provided\b)/iu.test(line);
-  if(qualifier&&lastEntry){
-   if(lastEntry.kind!=='example')lastEntry.kind='conditional';
-   lastEntry.conditions.push(line);
-  }
   const labels=sections.map(row=>row.label);
-  const conditions=sections.filter(row=>isSceneCondition(row.label)).map(row=>row.quote);
+  const conditions=sections.filter(row=>hasPersonaCondition(row.label)).map(row=>row.quote);
   if(scopeLine)conditions.push(scopeLine);
-  if(isSceneCondition(line))conditions.push(line);
+  if(hasPersonaCondition(line))conditions.push(line);
   const kind=source.kind==='language'||[...labels,line].some(value=>exampleCue.test(value))?'example':
    conditions.length?'conditional':
    [...labels,line].some(value=>temporaryCue.test(value.replace(/^[-*]\s*/u,'')))?'temporary':
    labels.some(value=>stableHeading.test(value))?'stable':'description';
   lastEntry={sourceId:source.id,kind,line:index+1,start,end:offset,text:line,headings:labels,conditions:[...new Set(conditions)]};
   rows.push(lastEntry);
-  if(isSceneCondition(line)&&/(?:[：:,，]|面前|时|以后|之后|后|前)$/u.test(line))scopeLine=line;
+  if(hasPersonaCondition(line)&&/(?:[：:,，]|面前|时|以后|之后|后|前)$/u.test(line))scopeLine=line;
  }
  return rows;
 }
@@ -76,7 +77,7 @@ export function buildPersonaIndex({persona='',language='',books=[]}={}){
 // Only exact author-written gates supported by the existing relationship
 // evidence are resolved here. Extra clauses never inherit a positive match.
 const relationshipGates=[
- {stage:'恋人',pattern:/^(?:确立恋爱关系后|确认恋爱关系后|正式交往后|成为恋人后|恋爱后|after becoming a couple)$/iu},
+ {stage:'恋人',pattern:/^(?:确立恋爱关系后|确认恋爱关系后|正式交往后|成为恋人后|恋爱后|真(?:的)?成了恋人(?:以后|之后|后)|成了恋人(?:以后|之后|后)|after becoming a couple)$/iu},
  {stage:'伴侣',pattern:/^(?:成为伴侣后|确立伴侣关系后|after becoming partners)$/iu},
  {stage:'已分开',pattern:/^(?:分手后|正式分开后|after breaking up)$/iu},
 ];
@@ -182,7 +183,8 @@ function durationGate(label){
 
 function parseGate(label){
  const duration=durationGate(label);
- if(duration)return duration; const relationship=relationshipGates.find(gate=>gate.pattern.test(label));
+ if(duration)return duration;
+ const relationship=relationshipGates.find(gate=>gate.pattern.test(label));
  if(relationship)return {type:'relationship',value:relationship.stage};
  const named=label.match(namedRelation);
  if(named)return {type:'relationship',value:named[1]};
@@ -198,9 +200,13 @@ function parseGate(label){
 
 function parseConditions(condition){
  const header=headingFor(condition)?.label;
- const inline=condition.match(/^(?:如果|当)?([^，,:：]{1,80})[，,](.*)$/u);
- if(!header&&inline&&(isSceneCondition(inline[2])||/^(?:只有|仍需|还需|还须|还要|必须|同时|除非|否则)/u.test(inline[2].trim())))return null;
- const label=(header??inline?.[1]??condition).trim().replace(/^(?:如果|当)/u,'');
+ const inline=condition.match(/^([^，,:：]{1,80})[，,](.*)$/u);
+ if(!header&&inline&&(hasPersonaCondition(inline[2])||/^(?:只有|仍需|还需|还须|还要|必须|同时|除非|否则)/u.test(inline[2].trim())))return null;
+ const label=(header??inline?.[1]??condition).trim().replace(/^(?:如果|当|只要)/u,'');
+ // An explicit ongoing activity can be verified now. An onset such as
+ // “一开始排练就……” remains unresolved because active is not the same as just started.
+ const ongoing=label.match(/^(?:我)?(?:还在|仍在)[「“"]?([^，、。；:：」”"]{1,24})[」”"]?$/u)??label.match(/^(?:as long as )?I(?: am|'m) still (.{1,40})$/iu);
+ if(ongoing)return [{type:'activity',value:activityName(ongoing[1])}];
  const single=parseGate(label);
  if(single)return [single];
  const parts=label.split(/\s*(?:并且|而且|且)\s*|\s+and\s+/iu);

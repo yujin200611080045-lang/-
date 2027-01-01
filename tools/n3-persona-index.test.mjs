@@ -206,3 +206,32 @@ test('inline conjunction activates only when every condition is supported',()=>{
  const unknown=card.replace('且排练时','且同居后');
  assert.doesNotMatch(conversationFocus(branch,query,unknown,{},when).prompt,/蓝色手写信/);
 });
+
+test('casual wording can express a relationship gate without changing the original',()=>{
+ const card='真成了恋人以后，我就会给对方留一张蓝色票根。';
+ const branch=confirmedBranch();
+ const query='你会给我留蓝色票根吗';
+ assert.match(conversationFocus(branch,query,card,{},when).prompt,/真成了恋人以后，我就会给对方留一张蓝色票根/);
+ assert.doesNotMatch(conversationFocus({...branch,state:{}},query,card,{},when).prompt,/蓝色票根/);
+});
+
+test('ongoing activity wording can be verified while an onset or vague condition stays pending',()=>{
+ const query='你会把手机调成静音吗';
+ const active=activityBranch();
+ const card='只要我还在排练，我就把手机调成静音。';
+ assert.match(conversationFocus(active,query,card,{},when).prompt,/只要我还在排练，我就把手机调成静音/);
+ assert.doesNotMatch(conversationFocus(activityBranch({status:'paused'}),query,card,{},when).prompt,/手机调成静音/);
+ for(const line of ['她一开始排练就把手机调成静音。','她一忙起来就把手机调成静音。','每逢下雨我就把手机调成静音。']){
+  const index=buildPersonaIndex({persona:'# 性格\n'+line});
+  assert.equal(index.entries[0].kind,'conditional');
+  assert.doesNotMatch(conversationFocus(active,query,line,{},when).prompt,/手机调成静音/);
+ }
+});
+
+test('a limitation written as a heading still governs the previous trait',()=>{
+ const card='# 性格\n她习惯给对方留一张蓝色票根。\n前提：\n对方必须先主动提起。';
+ const listing=buildPersonaIndex({persona:card});
+ assert.equal(listing.entries[0].kind,'conditional');
+ assert.ok(listing.entries[0].conditions.includes('前提：'));
+ assert.doesNotMatch(conversationFocus(confirmedBranch(),'会给我留蓝色票根吗',card,{},when).prompt,/她习惯给对方留/);
+});

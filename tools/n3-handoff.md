@@ -87,3 +87,6 @@ In the existing recall slot, distinguish author-named interlocutor contexts and 
 
 ## V980 · N3 2.0 stage 2, explicit elapsed and compound conditions
 Recognize explicit day/week thresholds with a continuous evidenced relationship span in the active branch. Reaffirmation preserves the available lower bound. A different or unverified intervening identity breaks the evidence chain. Support conjunctive author clauses only when every clause has a recognized predicate and matching evidence. Retain the full original condition on recall. The index shows the known time basis. No calendar-month guessing, stage promotion, or extra model call. 80 offline tests.
+
+## V981 · N3 2.0 stage 2, colloquial conditions
+Detect colloquial boundaries and variants without rewriting their source. Resolve narrow cases that match the established evidence for ongoing activity or an explicitly named relationship. Onset, vague social context and other unresolved conditions stay attached to their quotes and are excluded from unconditional recall. Revalidate legacy derived traits against current source rules at read time, preserving stored data. 84 offline tests. No extra model request or chat-body changes.

@@ -105,3 +105,15 @@ test('compact initial traits retain conditions at the end of the text and eviden
  assert.ok(material.text.endsWith(condition));
  assert.ok(material.basis.endsWith(condition));
 });
+
+test('old derived traits are re-checked against colloquial restrictions when read',()=>{
+ const card='她一忙起来就把手机调成静音。';
+ const previous={roleFoundations:{a:{id:'old',roleId:'a',time,sourcePersona:card,bookKey:'[]',
+  data:{personality:[{text:'她喜欢给手机开静音。',quote:'把手机调成静音',source:'role-card'}]},
+ }}};
+ assert.equal(sourceUnit(card,'把手机调成静音'),'');
+ const material=readRoleFoundation(previous,'a',card,time,[]);
+ assert.equal(material.status,'ready');
+ assert.deepEqual(material.data.personality,[]);
+ assert.equal(previous.roleFoundations.a.data.personality.length,1);
+});

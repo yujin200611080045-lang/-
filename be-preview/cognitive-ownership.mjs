@@ -1,3 +1,4 @@
+import {hasPersonaCondition} from './cognitive-persona-index.mjs?v=6';
 import {roleNetworkFromSetting} from './cognitive-social-network.mjs?v=8';
 export const cognitivePerspective='Write new personal notes privately in the character’s first person, using their language, vocabulary and rhythm. Keep exact quotes, identifiers and labels intact. Separate what I experienced from what I inferred or heard.';
 // Original scope policy. A role-card id is one continuity, including forked experiments.
@@ -31,7 +32,7 @@ export function sourceUnit(source,quote){
    if(headings.at(-1)?.depth===7)headings.pop();
    headings.push({depth:7,text:entry});
    nearby='';
-  }else if(settingCondition.test(entry)){
+  }else if(settingCondition.test(entry)||hasPersonaCondition(entry)){
    nearby=entry;
   }
  }
@@ -39,7 +40,7 @@ export function sourceUnit(source,quote){
  const nextLine=after.slice(end<0?after.length:end+1).split('\n').find(value=>value.trim());
  if(nextLine&&/^(?:[-–—*]\s*)?(?:但仅|但是只|前提|仅限|只限|此处仅|否则|仅当|只有|only\b|unless\b|provided\b)/iu.test(nextLine.trim()))return '';
  if(headings.length)line=headings.map(h=>h.text).join('\n')+'\n'+line;
- if(line.length>140||settingCondition.test(line))return '';
+ if(line.length>140||settingCondition.test(line)||hasPersonaCondition(line))return '';
  return line;
 }
 const bookKey=books=>JSON.stringify(books.map(b=>[b.title,b.body]));
@@ -82,7 +83,18 @@ export function readRoleFoundation(hub,roleId,persona,when,books){
  if(typeof persona!=='string'||row.sourcePersona!==persona)return {status:'stale',time:row.time};
  if(books&&row.bookKey!==bookKey(books))return {status:'stale',time:row.time};
  if(when&&(!Number.isFinite(Date.parse(when))||Date.parse(row.time)>Date.parse(when)))return {status:'not-yet-available'};
- return {status:'ready',id:row.id,time:row.time,source:'role-card',data:row.data,selfExtracted:row.selfExtracted!==false,...(row.socialNetwork?{socialNetwork:row.socialNetwork}:{}),...(row.networkWarning?{networkWarning:row.networkWarning}:{})};
+ // Stored traits can predate the current condition parser. Confirm their
+ // source again instead of trusting a previously detached interpretation.
+ const data=Object.fromEntries(fields.map(key=>[key,(Array.isArray(row.data[key])?row.data[key]:[]).flatMap(item=>{
+  if(!item||typeof item.quote!=='string')return [];
+  if(item.source==='world-book'&&!books)return [];
+  const source=item.source==='world-book'
+   ?books?.find(book=>book.title===item.sourceTitle&&book.body.includes(item.quote))?.body
+   :persona;
+  const claim=sourceUnit(source,item.quote);
+  return claim?[{...item,text:claim}]:[];
+ })]));
+ return {status:'ready',id:row.id,time:row.time,source:'role-card',data,selfExtracted:row.selfExtracted!==false,...(row.socialNetwork?{socialNetwork:row.socialNetwork}:{}),...(row.networkWarning?{networkWarning:row.networkWarning}:{})};
 }
 export function compactRoleFoundation(profile){
  if(profile.status!=='ready')return null;
