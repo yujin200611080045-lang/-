@@ -153,3 +153,7 @@ Shared trait cores between N3 preset preview and requests. Preview shows conditi
 ## V994 · N3 stage 5, wire size
 N3-only clock projection preserves source snapshots and references exact repeated timeline points. English time, initialization, search and attachment cues. N2 retains its prior time renderer.
 Synthetic fixture with short card, one example and three messages. V993 -> V994 message content only (js-tiktoken 1.0.21 o200k_base): default 2457 -> 1346, clock off 985 -> 820, sticker 2520 -> 1409, two traits 2922 -> 1811, search available 2624 -> 1376. Not provider accounting. To repeat current measurement with js-tiktoken available to Node: N3_COUNT_TOKENS=1 node --test --test-name-pattern='ordinary synthetic' tools/n3-request.test.mjs. No live model calls.
+
+## V995 · N3 stage 5, conditional context audit
+A cross-scene turn emits visit state once, retaining historical reports and current evidence. Prior experiences and private recall no longer coach topic selection. N3 uses English wrappers for long memory, initial ties, saved works, selfie, album and visual evidence. Direct stickers carry their name and image without a second vision block. Photo-only evidence does not load the legacy sticker prompt. N2 and offline defaults unchanged.
+V994 -> V995 synthetic visit fixture 2069 -> 1544 o200k_base message-content tokens. Other five short fixtures unchanged. No paid sampling or visual model evaluation. Existing data labels, quotes and parser values remain in source language. Continue auditing non-chat routes separately.

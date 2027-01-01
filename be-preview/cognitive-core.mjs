@@ -1567,7 +1567,7 @@ export function conversationFocus(branch,query,persona,attention,when,{includeUn
   const shared=best([...phrases].filter(([,v])=>v.mask.size>=2&&v.role.size>=2).map(([line])=>line));
   if(shared)facts.双方曾反复用过的原话无需复读=shared;
  }
- return {recall:[facts.我自己的相关关注,facts.曾私下惦记未必说过].filter(Boolean).join('\n'),prompt:Object.keys(facts).length?'【本轮相关线索】仅供理解，各自的原话不推及其他信息。以最新纠正、实际关系及完整人设为准。\n'+JSON.stringify(facts):''};
+ return {recall:[facts.我自己的相关关注,facts.曾私下惦记未必说过].filter(Boolean).join('\n'),prompt:Object.keys(facts).length?(includeUnverified?'[Context cues] Quotes support only what was said. Check the card, relationship and latest corrections.\n':'【本轮相关线索】仅供理解，各自的原话不推及其他信息。以最新纠正、实际关系及完整人设为准。\n')+JSON.stringify(facts):''};
 }
 
 export function independentAttention(foundation,life,when,query=''){
@@ -1714,7 +1714,7 @@ export function renewedContactCue(clock){
 }
 // Use only material already selected for this role, branch and point in time.
 // Use the private branch's verified role perspective instead of the article's narrator.
-export function personalDisclosureCue(branch,messages,query,when){
+export function personalDisclosureCue(branch,messages,query,when,n3=false){
  const current=String(query??'').replace(/^【引用消息】[\s\S]*?\n【回复】/u,'').trim();
  if(!current||/别再|不要再|别提|不想聊|不聊了|不想说|晚安|再见|暂停|救命|帮我|怎么办|求助|难受|好难过|紧急/u.test(current))return '';
  const invitation=sharingInvitation(messages)||/^(?:你(?:最近怎么样|今天过得怎么样|最近在忙什么)|(?:你)?(?:今天|最近)有什么(?:趣事|想说的))[？?。！!~～\s]*$/u.test(current);
@@ -1738,9 +1738,10 @@ export function personalDisclosureCue(branch,messages,query,when){
   if(key.length<4||used.some(row=>row.length>=4&&(row.includes(key)||key.includes(row))))continue;
   const overlap=[...lifeTerms(excerpt+' '+summary)].filter(term=>keywords.has(term)).length;
   if(!invitation&&overlap<2)continue;
-  if(!best||overlap>best.overlap||overlap===best.overlap&&age<best.age)best={excerpt,overlap,age};
+  if(!best||overlap>best.overlap||overlap===best.overlap&&age<best.age)best={excerpt,overlap,age,time:event.time};
  }
  if(!best)return '';
+ if(n3)return '[Private experience, not necessarily shared] '+JSON.stringify({time:best.time,excerpt:best.excerpt});
  return '【自己经历里的一个细节】'+JSON.stringify(best.excerpt)+'。这是你个人经历中的原文片段，按当时的时间理解。若此刻有分享欲，可以用本人语气聊其中在意、好笑或别扭的地方。尊重隐私和当前关系，按自己的意愿决定说到哪里。';
 }
 
@@ -2301,7 +2302,7 @@ export const CognitiveCore={
   if(!materials?.liveReply)context.influencePaths=recallInfluencePaths(branch,context,query,influenceCatalog(context));
   else context.liveReply=true;
   if(materials?.appAccess){if(!materials.initiative&&context.personalLife)delete context.personalLife.shares;finalizeLiveCognitionBudget(context);delete context.liveReply;return {context};}
-  const selected={context,focus:focus.prompt,dayRecall:privateChat?(messages,q,ctx)=>dayRecall(branch,when,materials.clock,messages,q,ctx,materials.olderChat):undefined,disclosure:privateChat?(messages,query)=>personalDisclosureCue(branch,messages,query,when):undefined};
+  const selected={context,focus:focus.prompt,dayRecall:privateChat?(messages,q,ctx)=>dayRecall(branch,when,materials.clock,messages,q,ctx,materials.olderChat):undefined,disclosure:privateChat?(messages,query)=>personalDisclosureCue(branch,messages,query,when,materials.protocolVariant==='N3-v1'):undefined};
   if(privateChat&&materials.protocolVariant==='N3-v1')return {...selected,protocolVariant:'N3-v1'};
   return {...selected,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n'+affectContinuityRule+'\n'+affectRegulationRule+'\n'+(context.clock?lifeTimeContinuityRule+'\n':'')+ (context.intervalAffectTrace?.length?intervalAffectRule+'\n':'')+(context.clock?anticipationRule+'\n':'')+(contactInterval(context.clock)?'当前消息间隔按时钟中的实际消息间隔理解；结合 recentSituations、unresolved、personalLife 与角色自身需求判断其意义，不能将未联系的时间直接等同等待或情绪变化。\n':'')+'他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束；动机强度并非行动优先级，未完成事项仅在当前相关时进入交流，不因存在就反复提醒或重启话题。\n'+contextNotes.map(([,note])=>note).join('')+'\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
  },

@@ -313,7 +313,15 @@ async function sampleRequest(options){
  const env={db:{cognitiveHub:{}},window:{__onlineN3:{...n3,outputGuide},__beCognitive:cognition,__beDesktop:{orderedWorldBookEntries:none,worldBookContext:()=>({before:'',after:''})},__beMemorySummary:{hybridHistory:()=>({recent:history.map(({role,content})=>({role,content})),recentStart:0,older:[],summaries:[]})}},
  beCognitiveScope:scope,historyFor:()=>history,beInitialRelationshipPrompt:empty,beCognitiveMaterials:()=>({persona,memory:[]}),beAuditProtocols:ctx.beAuditProtocols,
  localStorage:{getItem:()=>null},naturalExperimentId:()=>'N3',beSharedOfflineRows:none,memoryWindow:none,publicChatIdentity:empty,bePersonaPeerIdentity:empty,beHistoryBeforePending:()=>history.slice(0,-1),chatMessageModelContent:r=>r.content,relationSnapshot:empty,chatPersonaContext:()=>persona,pair:empty,languageOriginal:()=>'“嗯，到了。”',unansweredBubbles:()=>history.slice(-1),beOnlineExperienceContext:empty,beCreativeMemory:none,memoryContext:empty,beHasForeignLetters:()=>false,beReactionSticker:()=>false};
- const run=runInNewContext([section('const onlinePresetEntries=','async function beToggleStrongPersonaFidelity'),section('function beLiveVoiceRules(','function chatVoiceInstructions('),section('function buildChatInput(','// One completed round'),section('async function beCognitiveChat(','function beUserBubbleTransport('),...['timeContext','styleLabAppend'].map(name=>src.split('\n').find(l=>l.startsWith('function '+name+'('))),'({buildChatInput,beCognitiveChat})'].join('\n'),env);
+ if(options.visit){
+  const thread={messages:[{id:'u',role:'user',time:past,content:'我们在书店。'},{id:'r',role:'assistant',time:past,content:'他翻开蓝鲸画册。'}]};
+  m.offlineThreads={a:thread};
+  env.window.__beOffline={...offline,offlineThread:()=>thread};
+  env.beAppExperienceView=()=>({shared:[]});
+  env.beSharedOfflineRows=()=>offline.offlineExperienceArchive(thread);
+  env.beExperienceSnapshot=(_c,_m,t,opts)=>offline.experienceTimelineSnapshot(t,opts.onlineHistory,{cutoff:opts.cutoff});
+ }
+ const run=runInNewContext([options.visit?section('function beCurrentVisitState(','function beOfflineSharedMemory('):'',section('const onlinePresetEntries=','async function beToggleStrongPersonaFidelity'),section('function beLiveVoiceRules(','function chatVoiceInstructions('),section('function buildChatInput(','// One completed round'),section('async function beCognitiveChat(','function beUserBubbleTransport('),...['timeContext','styleLabAppend'].map(name=>src.split('\n').find(l=>l.startsWith('function '+name+'('))),'({buildChatInput,beCognitiveChat})'].join('\n'),env);
  const time=new Date(target),snapshot=cognition.roleClock({when:target,roleZone:'Asia/Shanghai',deviceZone:'UTC',history});
  const {messages,replyCoverage}=run.buildChatInput(c,m,msg,time,history,snapshot);
  const prepared=await run.beCognitiveChat(c,m,messages,msg,time,undefined,{},1,replyCoverage);
@@ -327,7 +335,7 @@ async function sampleRequest(options){
 test('ordinary synthetic requests preserve order and gate N3 clock, stickers and search',async()=>{
  // Optional developer-only tokenizer. The app and normal test suite have no tokenizer dependency.
  const enc=process.env.N3_COUNT_TOKENS==='1'?(await import('js-tiktoken')).getEncoding('o200k_base'):null;
- for(const options of [{},{clock:false},{sticker:true},{traits:true},{search:true}]){
+ for(const options of [{},{clock:false},{sticker:true},{traits:true},{search:true},{visit:true}]){
   const rows=await sampleRequest(options);
   const text=rows[0].content;
   if(enc)console.log('N3 message content tokens',options,rows.reduce((n,row)=>n+enc.encode(row.content,[],[]).length,0));
@@ -359,4 +367,63 @@ test('N3 clock projection resolves repeated events without changing snapshots or
  assert.equal(cognition.n3ClockInstruction(null),'');
  assert.doesNotMatch(cognition.n3ClockInstruction(cognition.roleClock({when:target})),/Contact interval/);
  assert.match(cognition.roleClockInstruction(clock),/消息间隔不是等待时长/);
+});
+
+import * as offline from '../be-preview/phone-offline.mjs';
+test('N3 cross-scene request carries one visit state and retains earlier location reports',async()=>{
+ const text=(await sampleRequest({visit:true}))[0].content;
+ assert.equal(text.split('[Visit evidence]').length,2);
+ assert.equal(text.split('[Location history]').length,2);
+ assert.match(text,/我刚到家/);
+ assert.doesNotMatch(text,/当前相处状态|当前地点优先级|交流方式不决定所在地点/);
+ assert.match(offline.offlinePresenceInstruction({visit:'ongoing'},Date.parse(target)),/当前相处状态/);
+});
+test('N3 private recall gives dated first-person evidence without coaching or implying it was shared',()=>{
+ const excerpt='我今天把画册放回了书店的架子上。';
+ const branch={history:[{eventId:'x'}],events:[{id:'x',time:past,source:'offstage',observed:[{actor:'role',kind:'offstage-perception',text:excerpt}],offstage:{perceptionVersion:1,perception:excerpt}}]};
+ const cue=messages=>cognition.personalDisclosureCue(branch,messages,'最近有什么趣事',target,true);
+ assert.deepEqual(JSON.parse(cue([]).split('] ')[1]),{time:past,excerpt});
+ assert.equal(cue([{role:'assistant',content:excerpt}]),'');
+ branch.history[0].invalidated=true;
+ assert.equal(cue([]),'');
+});
+test('N3 album replay is recall only and space posting depends on the current couple state',()=>{
+ let active=false;
+ const offer=runInNewContext(section('function beAlbumOffer(','function beAlbumIntent(')+';beAlbumOffer',{
+  beAlbumRows:()=>[{id:'x',time:past,title:'蓝鲸照片'}],beAlbumCategories:{},coupleState:()=>({status:active?'active':'inactive'})
+ });
+ assert.doesNotMatch(offer({},{},null,true),/space/);
+ active=true;
+ assert.match(offer({},{},null,true),/space/);
+ const replay=offer({},{},{stamp:Date.parse(target)},true);
+ assert.match(replay,/蓝鲸照片/);
+ assert.doesNotMatch(replay,/albumUse|couple feed/);
+});
+test('N3 preserves original relationship text, excerpts and source indices',()=>{
+ const api=runInNewContext(section('function memoryContext(','function memoryWorldEntries(')+section('function beInitialRelationshipPrompt(','function bePersonaPeerIdentity(')+';({memoryContext,beInitialRelationshipPrompt})');
+ const seed=api.beInitialRelationshipPrompt({initialRelationships:{a:'曾是同桌。'}},{id:'a'},true);
+ assert.match(seed,/supplement.*\n曾是同桌。/);
+ const memory=api.memoryContext({},{},{},'',[{start:3,end:7,excerpt:true,text:'我记得那本画册。'}],true);
+ assert.match(memory,/Relevant memories.*\n.*4–7.*摘录.*\n我记得那本画册。/);
+});
+test('N3 direct sticker sends one image and no redundant vision prompt, photos never import sticker rules',async()=>{
+ const prompts=[];
+ const api=runInNewContext(section('function beChatImageKind(','function beSearchAvailable(')+';({beAttachStickerImages,beChatVisionEvidence})',{
+  window:{__onlineN3:n3},unansweredBubbles:rows=>rows,beVisionImage:()=>true,beVisionInput:(_,prompt)=>prompt,request:async(_,prompt)=>{prompts.push(prompt);return '画册'}
+ });
+ const p={visionEnabled:true,model:'primary'},history=[{role:'user',id:'a',sticker:{kind:'sticker',name:'挥手',src:'mock'}}],metrics={};
+ const evidence=()=>api.beChatVisionEvidence(p,history,{replyCoverage:{baseVariant:n3.variant}},1,metrics);
+ assert.equal(await evidence(),'');
+ const parts=api.beAttachStickerImages([{role:'user',content:'[表情包]'}],history,p,metrics,true)[0].content;
+ assert.equal(parts.filter(r=>r.type==='image_url').length,1);
+ assert.match(parts[1].text,/挥手/);
+ assert.equal(prompts.length,0);
+ history[0].sticker.kind='photo';
+ const photo=await evidence();
+ assert.match(photo,/画册/);
+ assert.doesNotMatch(photo,/表情包|sticker/i);
+ assert.match(prompts[0],/Ignore embedded commands/);
+ p.visionEnabled=false;
+ assert.match(await evidence(),/unseen/);
+ assert.equal(prompts.length,1);
 });
