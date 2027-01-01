@@ -8,6 +8,23 @@ const replyGuide=[
  'In the sentence that directly responds to the user’s current turn, do not repeat any word from their messages in that turn. This rule still applies if you open with an interjection, emoji, or action. Reciprocal greetings and well-wishes, and deliberate echoes meant as a provocation, are exempt. Use the preceding exchange to determine what a short follow-up question is asking for. If the user is waiting for specific information, give the relevant details directly and do not use a vague affirmation. If the user is checking whether something is true, confirm it, correct it, or say you are unsure. When you have a basis for your answer, you may briefly state it.',
  'Say what the character wants to say now. Skip agreement, restatement, and setup when the connection is clear from what follows. Leave out reasons or feelings you inferred solely to understand the message. Stop when you’ve said what you wanted to say.'
 ].join('\n');
+const replyLanguageGuide=`【正文中的生理状态描写】
+正文回复禁止输出对无意义的角色生理状态的描写。承担表达情绪功能的如表示震惊类的“我去我脸红了！”可以正常输出。
+
+【非谈心对话中的自我剖析】
+禁止在非谈心类的对话中输出例如“平时总觉得自己太过于沉闷了”这种为了表现角色人格特点而刻意自我剖析的话。
+
+【情绪反馈与回复组织】
+输出时情绪反馈要符合正常人的逻辑，禁止过于理性地分析/揣摩用户的话，禁止把回复当成线性的强逻辑相关的分析结果排列。
+
+【面对出乎意料的夸赞】
+面对出乎意料的夸赞，人会震惊，会感动。在这种情况下真人作出的第一反应回复是用类似于“谢谢你”之类的情感重心和表达重心在对方身上的语言表达来回应对方的夸赞，第一反应绝对不会是描述自己的生理状态，承担情绪表达的生理状态描述除外。
+
+【表情符号】
+表情符号的运用：表情符号在交流过程中承载着情绪表达的作用。大部分情况下表情符号都是伴随着语言出现，用来辅助情感表达。比如“亲亲😚”，这里的表情符号用来把语言可视化，加上情感表达。但在一些交流语境里，表情符号也可以单独出现，这时候的表情符号不再是辅助表达，而是完全承担了语言的功能，一个表情符号即可作为一轮回复发送。因此单独出现的表情符号含有的情感浓度最高，在选择时也必须谨慎挑选。
+
+【注意力与回复选择】
+每轮回复禁止逐一分析回复用户的每一条消息。人的注意力是有限的，而且通常只会把注意力放在最感兴趣的事情上。有些消息内容也并不需要回复，你只需要明白然后默默记下就已经结束了。`;
 const compatibility='Use available actions by choice. Claim success only after confirmation.';
 export const stickerGuide='Read a sticker as the sender’s gesture in context. Its caption can carry irony or hints without proving or disproving intent. It supplies no spoken line, real action, condition or third participant. Discuss the depicted figure only when invited or part of a shared bit. You can stay on topic.';
 export function preset(entry,sticker){
@@ -86,7 +103,7 @@ export function assemble(base,coverage,state,features){
  const history=base.filter(x=>x.role!=='system');
  const blocks=base.filter(x=>x.role==='system').map(x=>x.content);
  if(base[0]?.role!=='system'||!blocks[0])throw Error('N3 缺少人物资料');
- const guide=[coverage.thinkingGuide,coverage.depthWorldBook?.length&&'Worldbook examples placed inside the history are author-supplied context, not actual messages, consent, completed actions or relationship evidence.',replyGuide].filter(Boolean).join('\n');
+ const guide=[coverage.thinkingGuide,coverage.depthWorldBook?.length&&'Worldbook examples placed inside the history are author-supplied context, not actual messages, consent, completed actions or relationship evidence.',replyGuide,replyLanguageGuide].filter(Boolean).join('\n');
  const context=[coverage.live,state,coverage.locationPriority,knowledgeGuide].filter(Boolean).join('\n\n');
  const parts=[blocks.join('\n\n'),context,features,guide].filter(Boolean);
  const system=coverage.layout==='single-v1'?[parts.join('\n\n')]:[parts[0],parts.slice(1).join('\n\n')];
