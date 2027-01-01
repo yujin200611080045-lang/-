@@ -504,3 +504,9 @@ test('N3 final request gives author examples precedence across card, supplement 
  assert.match(thin.content,/Style reference/);
  assert.match(thin.content,/蟹黄汤包/);
 });
+
+test('N3 turn guidance ships once and permits choices for real decisions',async()=>{
+ const rows=await sampleRequest({});
+ assert.equal(rows[0].content.split('End a casual turn when the thought is complete.').length,2);
+ assert.match(rows[0].content,/Offer a choice only when a real decision or clarification calls for it/);
+});
