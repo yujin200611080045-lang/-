@@ -378,7 +378,7 @@ export function n3ClockInstruction(clock){
  const interval=contactInterval(clock);
  return '\n\n'+[
   '[Clock] '+JSON.stringify(view),
-  'Use roleLocal for your day. Device and home zones do not prove location. Zone differences are not elapsed time. Use elapsedMinutes and actual input instants.',
+  'Use roleLocal for your day. Device and home zones do not prove location. Do not say “It’s already late where you are” in casual greetings based on the supplied clock alone. Mention their local time only when the topic needs it and you have an in-character basis. Zone differences are not elapsed time. Use elapsedMinutes and actual input instants.',
   clock.geographicZone&&'Only confirmed arrivals change location. Uncertain zones retain the last confirmed zone. Travel plans or switching to chat prove no movement.',
   clock.historical&&'Historical times may be reconstructed with current zone settings.',
   'Keep past meetings and birthdays in their original context. A new chat or matching date does not replay them. Never infer missing years.',

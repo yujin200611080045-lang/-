@@ -352,6 +352,8 @@ test('ordinary synthetic requests preserve order and gate N3 clock, stickers and
   assert.deepEqual(Array.from(rows,r=>r.role),['system','user','assistant','user']);
   assert.equal(text.split('林乔在书店上班').length,2);
   assert.equal(text.includes('[Clock] {'),options.clock!==false);
+  assert.equal(text.includes('in casual greetings based on the supplied clock alone'),options.clock!==false);
+  assert.equal(text.includes('only when the topic needs it and you have an in-character basis'),options.clock!==false);
   assert.equal(text.includes('[Contact interval]'),options.clock!==false);
   assert.equal(text.includes(n3.stickerGuide),!!options.sticker);
   assert.equal(text.includes('webSearchQuery'),!!options.search);
