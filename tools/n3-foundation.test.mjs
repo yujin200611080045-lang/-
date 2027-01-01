@@ -48,7 +48,7 @@ test('the N3 standalone relationship removes only the duplicate state input',()=
   assert.equal(materials.initialRelationship,variant==='N3-v1'?undefined:'a');
  }
 });
-test('save card without generating a second profile',async()=>{
+test('save first, extract only on changed card and preserve saves on failure',async()=>{
  const c={id:'a',prompt:'old'},m={id:'m'},calls=[];
  const fields={cn:{value:'c'},cp:{value:persona}};
  const env={db:{cards:[c],masks:[m]},card:()=>c,mask:()=>m,$:key=>fields[key],beUserEditBusy:()=>false,beUserEditMutation:f=>f(),view:'other',languageOriginal:()=>'',save:async()=>calls.push('save'),beCognitivePreset:()=>({url:'mock',model:'mock'}),beCognitiveScope:()=>scope,beInitializeRoleFoundation:async()=>{calls.push('extract');throw Error('offline')}};
@@ -56,14 +56,5 @@ test('save card without generating a second profile',async()=>{
  assert.equal(await save(),true);
  assert.equal(c.prompt,persona);
  assert.equal(await save(),true);
- assert.deepEqual(calls,['save','save']);
-});
-test('legacy traits stay out of the chat projection while life remains eligible',()=>{
- const stored=api.initializeRoleFoundation(hub,'a',{persona,raw,time,id:'f',worldBook:[]});
- assert.equal(readRoleFoundation(stored,'a',persona,time,[]).status,'ready');
- const prepared=api.prepare(stored,scope,'你最近有什么想聊的',time,undefined,{
-  persona,rolePersona:persona,liveReply:true,protocolVariant:'N3-v1',foundationBooks:[],
- });
- assert.equal(prepared.context.roleFoundation,undefined);
- assert.equal(prepared.context.independentAttention?.interests,undefined);
+ assert.deepEqual(calls,['save','extract','save']);
 });

@@ -7,7 +7,7 @@ import {eventMemoryCandidates} from './cognitive-memory.mjs?v=18';
 import {lifeContext} from './cognitive-life.mjs?v=11';
 import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
-import {CognitiveCore} from './cognitive-core.mjs?v=194';
+import {CognitiveCore} from './cognitive-core.mjs?v=191';
 import {developmentLabels,developmentStages,developmentNeedsReview,developmentVerificationSummary} from './cognitive-self-development.mjs?v=4';
 
 const modules=[
@@ -258,7 +258,7 @@ function displaySections(module,view,role,mask,records,summaries,lifeArchive=[])
  return [];
 }
 
-export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute,recomputeError,exportExperiment,reflect,reflectionPlan,reflectionStatus,importRoleContacts,roleBooks=()=>undefined,reviseRecord,editMemory,openSocial,readMemoryVersion=()=>null,readSocial=()=>null,previewArchiveVoice,saveArchiveVoice,clearArchiveVoice,readClock,readMaskId,avatarFor=()=>null,onRoleView=()=>{}}){
+export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute,recomputeError,exportExperiment,reflect,reflectionPlan,reflectionStatus,initializeRoleFoundation,foundationWorldBookCount=()=>0,reviseRecord,editMemory,openSocial,readMemoryVersion=()=>null,readSocial=()=>null,previewArchiveVoice,saveArchiveVoice,clearArchiveVoice,readClock,readMaskId,avatarFor=()=>null,onRoleView=()=>{}}){
  const locked=typeof readMaskId==='function';
  const avatar=(person,cls='beCogAvatar')=>{const a=node('span',null,cls),src=avatarFor(person);if(src){const img=node('img');img.src=src;img.alt='';img.loading='lazy';a.append(img)}else a.textContent=(person?.name||'？').slice(0,1);return a};
  function chooseRole(id){Object.assign(selected,{roleId:id,module:'now',layer:'display',peer:null});paint();root.scrollTo?.({top:0,behavior:'instant'})}
@@ -294,7 +294,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   root.classList.add('beCogLayers');if(locked)root.classList.add('beCogModern');onRoleView(role);
   if(locked&&!role){selected.roleId=null;const intro=node('section',null,'beCogChooserIntro');intro.append(node('h1','选择角色'),node('p','查看角色的认知、关系与经历'));const grid=node('div',null,'beCogRoleGrid');for(const r of roles){const card=button('',()=>chooseRole(r.id));card.className='beCogRoleCard';card.setAttribute('aria-label','查看 '+r.name+' 的认知');card.append(avatar(r),node('strong',r.name),node('span','›','beCogChevron'));grid.append(card)}if(!roles.length)grid.append(node('p','请先在角色卡中添加角色。'));const identity=node('div',null,'beCogMaskLine');identity.append(avatar(mask),node('span',mask?'当前聊天面具 · '+mask.name:'请先在聊天中选择面具'));root.replaceChildren(intro,identity,grid);return}
   if(!role||!mask){root.replaceChildren(block('认知中枢','尚无可查看的角色或面具。'));return}
-  const scope=scopeFor(role,mask),hub=read(),view=CognitiveCore.view(hub,scope,role.prompt,roleBooks(role));
+  const scope=scopeFor(role,mask),hub=read(),view=CognitiveCore.view(hub,scope,role.prompt);
   const scopeId=JSON.stringify(scope);if(voicePreviewScope!==scopeId){voicePreview=null;voicePreviewScope=scopeId}
   lastBranch=hub?.branches?.[JSON.stringify([scope.roleId,scope.maskId,scope.branchId])];lastFoundation=hub?.roleFoundations?.[scope.roleId];lastMemory=readMemoryVersion(scope);lastSocial=readSocial();lastHub=hub;
   root.classList.add('beCogLayers');
@@ -321,7 +321,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
     const sub=node('div',null,'beCogRelationNav');links(sub,relations,selected.module);tabs.append(sub);
    }
   }else{
-   for(const [key,label] of [['display','认知中枢'],['edit','编辑']]){
+   for(const [key,label] of [['display','认知档案'],['edit','编辑']]){
     const tab=button(label,()=>navigate(key));tab.setAttribute('aria-pressed',String(selected.layer===key));tabs.append(tab);
    }
   }
@@ -332,6 +332,20 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   if(currentRow?.applied===false)runningStatus.append(node('small',currentEvent?.audit?.error||'本轮未返回有效认知数据'));
   if(!view.initialization&&!view.history.some(r=>r.applied!==false&&!r.invalidated&&!r.discarded))runningStatus.append(button('初始化认知',()=>action(()=>initialize(scope),toggleStatus)));
   runningStatus.append(toggleStatus);head.append(runningStatus);
+  if(initializeRoleFoundation&&selected.layer==='display'&&selected.module==='now'){
+   const foundation=view.roleFoundation,worldCount=foundationWorldBookCount(role),status=statusLine();
+   const ready=foundation?.status==='ready'&&foundation.selfExtracted!==false;
+   const extract=button(ready?'重新提取角色资料':'提取角色资料',()=>action(async()=>{
+    status.textContent='正在提取角色资料…';
+    await initializeRoleFoundation(scope);
+   },status));
+   extract.disabled=!role.prompt?.trim()&&!worldCount;
+   head.append(block('角色资料提取',[
+    node('p',extract.disabled?'先保存角色设定或绑定专属世界书，再回来提取。':'将从已保存的角色卡和 '+worldCount+' 条已启用的专属世界书提取自身档案与人物关系。'),
+    ...(ready?[node('small','上次提取 · '+date(foundation.time))]:[]),
+    ...(foundation?.networkWarning?[node('p','自身档案已保存。'+foundation.networkWarning+'，可重新提取。')]:[]),extract,status
+   ]));
+  }
   const records=CognitiveCore.editableRecords(read(),scope),summaries=legacy(scope);
   if(selected.layer==='display'){
    const hero=node('section',null,'beCogOverview');
@@ -456,9 +470,6 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    for(const p of graph.nodes.filter(n=>n.id!=='self'&&n.id!=='peer')){const e=graph.edges.find(e=>e.status!=='ended'&&((e.from==='self'&&e.to===p.id)||(e.to==='self'&&e.from===p.id)));const thread=phoneThreads.find(t=>t.personId===p.id);addPeer(p.name,[e?.label??p.context??'人物档案',thread?'查手机 · '+thread.messages.length+' 条消息':p.lifeId?'自主生活':p.archive?'聊天经历':p.kind==='linked'?'联机':'原始关系'].filter(Boolean).join(' · '),()=>{selected.peer={type:'graph',id:p.id};paint()})}
    const network=mountRelationshipNetwork(graph,{avatarFor:n=>n.id==='self'?avatarFor(role):n.id==='peer'?avatarFor(mask):null,onPerson:n=>{if(n.kind==='mask'){selected.peer={type:'mask',id:mask.id};paint()}else {selected.peer={type:'graph',id:n.id};paint()}}});
    const seedStatus=statusLine(),seedTools=node('div',null,'beCogMaskLine');const ready=!!view.roleFoundation?.socialNetwork;
-   if(importRoleContacts&&(role.prompt?.trim()||roleBooks(role)?.length)){
-    seedTools.append(button(ready?'更新人设关系':'从人设导入关系',()=>action(()=>importRoleContacts(scope),seedStatus)));
-   }
    if(ready)seedTools.append(node('span','人设关系 · '+view.roleFoundation.socialNetwork.edges.length+' 条联系'));
    root.replaceChildren(head,tabs,...(locked?[]:[hero]),...(seedTools.children.length?[seedTools,seedStatus]:[]),network,block('人物档案', [list]),...(openSocial&&linkedPeers.length?[button('管理联机认知',()=>openSocial(role.id))]:[]));return;
   }
@@ -494,7 +505,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   const toggleButton=button(defaultChatOn||view.enabled?'关闭认知':'开启认知',()=>action(()=>toggle(scope,!(defaultChatOn||view.enabled)),status));
   toggleButton.setAttribute('aria-pressed',String(defaultChatOn||view.enabled));
   const init=view.initialization;
-  const setup=init?node('p','已初始化 · '+date(init.time)):view.history.some(r=>r.applied!==false&&!r.invalidated&&!r.discarded)?node('p','已有认知记录，可使用经验反思整理。'):button('初始化认知',()=>action(async()=>{
+  const setup=init?node('p','已初始化 · '+date(init.time)):view.history.some(r=>r.applied!==false&&!r.invalidated&&!r.discarded)?node('p','已有有效认知记录；请使用经验反思或整理自身档案。'):button('初始化认知',()=>action(async()=>{
    status.textContent='正在根据所选分支的资料初始化…';
    await initialize(scope);
   },status));
@@ -554,9 +565,11 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    item.append(node('span',label),node('small',key==='log'?'请求记录及补算':key==='corrections'?(view.userCorrections??[]).length+' 项':count+' 项'),node('span','›','beCogChevron'));links.append(item);
   }
   links.append(button('记忆调用诊断',()=>navigate('edit','memory-feedback')));
+  const foundation=view.roleFoundation;
+  const foundationPanel=block('认知归属',[node('p','角色自身档案与当前面具的聊天经历分开保存。可在「此刻」提取角色资料。'),node('p',foundation?.status==='ready'?'角色资料最近整理于 '+date(foundation.time):'待提取角色资料')]);
   const aesthetic=view.aesthetic;
   const fashion=block('生活审美',aesthetic?[node('p','控制方式：'+({auto:'自主',recommend:'推荐',manual:'手动'}[aesthetic.mode]??'手动')),node('p','常用搭配：'+Object.entries(aesthetic.frequency??{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([id,n])=>id+' × '+n).join('、')),...(aesthetic.history??[]).slice(-3).reverse().map(r=>node('p',r.reason)),...(aesthetic.sharedExperiences??[]).slice(-3).reverse().map(e=>node('p','共同经历 · '+e.action+' · '+new Date(e.ended).toLocaleString()))]:[node('p','角色卡展柜中可设置穿搭控制方式；生活偏好不影响面具。')]);
-  const maintenance=node('details',null,'beCogMaintenance');maintenance.append(node('summary','认知运行与维护'),reflection,setting,fashion,download);
+  const maintenance=node('details',null,'beCogMaintenance');maintenance.append(node('summary','认知运行与维护'),foundationPanel,reflection,setting,fashion,download);
   root.replaceChildren(head,tabs,block('认知与记忆编辑',[node('p','修订内容与原始经历分开保存；数值、原始事件与证据不直接修改。'),links]),maintenance);
  }
  function correctionHistoryPanel(view,records){

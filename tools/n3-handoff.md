@@ -64,5 +64,5 @@ Save a changed nonempty card before one configured extraction request. Preserve 
 ## V971 · N3 2.0 chat history and recall
 Keep recent chat intact. Older evidence removes an unedited memory summary only when all original messages in its range are supplied in full. Drop literal copies of chat already sent to the model from same-day recall and quote-backed turn memory. Preserve interpretations, player revisions and unused details. Historical N3 rerolls rebuild cognition from records before the original reply time, including date checks on unindexed events and user corrections. No schema migration and no extra model request. Covered by 59 offline tests. Existing summaries and diary cadence remain separate follow-up work.
 
-## V972 · Retire the redundant role profile
-Card save no longer generates a role profile. The hub removes its profile extraction panel and chat projections omit extracted traits. Initial cognition uses its own existing action. The social view can explicitly import only original-setting contacts. Old records are retained for compatibility. 60 offline tests.
+## V973 · Retire the legacy Individual Profile launcher
+Restore the V971 cognition modules and data flow after V972 targeted the wrong feature. Remove the separate Individual Profile app from the desktop catalog while retaining historical data and the chat relationship editor route. Continue the growth history work within Cognitive Hub under the original handoff plan.

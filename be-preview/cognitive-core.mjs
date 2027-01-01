@@ -11,7 +11,7 @@ import {emptyLife,normalizeLifeUpdate,evolveLife,lifeContext,lifePrompt} from '.
 import {dimensionRegistry,normalizeDimensions,resolveDimension} from './cognitive-dimensions.mjs?v=1';
 import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
 import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
-import {sourceUnit,roleFoundationMessages,readRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=11';
+import {sourceUnit,roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=11';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
 import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey,normalizeMemoryUses,verifyMemoryUses} from './cognitive-memory.mjs?v=18';
 import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.mjs?v=5';
@@ -834,6 +834,7 @@ export const ContextBuilder=CognitiveContextBuilder;
 const n2RelationshipScope="区分感情强度、实际了解、探索意愿与关系投入。好感不证明了解、信任、照料责任、占有欲、控制欲或承诺；欲望与行为意愿分别依原始人设判断。短确认只在共同语境中确定具体对象和范围，不能推断顺从、纵容、天真、依赖、许可扩大或未来必然同意。";
 const contextNotes=[
  [ctx=>ctx.phoneSocial?.length,"phoneSocial 是角色手机内已经保存的故事情境内的第三方消息与亲历交流，按角色自身经历理解，不是玩家看过或说过的内容，不推断玩家知道这些。"],
+ [ctx=>ctx.roleFoundation,"roleFoundation 是仅依据原始角色卡整理的角色自身设定，不是新的共同经历或当前状态；当前分支的人格演化、需求数值和关系认知保持独立，优先使用实际分支经历。"],
  [ctx=>ctx.selfDevelopment?.length,"selfDevelopment 中萌芽、探索、形成中或动摇的认识不是稳定人格；相对稳定的后天倾向也只在其证据支持的范围内补充原始设定，不因当前关系亲密而抹除其他性格特征。若经历显示真实变化，承认具体变化而非全面替换人格。"],
  [ctx=>ctx.aesthetic?.sharedExperiences?.length,"aesthetic.sharedExperiences 只包含当前对象共同参与的已完成事项。"]
 ];
@@ -1510,6 +1511,7 @@ export function finalizeLiveCognitionBudget(context){
  drop('beliefs',context.beliefs,1);
  drop('relationshipProfile',context.relationships?.profile,1);
  drop('personalityHabits',context.personality?.habits,1);
+ if(context.roleFoundation?.data)for(const key of ['interests','values','personalGoals','personalNeeds','self','personality'])drop('foundation.'+key,context.roleFoundation.data[key],1);
  if(size()>limit&&context.aesthetic){const shared=context.aesthetic.sharedExperiences??[];context.aesthetic=shared.length?{sharedExperiences:shared}:undefined;omitted.push({key:'aestheticAggregates',count:1});}
  // Never erase current identity, boundaries, personal activity/plans or direct memories just to meet a soft character target.
  pruneOrphanCognitionMemory(context);
@@ -2131,7 +2133,7 @@ export const CognitiveCore={
  initialize(hub,scope,{id,time,sources,raw}){
   const branch=StateStore.read(hub,scope);
   if(branch.initialization)return hub;
-  if(branch.history.some(r=>r.applied!==false&&!r.invalidated&&!r.discarded))throw Error('已有有效认知记录，可使用经验反思整理已有记录。');
+  if(branch.history.some(r=>r.applied!==false&&!r.invalidated&&!r.discarded))throw Error('已有有效认知记录，请使用反思或整理角色自身档案，不覆盖已有状态。');
   if(!text(id,100)||!Number.isFinite(Date.parse(time)))throw Error('认知初始化事件无效');
   const data=parseInitialization(raw,sources);
   const version=branch.version+1,initialization={id,time,version,sources,data,raw,apiCalls:1};
@@ -2152,7 +2154,7 @@ export const CognitiveCore={
   const changes=event.audit?.changes??[],only=key=>changes.filter(r=>r.key===key&&typeof r.label==='string'&&Number.isFinite(r.after)).slice(0,4).map(r=>({label:r.label,value:r.after,...(Number.isFinite(r.afterTime??r.before)?{delta:Math.round((r.after-(r.afterTime??r.before))*10)/10}:{})}));
   return {status:'partial',metrics:{emotion:only('emotion'),relationships:only('relationships'),motivation:only('motivation'),mood:only('mood')}};
  },
- view(hub,scope,persona,books){return {scope,ownership:scopeDescription(scope),roleFoundation:readRoleFoundation(hub,scope.roleId,persona,undefined,books),personality:text(persona,30000),...StateStore.read(hub,scope),aesthetic:scopedLife(hub,scope)}},
+ view(hub,scope,persona){return {scope,ownership:scopeDescription(scope),roleFoundation:readRoleFoundation(hub,scope.roleId,persona),personality:text(persona,30000),...StateStore.read(hub,scope),aesthetic:scopedLife(hub,scope)}},
  prepareApp(hub,scope,query,when,index,materials){
   return this.prepare(hub,scope,query,when,index,{...materials,liveReply:true,appAccess:true,recallSituations:[]});
  },
@@ -2175,10 +2177,10 @@ export const CognitiveCore={
   }
   const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when,materials?.foundationBooks);
   const privateChat=materials?.liveReply&&!materials.appAccess;
-  const attention=privateChat?independentAttention(null,branch.state.personalLife,when,query):{};
+  const attention=privateChat?independentAttention(foundation,branch.state.personalLife,when,query):{};
   const focus=privateChat?conversationFocus(branch,query,materials.persona,attention,when):{};
   const context=CognitiveContextBuilder.build(branch,query,when,{...materials,allowEcho:privateChat,memoryIndexScope:'cognition:'+scopeKey(scope),attentionCue:focus.recall});
-  context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=materials?.liveReply?livePhoneSocialContext(branch,query,when,context.liveRecallCue):phoneSocialContext(branch,query,4,when);delete context.liveRecallCue;context.networkSeedAllowed=!(branch.state.socialNetwork?.edges??[]).some(e=>e.kind==='configured');
+  context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=materials?.liveReply?livePhoneSocialContext(branch,query,when,context.liveRecallCue):phoneSocialContext(branch,query,4,when);delete context.liveRecallCue;context.networkSeedAllowed=!(branch.state.socialNetwork?.edges??[]).some(e=>e.kind==='configured');if(foundation.status==='ready')context.roleFoundation=compactRoleFoundation(foundation);
   if(Object.keys(attention).length)context.independentAttention=attention;
   const aesthetic=scopedLife(hub,scope,when);if(aesthetic)context.aesthetic=aesthetic;
   if(foundation.status==='ready')context.ownership=scopeDescription(scope);
@@ -2190,7 +2192,7 @@ export const CognitiveCore={
   return {...selected,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n'+affectContinuityRule+'\n'+affectRegulationRule+'\n'+(context.clock?lifeTimeContinuityRule+'\n':'')+ (context.intervalAffectTrace?.length?intervalAffectRule+'\n':'')+(context.clock?anticipationRule+'\n':'')+(contactInterval(context.clock)?'当前消息间隔按时钟中的实际消息间隔理解；结合 recentSituations、unresolved、personalLife 与角色自身需求判断其意义，不能将未联系的时间直接等同等待或情绪变化。\n':'')+'他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束；动机强度并非行动优先级，未完成事项仅在当前相关时进入交流，不因存在就反复提醒或重启话题。\n'+contextNotes.map(([,note])=>note).join('')+'\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
  },
  replayContext(hub,scope,query,when,materials){
-  const branch=StateStore.read(hub,scope),context=CognitiveContextBuilder.build(branch,query,when,{...materials,memoryIndexScope:'cognition:'+scopeKey(scope)});const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when,materials?.foundationBooks);context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=phoneSocialContext(branch,query,4,when);if(foundation.status==='ready')context.ownership=scopeDescription(scope);const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)context.aesthetic=aesthetic;return context;
+  const branch=StateStore.read(hub,scope),context=CognitiveContextBuilder.build(branch,query,when,{...materials,memoryIndexScope:'cognition:'+scopeKey(scope)});const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=phoneSocialContext(branch,query,4,when);if(foundation.status==='ready'){context.roleFoundation=compactRoleFoundation(foundation);context.ownership=scopeDescription(scope)}const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)context.aesthetic=aesthetic;return context;
  },
  offlineContext(hub,scope,query,when,materials,{historical=false,chapterId,sceneChapterIds=[],sceneElapsedMinutes=0,sceneElapsedByChapter={}}={}){
   const sceneMaterials=branch=>{
