@@ -435,9 +435,9 @@ function beTraitExampleCandidates(entry,context){
   const notes=[...section.matchAll(/Explanation:[ \t]*([^\n]+)/g)].map(m=>m[1].split(' Avoid:')[0].trim());
   const note=notes.at(-1)?.match(/^.{1,320}?(?:[.!?。](?=\s|$)|$)/u)?.[0]||'';
   const quote=direct&&raw.length<=720?raw:'';
-  const example=[note&&'表达要点：'+note,quote&&'原例：'+quote].filter(Boolean).join('\n');
+  const example=[note&&(context.n3?'Point: ':'表达要点：')+note,quote&&(context.n3?'Example: ':'原例：')+quote].filter(Boolean).join('\n');
   if(!example)return [];
-  return [{id:entry.id,n,example,direct,specificity:Math.max(0,...match.map(k=>k.length)),source:direct?'当轮':'承接',score:direct?direct*4+Math.min(2,keys.filter(k=>recent.includes(k)).length):1}];
+  return [{id:entry.id,n,example,note,direct,specificity:Math.max(0,...match.map(k=>k.length)),source:direct?'当轮':'承接',score:direct?direct*4+Math.min(2,keys.filter(k=>recent.includes(k)).length):1}];
  });
 }
 // Keep full reference entries for inspection. Only the formal N2 wire text is condensed.
@@ -462,6 +462,18 @@ function beN2PresetBody(e){
  const scope=e.id==='identity'?e.content.split('\n').find(line=>line.startsWith('区分感情强度、')):'';
  return ['【'+e.name+'】',rule,scope].filter(Boolean).join('\n');
 }
+function beTraitCore(e){
+ const cfg=beTraitCompactConfig[e.id];
+  const strict=e.id==='gentle-daddy'?e.content.match(/\[Strict Language Restrictions\][\s\S]*?(?=\n\n\[|$)/)?.[0]:'';
+  const supporting=e.content.match(/^Supporting:.*$/m)?.[0];
+  return ['【'+e.name+'】',cfg.core,supporting,strict].filter(Boolean).join('\n');
+}
+function bePresetPreview(e,n3){
+ if(!n3)return beWireRules[e.id]?beN2PresetBody(e):'';
+ if(beTraitCompactConfig[e.id])return beTraitCore(e)+'\n\n相关示例按本轮语境选取，预算不足时省略。';
+ const api=window.__onlineN3;
+ return api.preset(e,false)+(e.id==='compatibility'?'\n\n收到表情包时追加\n'+api.stickerGuide:'');
+}
 function beOnlinePresetPlan(c,m,context){
  const rows=beOnlinePresetEntries().filter(e=>beOnlinePresetEnabled(e,c,m));
  const fullChars=rows.reduce((n,e)=>n+e.content.length,0);
@@ -472,12 +484,13 @@ function beOnlinePresetPlan(c,m,context){
   if(selected.length===2)break;
   if((!x.direct&&selected.length)||selected.some(y=>y.id===x.id))continue;
   if(used+x.example.length>900){
-   const note=x.example.split('\n原例：')[0];
-   if(!note.startsWith('表达要点：')||used+note.length>900)continue;
+   const note=context.n3?(x.note?'Point: '+x.note:''):x.example.split('\n原例：')[0];
+   if((context.n3?!note:!note.startsWith('表达要点：'))||used+note.length>900)continue;
    x.example=note;
   }
   selected.push(x);used+=x.example.length;
  }
+ let firstSample=true;
  const planned=rows.map(e=>{
   const cfg=beTraitCompactConfig[e.id];
    if(!cfg){
@@ -486,10 +499,15 @@ function beOnlinePresetPlan(c,m,context){
     return {...e,content:useStickerRules?content.replace(/以下是你的身份资料。$/,''):content};
    }
   const sample=selected.find(x=>x.id===e.id);
-  const strict=e.id==='gentle-daddy'?e.content.match(/\[Strict Language Restrictions\][\s\S]*?(?=\n\n\[|$)/)?.[0]:'';
-  const supporting=e.content.match(/^Supporting:.*$/m)?.[0];
-  const compact=['【'+e.name+'】',cfg.core,supporting,strict].filter(Boolean).join('\n');
-  const content=[compact,sample?'【表达参考 · '+sample.n+'】只借鉴表达方式。人物身份、关系、称谓和经历全部以角色原文与本轮事实为准，不复制例句或情节。\n'+sample.example:''].filter(Boolean).join('\n');
+  const compact=beTraitCore(e);
+  let content=compact;
+  if(sample&&context.n3){
+   if(firstSample)content+='\nStyle references illustrate expression only. Never copy their wording, identities or events.';
+   firstSample=false;
+   content+='\n[Style reference '+sample.n+']\n'+sample.example;
+  }else if(sample){
+   content+='\n【表达参考 · '+sample.n+'】只借鉴表达方式。人物身份、关系、称谓和经历全部以角色原文与本轮事实为准，不复制例句或情节。\n'+sample.example;
+  }
   return {...e,content,compact};
  });
  return {rows:planned,mode:'compact',selected:selected.map(({id,n,source})=>({id,n,source})),chars:planned.reduce((n,e)=>n+e.content.length,0),fullChars};
@@ -1460,7 +1478,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.992',
+      '导航栏位置检测 · V0.10.1.993',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -5846,7 +5864,7 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null,expand=false
   const basePrompt=beOfflineBuildPrompt(c,m,thread,{reroll,wordingState,lengthReference:expected,chapterId:expected?.id,chapterTime:expected?.time,captureCognition:v=>{cognitiveContext=v},captureQualityEvidence:v=>{qualityEvidence=v}}),commitCognition=!!cognitiveContext;
   const modelPreset=beCognitivePreset(c),writingPreset=api.resolveOfflinePreset(db.offlinePresets,thread.presetId);
   const prompt=expand?api.offlineExpansionPrompt(basePrompt,expected,thread.range):basePrompt;
-  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.992',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
+  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.993',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
   beOfflineRememberPrompt(key,prompt,traceLabel);
   const metrics={},raw=await request(modelPreset,prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,effort:beThinkingSettings('offline',c).effort,silent:true,offlineOutputLimit:thread.outputLimit,offlineMaxWords:thread.range.max,taskScope:'offline-longform:'+key});
   const result=api.offlineLocalResult(raw,thread.range,metrics.finishReason,{commitCognition});
@@ -7816,7 +7834,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.992'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.993'});
 }
 function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
@@ -8572,7 +8590,11 @@ function beOnlinePresetPage(){
  const target=beOnlinePresetTarget??{cid:db.cid,mid:db.mid},c=db.cards.find(r=>r.id===target.cid)??card(),m=db.masks.find(r=>r.id===target.mid)??mask();
  const entries=beOnlinePresetEntries(),groups=[...new Set(entries.map(r=>r.group))],on=entries.filter(e=>beOnlinePresetEnabled(e,c,m)).length;
  const opt=(rows,id)=>rows.map(r=>'<option value="'+esc(r.id)+'" '+(r.id===id?'selected':'')+'>'+esc(r.name)+'</option>').join('');
- const row=e=>'<details class="beOnlinePresetEntry" data-entry="'+esc(e.id)+'" '+(expanded.has(e.id)?'open':'')+'><summary><span>'+esc(e.name)+'</span><span class="beOnlinePresetControl">'+(e.locked?'<small>必开</small><span aria-label="锁定">⌑</span>':'<input type="checkbox" aria-label="启用 '+esc(e.name)+'" data-preset-entry="'+esc(e.id)+'" '+(beOnlinePresetEnabled(e,c,m)?'checked':'')+'>')+'</span></summary><pre>'+(beWireRules[e.id]?'<b>线上发送规则</b>\n'+esc(naturalExperimentId(c)==='N3'?window.__onlineN3.preset(e,false):beN2PresetBody(e))+'\n\n<b>完整参考原文</b>\n':'')+esc(e.content)+'</pre></details>';
+ const preview=e=>{
+  const text=bePresetPreview(e,naturalExperimentId(c)==='N3');
+  return text?'<b>'+(beOnlinePresetEnabled(e,c,m)?'启用中的基础规则':'已关闭 · 启用后的基础规则')+'</b>\n'+esc(text)+'\n\n<b>完整参考原文</b>\n':'';
+ };
+ const row=e=>'<details class="beOnlinePresetEntry" data-entry="'+esc(e.id)+'" '+(expanded.has(e.id)?'open':'')+'><summary><span>'+esc(e.name)+'</span><span class="beOnlinePresetControl">'+(e.locked?'<small>必开</small><span aria-label="锁定">⌑</span>':'<input type="checkbox" aria-label="启用 '+esc(e.name)+'" data-preset-entry="'+esc(e.id)+'" '+(beOnlinePresetEnabled(e,c,m)?'checked':'')+'>')+'</span></summary><pre>'+preview(e)+esc(e.content)+'</pre></details>';
  shell.innerHTML='<section class="beOnlinePresetPage"><header class="beOfflineHead"><button data-back type="button" aria-label="返回">‹</button><strong>线上预设</strong><span aria-hidden="true"></span></header><div class="beOnlinePresetBody"><p class="beOnlinePresetKicker">BUILT-IN / '+naturalExperimentId(c)+'</p><h1>内置预设</h1><p class="meta">按角色与面具独立保存 · '+on+'/'+entries.length+' 条已开启</p><div class="beOnlinePresetScope"><label>角色<select data-role>'+opt(db.cards,c.id)+'</select></label><label>面具<select data-mask>'+opt(db.masks,m.id)+'</select></label></div>'+groups.map(g=>'<h2>'+esc(g)+'</h2>'+(g==='人设强化'?'<p class="meta">可多选组合 · 多项开启时按语境精简注入案例，展开仍可查看完整原文。</p>':'')+entries.filter(e=>e.group===g).map(row).join('')).join('')+'<h2>固定资料与协议</h2>'+['完整原始人设、语言例句与世界书','历史消息与长期记忆','心声与聊天消息格式','认知数据协议（认知启用时）'].map(n=>'<div class="beOnlinePresetLocked">'+n+'<small>必开</small></div>').join('')+'<p class="meta">关闭可选条目仅影响后续线上聊天，不改变角色卡、认知数据或线下预设。</p><button class="beOnlinePresetReset" data-reset>恢复内置默认开关</button><p role="status"></p></div></section>';
  const root=shell.querySelector('.beOnlinePresetPage'),status=root.querySelector('[role=status]');
  root.querySelector('[data-back]').onclick=()=>{const back=view==='onlinepresets'?beOnlinePresetBack:'home';beOnlinePresetTarget=null;openApp(back)};

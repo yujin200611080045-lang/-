@@ -146,3 +146,6 @@ N3 owns English identity, core presets, default thinking and output guidance. Pr
 
 ## V992 · N3 stage 5, conditional cognition
 N3 renders its own English cognition schemas from state and evidence flags. Preserve conditional loading and exact relationship enum values. English online style reminders, sticker echo and output language options retain raw user data. Offline wording untouched. No sampling or model call added.
+
+## V993 · N3 stage 5, example scope and preview
+Shared trait cores between N3 preset preview and requests. Preview shows conditional sticker text separately and identifies optional examples. N3 samples share a single English scope note, removed with samples under budget. Default thought guide handles context, innerVoice handles immediate private wording without compulsory unresolved endings. Sticker cue adds to capability rules. Existing cards, examples, user overrides and N2 remain intact. Preview is not a captured request.

@@ -142,3 +142,39 @@ test('online wording rules share one list, retain literal exceptions and leave o
  assert.ok(guide.includes(JSON.stringify(rules.exceptions)));
  assert.match(n3.wordingInstruction({offline:['线下原文']}),/线下篇章：线下原文/);
 });
+
+function presetHarness(){
+ const start=src.indexOf('const onlinePresetEntries='),end=src.indexOf('async function beToggleStrongPersonaFidelity',start);
+ return runInNewContext(src.slice(start,end)+'\n;({bePresetPreview,beOnlinePresetPlan,beOnlinePresetEntries,renderOnlinePreset})',{window:{__onlineN3:n3}});
+}
+test('sticker branch adds the English cue once without replacing action safeguards',()=>{
+ const api=presetHarness();
+ const rule=hasSticker=>api.beOnlinePresetPlan({id:'a'},{},{n3:true,hasSticker}).rows.find(x=>x.id==='compatibility');
+ const base=rule(false),sticker=rule(true);
+ assert.equal(sticker.content,base.content+'\n'+n3.stickerGuide);
+ assert.match(base.content,/only after confirmation/);
+ assert.doesNotMatch(base.content,/sticker/i);
+ assert.doesNotMatch(sticker.content,/\p{Script=Han}/u);
+ const preview=api.bePresetPreview(api.beOnlinePresetEntries().find(e=>e.id==='compatibility'),true);
+ assert.ok(preview.includes(base.content)&&preview.includes(n3.stickerGuide));
+});
+test('N3 preset preview uses the same cores and samples carry only one scope note',()=>{
+ const api=presetHarness(),c={id:'a'},m={onlinePresetSwitches:{a:{'husband-like':true,'insecure-self':true}},chatStrongPersonaFidelity:{a:true}};
+ const context={n3:true,current:'早餐吃什么，做饭好吃吗'};
+ const plan=api.beOnlinePresetPlan(c,m,context);
+ assert.equal(plan.selected.length,2);
+ const entries=api.beOnlinePresetEntries();
+ for(const row of plan.rows){
+  const preview=api.bePresetPreview(entries.find(e=>e.id===row.id),true);
+  assert.ok(preview.startsWith(row.compact??row.content),row.id);
+ }
+ const text=api.renderOnlinePreset(c,m,context,plan);
+ assert.equal(text.split('Style references illustrate').length,2);
+ assert.equal(text.split('[Style reference ').length,3);
+ assert.match(text,/蟹黄汤包/);
+ assert.doesNotMatch(text,/表达要点：|只借鉴表达方式/);
+ const compact=api.renderOnlinePreset(c,m,context,{rows:plan.rows.map(e=>({...e,content:e.compact??e.content}))});
+ assert.doesNotMatch(compact,/Style reference|蟹黄汤包/);
+ const neutral=api.renderOnlinePreset(c,m,{n3:true,current:'嗯'});
+ assert.equal(neutral,compact);
+});
