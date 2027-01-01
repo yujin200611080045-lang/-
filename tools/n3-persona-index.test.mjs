@@ -118,3 +118,47 @@ test('combine explicitly nested gates and retain all author text when recalling'
  const inline='确立恋爱关系后，如果已经同居，她会发一张剧场的蓝色票根。';
  assert.doesNotMatch(conversationFocus(activityBranch(),query,inline,{},when).prompt,/蓝色票根/);
 });
+
+function promptForSetting(card,query,stage,custom){
+ const scope={roleId:'paired',maskId:'peer',branchId:'test'};
+ const blank=core.enableForChat({},scope);
+ const hub=stage?core.seedRelationship(blank,scope,{id:'start',time:earlier,stage,custom,values:{familiarity:20,trust:10,affection:5}}):blank;
+ const prepared=core.prepare(hub,scope,query,when,undefined,{persona:card,rolePersona:card,liveReply:true,protocolVariant:'N3-v1'});
+ const output=core.replyPrompt(prepared,{baseVariant:'N3-v1',persona:card},[],query);
+ return output.stateBlock.split('\n【本轮认知上下文】')[0];
+}
+
+test('paired dialogue changes only the audience and retrieves the corresponding author-written behavior',()=>{
+ const card='# 面对陌生人时\n遇到冷场，我习惯说个笑话应付过去。\n# 和亲近的朋友相处时\n遇到冷场，我习惯安静坐一会儿。\n# 在熟人面前\n遇到冷场，偷偷观察桌上的杯子。';
+ const query='遇到冷场你会怎么做';
+ const stranger=promptForSetting(card,query,'陌生人');
+ const friend=promptForSetting(card,query,'亲近的朋友');
+ assert.match(stranger,/面对陌生人时.*说个笑话/);
+ assert.doesNotMatch(stranger,/安静坐|杯子/);
+ assert.match(friend,/亲近的朋友相处时.*安静坐/);
+ assert.doesNotMatch(friend,/说个笑话|杯子/);
+ assert.doesNotMatch(promptForSetting(card,query,null),/笑话|安静坐|杯子/);
+});
+
+test('an exact author named relationship can be used without adding a general stage',()=>{
+ const card='# 双方关系为「多年笔友」时\n遇到冷场，我会说个笑话。';
+ const query='你遇到冷场会说笑话吗';
+ assert.match(promptForSetting(card,query,'其他','多年笔友'),/多年笔友.*说个笑话/);
+ assert.doesNotMatch(promptForSetting(card,query,'其他','新笔友'),/说个笑话/);
+});
+
+test('baseline and applicable contrasting trait can appear together with its original condition',()=>{
+ const card='# 性格\n遇到冷场，我习惯沉默。\n# 和亲近的朋友相处时\n遇到冷场，我习惯说笑话。';
+ const query='遇到冷场你有什么习惯';
+ const active=promptForSetting(card,query,'亲近的朋友');
+ assert.match(active,/习惯沉默/);
+ assert.match(active,/亲近的朋友相处时.*习惯说笑话/);
+ assert.doesNotMatch(promptForSetting(card,query,'普通朋友'),/习惯说笑话/);
+});
+
+test('an inline audience condition stays attached and unproven audience cannot be promoted',()=>{
+ const card='在普通朋友面前，遇到冷场我会说个笑话。';
+ const query='你遇到冷场会说笑话吗';
+ assert.match(promptForSetting(card,query,'普通朋友'),/在普通朋友面前，遇到冷场我会说个笑话/);
+ assert.doesNotMatch(promptForSetting(card,query,'陌生人'),/会说个笑话/);
+});

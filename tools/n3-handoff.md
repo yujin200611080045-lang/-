@@ -81,3 +81,6 @@ Attach common source metadata to accepted event writes and existing scoped app p
 
 ## V978 · N3 2.0 stage 2 completion pass
 Return to the persona-index acceptance checklist. Support original-card activity gates with exact activity names, a live event, a matching role utterance and a known current window. Nested supported relationship and activity clauses are conjunctive. Preserve both clauses when recalling the original. Unsupported, complex narrative clauses and unverified states stay unresolved. Leave role cards and current stage taxonomy untouched, and keep V977 experience intake. 73 deterministic tests. Full conversational behavior still depends on the model and original card quality.
+
+## V979 · N3 2.0 stage 2, paired persona checks
+In the existing recall slot, distinguish author-named interlocutor contexts and exact custom relationship names. An unknown audience does not activate those descriptions. A relevant baseline and a relevant supported exception can be carried together as separate original quotations, with a shared character budget. Paired tests keep the original card and query fixed and change only the relationship. This applies MRPrompt's cue selection and boundary idea to program-side recall. The tests exercise the assembled prompt, not MRBench generation or measured role-playing quality. 77 offline tests.

@@ -1,6 +1,17 @@
 // A read-only index over author's text. Entry categories are navigation hints;
 // they never prove that a situation occurred or a relationship has changed.
 const explicitConditionLead=/^(?:当|在)?(?:我)?[^，。\n]{1,24}(?:的时候|时)(?:[，,]|$)|^during\s+[^,]{1,40}(?:,|$)/iu;
+const socialScene=/^(?:面对([^，。]{1,24})时|(?:和|与)([^，。]{1,24})相处时|(?:在)?([^，。]{1,24})面前(?:时)?|(?:when (?:talking to|with)|around) (.{1,30}))$/iu;
+const namedRelation=/^(?:与对方的关系为|双方关系为)[「《“"]([^」》”"]{1,32})[」》”"]时$/u;
+const relationshipNames=new Map([
+ ['陌生人','陌生人'],['刚认识的人','刚认识'],['普通朋友','普通朋友'],
+ ['亲近的朋友','亲近的朋友'],['恋人','恋人'],['伴侣','伴侣'],['家人','家人'],
+ ['a stranger','陌生人'],['a close friend','亲近的朋友'],['an ordinary friend','普通朋友'],
+]);
+const isSceneCondition=value=>{
+ const opening=value.split(/[，,]/u,1)[0];
+ return conditionCue.test(value)||explicitConditionLead.test(value)||socialScene.test(opening)||namedRelation.test(opening);
+};
 const exampleCue=/例句|示例|对话范例|台词样例|examples?|sample dialogue/iu;
 const conditionCue=/如果|假如|除非|只有|只在|仅在|仅限|仅当|前提|[^，。\n]{1,20}的时候|(?:在|面对|遇到|和)[^，。\n]{1,20}(?:时|的情况下)|(?:确认关系|确立关系|确立恋爱关系|确认恋爱关系|确立伴侣关系|成为恋人|成为伴侣|相识|熟悉|交往|表白|告白|结婚|订婚|热恋|同居|分手|分开|争吵|冷战)(?:前|后|初期|阶段)|(?:关系|恋爱|交往)阶段|初识|暧昧期|婚后|\b(?:if|unless|once|when|only|after|before|until|provided)\b/iu;
 const temporaryCue=/^(?:当前(?:状态|心情|处境)?|近期(?:状态|心情)?|暂时|此刻|今天|这几天|current(?: state)?|currently|today|temporary)(?:$|[\s：:]|在|感到|很|正)/iu;
@@ -38,16 +49,16 @@ function indexSource(source){
    lastEntry.conditions.push(line);
   }
   const labels=sections.map(row=>row.label);
-  const conditions=sections.filter(row=>(conditionCue.test(row.label)||explicitConditionLead.test(row.label))).map(row=>row.quote);
+  const conditions=sections.filter(row=>isSceneCondition(row.label)).map(row=>row.quote);
   if(scopeLine)conditions.push(scopeLine);
-  if(conditionCue.test(line)||explicitConditionLead.test(line))conditions.push(line);
+  if(isSceneCondition(line))conditions.push(line);
   const kind=source.kind==='language'||[...labels,line].some(value=>exampleCue.test(value))?'example':
    conditions.length?'conditional':
    [...labels,line].some(value=>temporaryCue.test(value.replace(/^[-*]\s*/u,'')))?'temporary':
    labels.some(value=>stableHeading.test(value))?'stable':'description';
   lastEntry={sourceId:source.id,kind,line:index+1,start,end:offset,text:line,headings:labels,conditions:[...new Set(conditions)]};
   rows.push(lastEntry);
-  if(conditionCue.test(line)&&/(?:[：:,，]|时|以后|之后|后|前)$/u.test(line))scopeLine=line;
+  if(isSceneCondition(line)&&/(?:[：:,，]|面前|时|以后|之后|后|前)$/u.test(line))scopeLine=line;
  }
  return rows;
 }
@@ -76,7 +87,7 @@ export function personaRelationshipEvidence(branch,when){
  if(!confirmed||!visible(confirmed.time))return null;
  if(confirmed.origin==='seed'){
   const seed=branch.relationshipSeed;
-  return seed?.time===confirmed.time&&seed.stage===confirmed.stage
+  return seed?.time===confirmed.time&&(seed.stage==='其他'?seed.custom:seed.stage)===confirmed.stage
    ?{stage:confirmed.stage,origin:'seed',time:confirmed.time}
    :null;
  }
@@ -126,10 +137,17 @@ export function personaSituationEvidence(branch,when){
 function parseGate(condition){
  const header=headingFor(condition)?.label;
  const inline=condition.match(/^(?:如果|当)?([^，,:：]{1,80})[，,](.*)$/u);
- if(!header&&inline&&(conditionCue.test(inline[2])||/^(?:只有|仍需|还需|还须|还要|必须|同时|除非|否则)/u.test(inline[2].trim())))return null;
+ if(!header&&inline&&(isSceneCondition(inline[2])||/^(?:只有|仍需|还需|还须|还要|必须|同时|除非|否则)/u.test(inline[2].trim())))return null;
  const label=(header??inline?.[1]??condition).trim().replace(/^(?:如果|当)/u,'');
  const relationship=relationshipGates.find(gate=>gate.pattern.test(label));
  if(relationship)return {type:'relationship',value:relationship.stage};
+ const named=label.match(namedRelation);
+ if(named)return {type:'relationship',value:named[1]};
+ const audience=label.match(socialScene)?.slice(1).find(Boolean);
+ if(audience){
+  const stage=relationshipNames.get(audience.toLowerCase());
+  return stage?{type:'relationship',value:stage}:null;
+ }
  const activity=label.match(/^(?:我)?(?:正在|正处于|在)?([^，、。]{1,24})(?:的时候|时)$/u)??label.match(/^during (.{1,40})$/iu);
  return activity?{type:'activity',value:activityName(activity[1])}:null;
 }

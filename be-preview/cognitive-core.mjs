@@ -12,7 +12,7 @@ import {emptyLife,normalizeLifeUpdate,evolveLife,lifeContext,lifePrompt} from '.
 import {dimensionRegistry,normalizeDimensions,resolveDimension} from './cognitive-dimensions.mjs?v=1';
 import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
 import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
-import {buildPersonaIndex,personaApplicability,personaSituationEvidence} from './cognitive-persona-index.mjs?v=3';
+import {buildPersonaIndex,personaApplicability,personaSituationEvidence} from './cognitive-persona-index.mjs?v=4';
 import {sourceUnit,roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=12';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
 import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey,normalizeMemoryUses,verifyMemoryUses} from './cognitive-memory.mjs?v=19';
@@ -1386,19 +1386,25 @@ function personaFocus(persona,query,score,branch,when){
    if(personaApplicability(row,situation)?.status!=='met')continue;
   }else if(!['description','stable'].includes(row.kind))continue;
   const weight=lexical*3+Number(scene)*2+Number(/习惯|往往|更愿意|通常|在意|偏爱|总会|倾向|不擅长/u.test(line));
-  candidates.push({row,weight,conditional});
+  candidates.push({row,weight,conditional,lexical});
  }
- candidates.sort((a,b)=>b.weight-a.weight||Number(a.conditional)-Number(b.conditional));
- for(const {row,conditional} of candidates.slice(0,6)){
-  if(conditional){
-   const exact=[...new Set([...row.conditions,row.text])].join('\n');
-   if(exact.length<=180)return exact;
-  }else{
-   const exact=sourceUnit(persona,row.text);
-   if(exact)return exact;
-  }
+ candidates.sort((a,b)=>b.weight-a.weight||Number(b.conditional)-Number(a.conditional));
+ const chosen=[];
+ const usedText=new Set();
+ const budget=250;
+ for(const {row,conditional,lexical} of candidates.slice(0,8)){
+  if(usedText.has(row.text))continue;
+  const exact=conditional?[...new Set([...row.conditions,row.text])].join('\n'):sourceUnit(persona,row.text);
+  if(!exact||exact.length>180)continue;
+  const conditionKey=conditional?JSON.stringify(row.conditions):'';
+  const first=chosen[0];
+  if(first&&(!lexical||!first.lexical||(!conditional&&!first.conditional)||first.conditionKey===conditionKey||first.exact.length+exact.length>budget))continue;
+  chosen.push({exact,lexical,conditional,conditionKey});
+  usedText.add(row.text);
+  if(chosen.length===2)break;
  }
- return '';
+ const quotes=chosen.map(row=>row.exact);
+ return quotes.length>1?quotes:quotes[0]??'';
 }
 export function associativeRecall(query,pending,attention){
  const q=String(query??'').replace(/^【引用消息】[\s\S]*?\n【回复】/u,'').trim().slice(-500);
