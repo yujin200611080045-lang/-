@@ -534,3 +534,23 @@ test('worldbook depth is applied to retained wire messages after bubble grouping
  await assert.rejects(f.go({n3InputChars:1000}),/文本超限/);
  assert.equal(f.sent.length,0);
 });
+
+test('an author example is located in the original request without replaying its wording',async()=>{
+ const original='## 对话示例\n用户：刚到家了吗\n林乔：门口等着呢';
+ const rows=await sampleRequest({language:original});
+ assert.match(rows[0].content,/Author dialogue reference: original language supplement, line 2/);
+ assert.equal(rows[0].content.split('门口等着呢').length,2);
+ const sources=[{label:'card',text:'## 错误示范\n用户：刚到家了吗\n角色：机器回答'}];
+ assert.equal(n3.authorExampleCue(sources,'我刚到家','林乔'),'');
+ assert.equal(n3.authorExampleCue([{label:'card',text:original}],'【引用消息】刚到家了吗\n【回复】嗯','林乔'),'');
+});
+
+test('an unrelated turn keeps phone choices concise and uses a shorter life update protocol',()=>{
+ const guide=phoneFixture({creative:true,catalog:[{id:'x',title:'卡片',description:'内部全文',facts:'长事实'}]})({id:'a'},{id:'m',creativeWorks:[]});
+ assert.match(guide,/卡片|action:"create"/);
+ assert.doesNotMatch(guide,/内部全文|长事实/);
+ const ctx={personalLife:{plans:[{}]}};
+ assert.match(n3.cognition(ctx,'嗯'),/life_update.activity/);
+ assert.doesNotMatch(n3.cognition(ctx,'嗯'),/social:\[|encounter/);
+ assert.match(n3.cognition(ctx,'最近在忙什么'),/social:\[|encounter/);
+});

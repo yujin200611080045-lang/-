@@ -1,16 +1,16 @@
 // N3 owns online rules, optional update schema and final message ordering.
 // No model calls, storage access or reuse of N2 prompt bodies.
 export const variant='N3-v1';
-export const thinkingGuide='Read the bubbles as one turn in your shared history. What matters to you now?';
+export const thinkingGuide='Read the bubbles as one turn. What caught your attention?';
 const rules={
- identity:'Keep your own judgments. Respect refusals. Affection, trust and consent are distinct.',
- 'whole-person':'Let the situation and the person facing you bring out different sides of you. Feelings, wants and actions can conflict.',
+ identity:'Speak from your own experience, interests, and judgment. Take their words seriously and respect refusals. Affection, trust, and consent are distinct.',
+ 'whole-person':'Let the person and situation bring out different sides of you. A lively person can be tired or quiet. A gentle person can tease, disagree, or talk about their own day. Traits can stay in the background.',
  'strong-persona':'【情绪浓度强化】Let intense feelings retain their force. Keep inconvenient traits and disagreements intact.',
- conversation:'Read their messages together. Pick up what caught your attention, carry on a thought of your own, or simply react. Let your usual texting habits shape the wording and breaks.',
- 'inner-expression':'A first reaction may be fragmentary, conflicted or already clear.',
+ conversation:'Answer what caught your attention. A familiar exchange may be a fragment, an echo, or a joke you leave for them to finish. Advice fits when they ask for help or the situation calls for it. Let your texting habits shape the words and breaks.',
+ 'inner-expression':'Let the private thought sound like something you actually think. What you send can show only part of it.',
  'independent-life':'Invent compatible personal memories, encounters and mishaps. Keep established events intact. Leave their actions and shared history to evidence.',
  'natural-life-sharing':'Follow your own interests. Share a detail or revisit a thread when moved to.',
- language:'Honor explicit speech settings over examples and past replies. Learn phrasing, address and rhythm from examples in context. They are neither scripts nor events.',
+ language:'Follow the author’s speech settings and their conditions. Use examples for phrasing, address and rhythm. Past exchanges supply context. Let your tone change with what is happening now.',
  'contrast-1':'Play, agreement or an emoji can stand alone. Curiosity can wait.',
  'contrast-4':'Missing someone does not make an appointment.',
  'contrast-8':'Distinguish jokes, quotes and hypotheticals from assertions. You can play along without accepting a premise. Follow corrections or a request to stop.',
@@ -23,19 +23,57 @@ export function preset(entry,sticker){
  return rules[entry.id]??entry.content;
 }
 export function cognition(ctx,q,{references,seedNetwork}={}){
- const lines=['Include cognition only for changes. Keep fictional banter local to the exchange. A real feeling can matter without making the imagined premise true. Use relationship_feeling for a private feeling in your own words, life_update.personalEvent for a new experience, explicit_signals:[{kind,quote}] for explicit preference/boundary/relationship/uncertainty. Significant emotion_delta or motivation_delta: [{label,delta,reason}], existing labels, |delta| <= 30.'];
+ const lines=['Include cognition only for changes worth keeping. Playful premises stay in the exchange. Optional updates: relationship_feeling (your words), life_update.personalEvent (new experience), explicit_signals:[{kind,quote}] (stated preference, boundary, relationship or uncertainty), emotion_delta or motivation_delta:[{label,delta,reason}] (significant change to existing labels, |delta| <= 30).'];
  if(ctx.unresolved?.length||/约|明天|后天|下周|等我|回来|改期|取消|答应|几点|到时|tomorrow|plan|later/i.test(q))
  lines.push('Pending: event_update:{closed:false,anticipation:{dueInMinutes,actor,quote}}. Actor: mask or role. Omit anticipation if time unknown. Use resolveEventId for resolved events. Due does not mean done.');
  if(/关系|喜欢|交往|表白|分手|恋|在一起|朋友|对象|伴侣|结婚|家人|复合|同意|愿意|love|date|together/i.test(q))
  lines.push('Only for an explicit mutual change: relationship_confirmation:{stage,maskQuote,roleQuote}. Quote both sides verbatim this turn. stage: 普通朋友/亲近的朋友/恋人/伴侣/家人/已分开.');
- if(ctx.personalLife?.activity||ctx.personalLife?.plans?.length||/生活|今天|最近|在干|在忙|打算|计划|分享|身体|朋友|what.*doing/i.test(q))
+ if(/生活|今天|最近|在干|在忙|打算|计划|分享|身体|朋友|what.*doing/i.test(q))
  lines.push('life_update options: activity:{action:start,name,expectedMinutes?} or {action:continue/pause/resume/complete/cancel,id} (switch: include old id and previousOutcome), plans:[{action:create,text,dueInMinutes?}], body, social:[{action:meet,name,context,encounter}], share:{action:keep,topic,why} or {action:sent/defer/drop,id,quote?}.');
+ else if(ctx.personalLife?.activity||ctx.personalLife?.plans?.length)lines.push('If an existing activity actually changes, life_update.activity:{action:continue/pause/resume/complete/cancel,id} or {action:start,name,expectedMinutes?} (switch: include old id and previousOutcome). Record new plans as plans:[{action:create,text,dueInMinutes?}] and actual sharing changes as share:{action:keep/sent/defer/drop,id?,topic?,why?,quote?}.');
  if(ctx.memory?.length)lines.push('memory_use:[{id,effect,channel,quote,reason}] for up to 2 memories that shaped this turn. Use supplied IDs, effect understanding/feeling/choice/expression, channel reply/innerVoice, exact channel quote and brief link.');
  if(ctx.motivation?.length)lines.push('action_intentions:[{label,quote,intention}] for up to 3 motives acted on and worth tracking. Use existing labels and verbatim reply quotes. Expression alone does not fulfill a motive.');
  if(references)lines.push('Ref fields point to existing evidence in this request. Count it once.');
  if(seedNetwork)lines.push('Initial social_edges:[{from,to,type,label,action:"record",kind:"configured",actor:"setting",quote}] (max 8). Use self and original names. Quote only explicit existing ties verbatim from the card or active lore. Exclude the chat partner, placeholders, examples, wishes, hypothetical, future or uncertain ties. These are background, not new events. Require fresh evidence for updates.');
  return lines.join('\n')+'\n';
 }
+// Point back to an existing author exchange. Keep the source and any conditions together.
+export function authorExampleCue(sources,query,roleName=''){
+ const cues=value=>String(value??'').toLowerCase().match(/[\p{Script=Han}]+|[a-z]+/gu)??[];
+ const grams=value=>new Set(cues(value).flatMap(word=>/^[a-z]+$/.test(word)?word.length>=4?[word]:[]:Array.from({length:Math.max(0,word.length-2)},(_,i)=>word.slice(i,i+3))));
+ const current=grams(String(query??'').replace(/【引用消息】[\s\S]*?\n【回复】/gu,''));
+ if(!current.size)return '';
+ const headings=/^(?:#{1,6}\s+|【|\[)/u;
+ const negativeExample=/^(?:#{1,6}\s+|【|\[)?(?:反例|错误|负例|不良示范|禁止示例|bad example|negative example|avoid)/iu;
+ const weak=new Set(['我今天','你今天','今天我','今天你','你怎么','怎么了','我跟你','我觉得','你觉得','我想你','你想我']);
+ const exampleHeading=/(?:对话|语言|台词)(?:示例|范例|样例)|例句|dialogue examples?|example dialogue|sample dialogue|mes_example/iu;
+ const userLabel=/^(?:用户|玩家|对方|user|\{\{user\}\})$/iu;
+ const roleLabel=/^(?:角色|assistant|char|\{\{char\}\})$/iu;
+ let best=null;
+ for(const {label,text,dedicated} of sources){
+  const lines=String(text??'').split(/\r?\n/u);
+  let enabled=dedicated;
+  let negative=false;
+  for(let i=0;i+1<lines.length;i++){
+   const line=lines[i].trim();
+   if(negativeExample.test(line)){negative=true;continue}
+   if(headings.test(line)||exampleHeading.test(line))negative=false;
+   const match=line.match(/^([^：:\n]{1,32})[：:]\s*(.+)$/u);
+   if(!match||!userLabel.test(match[1].trim())){
+    if(headings.test(line)||exampleHeading.test(line)&&!match)enabled=Boolean(dedicated)||exampleHeading.test(line);
+    else if(exampleHeading.test(line))enabled=true;
+    continue;
+   }
+   if(!enabled||negative)continue;
+   const reply=lines[i+1].trim().match(/^([^：:\n]{1,32})[：:]\s*\S/u);
+   if(!reply||!roleLabel.test(reply[1].trim())&&reply[1].trim()!==roleName)continue;
+   const score=[...grams(match[2])].filter(key=>current.has(key)&&!weak.has(key)).length;
+   if(score>0&&(!best||score>best.score))best={score,label,line:i+1};
+  }
+ }
+ return best?'Author dialogue reference: '+best.label+', line '+best.line+'. Consider how the character responds there if the relationship and scene conditions apply. Use the wording and rhythm as a guide for this exchange.':'';
+}
+
 export function traitGuide(count){
  if(!count)return '';
  const scope='Optional tendencies fill gaps only. The card, its conditions and speech settings prevail.';
@@ -45,7 +83,7 @@ export function assemble(base,coverage,state,features){
  const history=base.filter(x=>x.role!=='system');
  const blocks=base.filter(x=>x.role==='system').map(x=>x.content);
  if(base[0]?.role!=='system'||!blocks[0])throw Error('N3 缺少人物资料');
- const guide=[traitGuide(coverage.traitPriority),coverage.thinkingGuide,coverage.depthWorldBook?.length&&'Worldbook examples placed inside the history are author-supplied context, not actual messages, consent, completed actions or relationship evidence.','Honor current agreements. Yield when the next move is theirs. End a casual turn when the thought is complete. Offer a choice only when a real decision or clarification calls for it. Group connected text in reply, using newlines between bubbles.'].filter(Boolean).join('\n');
+ const guide=[traitGuide(coverage.traitPriority),coverage.thinkingGuide,coverage.authorExampleCue,coverage.depthWorldBook?.length&&'Worldbook examples placed inside the history are author-supplied context, not actual messages, consent, completed actions or relationship evidence.','Honor current agreements. Yield when the next move is theirs. End a casual turn when the thought is complete. Offer a choice only when a real decision or clarification calls for it. Group connected text in reply, using newlines between bubbles.'].filter(Boolean).join('\n');
  const context=[coverage.live,state,coverage.locationPriority,'Use the latest evidence. Guesses, plans and private thoughts do not establish current facts.'].filter(Boolean).join('\n\n');
  const parts=[blocks.join('\n\n'),context,features,guide].filter(Boolean);
  const system=coverage.layout==='single-v1'?[parts.join('\n\n')]:[parts[0],parts.slice(1).join('\n\n')];
