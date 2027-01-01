@@ -1,4 +1,4 @@
-import {cognition as n3Protocol} from './online-n3.mjs?v=4';
+import {cognition as n3Protocol} from './online-n3.mjs?v=5';
 import {normalizeRoleSchedule} from './role-schedule.mjs?v=2';
 import {offstageTags,offstageQualities,validOffstageKind,offstageLifeUpdate,directorEntry,directorRecords,dueDirector,directorResolution} from './offstage-data.mjs?v=3';
 import {phoneSocialThreads,phoneSocialContext,livePhoneSocialContext,phoneSocialMessages,parsePhoneSocial} from './cognitive-phone-social.mjs?v=5';
@@ -11,14 +11,14 @@ import {emptyLife,normalizeLifeUpdate,evolveLife,lifeContext,lifePrompt} from '.
 import {dimensionRegistry,normalizeDimensions,resolveDimension} from './cognitive-dimensions.mjs?v=1';
 import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
 import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
-import {roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=10';
+import {sourceUnit,roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=11';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
 import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey,normalizeMemoryUses,verifyMemoryUses} from './cognitive-memory.mjs?v=18';
 import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.mjs?v=5';
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=5';
 import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallBehaviorHabits,habitRecallCandidate} from './cognitive-habits.mjs?v=7';
 import {evolveContinuity,motivationContext,recordMotivationIntentions,normalizeTurnIntentions,captureTurnIntentions,parseContinuityReflection,applyMotivationFeedback,applyLatentOps,applyLatentPromotions,latentEligibility,latentRows,latentContext,MOTIVATION_HALF_LIFE,LATENT_HALF_LIFE} from './cognitive-continuity.mjs?v=8';
-import {parseInitialization} from './cognitive-initialization.mjs?v=9';
+import {parseInitialization} from './cognitive-initialization.mjs?v=10';
 import {parseBehaviorFeedback,verifiedOfflineBehavior} from './cognitive-behavior.mjs?v=24';
 import {otherEvidence,parseOtherOps,evolveOtherProfile,recallOtherProfile} from './cognitive-other.mjs?v=9';
 
@@ -1314,7 +1314,8 @@ function personaFocus(persona,query,score){
   const weight=lexical*3+Number(scene)*2+Number(/习惯|往往|更愿意|通常|在意|偏爱|总会|倾向|不擅长/u.test(line));
   candidates.push({line,weight});
  }
- return candidates.sort((a,b)=>b.weight-a.weight)[0]?.line;
+ const best=candidates.sort((a,b)=>b.weight-a.weight)[0];
+ return best?sourceUnit(String(persona),best.line):'';
 }
 export function associativeRecall(query,pending,attention){
  const q=String(query??'').replace(/^【引用消息】[\s\S]*?\n【回复】/u,'').trim().slice(-500);
@@ -2017,7 +2018,7 @@ export const CognitiveCore={
   const events=EventStore.append(branch,event),state=updateState(branch.state,event),version=branch.version+1;
   return StateStore.write(hub,scope,{...branch,events,state,version,history:[...branch.history,{eventId:id,version,applied:true,chatIndex:null,replyId:null,...checkpointFor(branch,state)}]});
  },
- phoneSocialGraph(hub,scope,persona,peerName){const b=StateStore.read(hub,scope),f=readRoleFoundation(hub,scope.roleId,persona);const g=networkWithLife(mergeRoleSocialNetwork(f.socialNetwork,b.state.socialNetwork,{peerName}),b.state.personalLife);return {people:g.people.slice(0,80).map(({id,name,context})=>({id,name,context})),edges:g.edges.slice(-100).map(({id,from,to,type,label,note,status})=>({id,from,to,type,label,note,status}))}},
+ phoneSocialGraph(hub,scope,persona,peerName,books){const b=StateStore.read(hub,scope),f=readRoleFoundation(hub,scope.roleId,persona,undefined,books);const g=networkWithLife(mergeRoleSocialNetwork(f.socialNetwork,b.state.socialNetwork,{peerName}),b.state.personalLife);return {people:g.people.slice(0,80).map(({id,name,context})=>({id,name,context})),edges:g.edges.slice(-100).map(({id,from,to,type,label,note,status})=>({id,from,to,type,label,note,status}))}},
  rolePhoneRecords(hub,scope,appId=null){
   const branch=StateStore.read(hub,scope),live=new Set(branch.history.filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId));
   return branch.events.filter(e=>e.source==='inspectphone'&&e.phoneApp&&live.has(e.id)&&(!appId||e.phoneApp.id===appId)).flatMap(e=>(e.phoneApp.entries??[]).map((item,i)=>({...item,id:e.id+':'+i,eventId:e.id,time:e.time,appId:e.phoneApp.id,appName:e.phoneApp.name}))).reverse();
@@ -2036,10 +2037,10 @@ export const CognitiveCore={
   const events=EventStore.append(branch,event),state=updateState(branch.state,event),version=branch.version+1;
   return StateStore.write(hub,scope,{...branch,events,state,version,history:[...branch.history,{eventId:id,version,applied:true,chatIndex:null,replyId:null,...checkpointFor(branch,state)}]});
  },
- recordPhoneSocial(hub,scope,{id,time,raw,rolePersona,roleName,maskName}){
+ recordPhoneSocial(hub,scope,{id,time,raw,rolePersona,roleName,maskName,foundationBooks}){
   if(!text(id,100)||!Number.isFinite(Date.parse(time)))throw Error('查手机记录无效');
   const branch=StateStore.read(hub,scope);if(branch.events.some(e=>e.id===id))return hub;
-  const foundation=readRoleFoundation(hub,scope.roleId,rolePersona,time),graph=networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:maskName}),branch.state.personalLife);
+  const foundation=readRoleFoundation(hub,scope.roleId,rolePersona,time,foundationBooks),graph=networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:maskName}),branch.state.personalLife);
   const result=parsePhoneSocial(raw,{id,time,graph,roleName,maskName,prior:phoneSocialThreads(branch)});
   const event={id,time,source:'inspectphone',evolutionVersion:branch.settings.evolutionVersion,participants:[scope.roleId,scope.maskId],branchId:scope.branchId,observed:result.observed,messageIds:[],phoneThreads:result.threads,networkPeople:result.people,networkOps:result.ops,closed:true,visibility:'role-fiction',audit:{parse:'ok',commit:'applied',apiCalls:1}};
   const events=EventStore.append(branch,event),state=updateState(branch.state,event),version=branch.version+1;
@@ -2133,7 +2134,19 @@ export const CognitiveCore={
   let branch=StateStore.read(hub,scope);
   if(!branch.enabled)return null;
   if(Number.isInteger(index))branch=StateHistory.rewind(branch,index,when);
-  const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);
+  // Filter stale initialization evidence before projecting this branch. Preserve the persisted history.
+  if(branch.initialization&&materials?.settingSources){
+   const valid=new Set(materials.settingSources.map(s=>JSON.stringify([s.type,s.text])));
+   const init=branch.initialization;
+   const sources=init.sources.map(s=>!s.invalidated&&['有效世界书','角色原始设定','角色卡初始情感关系（不覆盖人物身份）','公开面具设定','当前对象身份依据'].includes(s.type)&&!valid.has(JSON.stringify([s.type,s.text]))?{...s,invalidated:when}:s);
+   if(sources.some((s,i)=>s!==init.sources[i])){
+    const removed=new Set(sources.filter(s=>s.invalidated).map(s=>s.id));
+    const data=Object.fromEntries(Object.entries(init.data).map(([k,rows])=>[k,rows.filter(r=>!r.evidence.some(id=>removed.has(id)))]));
+    const initialization={...init,sources,data};
+    branch={...branch,initialization,state:rebuildCognitiveState(branch,branch.history,initialization)};
+   }
+  }
+  const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when,materials?.foundationBooks);
   const privateChat=materials?.liveReply&&!materials.appAccess;
   const attention=privateChat?independentAttention(foundation,branch.state.personalLife,when,query):{};
   const focus=privateChat?conversationFocus(branch,query,materials.persona,attention,when):{};
@@ -2271,7 +2284,7 @@ export const CognitiveCore={
   const relationshipSnapshot=currentRelationship?turnRelationshipSnapshot(input.replay?(originalEvent?.relationshipSnapshot?.confirmed?.origin==='turn'?{stage:originalEvent.relationshipSnapshot.confirmed.stage,maskQuote:originalEvent.relationshipSnapshot.confirmed.evidence.find(e=>e.actor==='mask')?.quote,roleQuote:originalEvent.relationshipSnapshot.confirmed.evidence.find(e=>e.actor==='role')?.quote}:null):validated.relationship_confirmation,{id:input.id,time:input.time,observed}):null;
   const networkLife=lifeUpdate?evolveLife(branch.state.personalLife,{id:input.id,time:input.time,lifeUpdate,...(originalEvent?{lifeSourceId:originalEvent.lifeSourceId??originalEvent.id}:{})}):branch.state.personalLife;
   const networkObserved=[...observed,...(lifeUpdate?.social??[]).map(r=>({actor:'life',text:r.encounter}))];
-  const foundation=readRoleFoundation(hub,scope.roleId,input.rolePersona,input.time);
+  const foundation=readRoleFoundation(hub,scope.roleId,input.rolePersona,input.time,input.foundationBooks);
   const networkOps=applied?parseNetworkOps(validated.networkOps,networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:input.peerName}),networkLife),[{id:input.id,time:input.time,observed:networkObserved}],{setting:input.networkSettingSource??'',peerName:input.peerName,allowSetting:input.source==='chat'&&!input.replay&&!(branch.state.socialNetwork?.edges??[]).some(e=>e.kind==='configured')}):[];
   const event={...(networkOps.length?{networkOps}:{}),...(relationshipSnapshot?{relationshipSnapshot}:{}),...(relationshipFeeling&&relationshipFeeling!==branch.state.relationshipSnapshot?.feeling?{relationshipFeeling}:{}),...(relationshipStage&&relationshipStage!==branch.state.relationshipSnapshot?.perceivedStage?{relationshipStage}:{}),...(lifeUpdate?{lifeUpdate,...(originalEvent?{lifeSourceId:originalEvent.lifeSourceId??originalEvent.id}:{})}:{}),evolutionVersion:branch.settings.evolutionVersion,id:input.id,source:input.source,time:input.time,participants:[scope.roleId,scope.maskId],
    branchId:scope.branchId,...(roleMessage?{roleMessage}:{}),...(input.offlineChapterId?{offlineChapterId:input.offlineChapterId,...(text(input.offlineSceneId,100)?{offlineSceneId:input.offlineSceneId}:{})}:{}),...(input.source==='chat'&&!input.replay&&audit?.context?.behaviorDecision?{behaviorDecision:audit.context.behaviorDecision}:{}),...(input.source==='homestead'&&input.homeActivity?.result==='completed'?{homeActivity:input.homeActivity}:{}),observed,explicitSignals,beliefOps:validated.belief_ops??[],understanding:validated.appraisal??null,appraisalRevision:validated.appraisal_revision??null,messageIds,

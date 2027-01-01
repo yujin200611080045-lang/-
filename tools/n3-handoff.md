@@ -57,3 +57,6 @@ C 请求治理首批。N3 由首次正式生成提出联网申请，取消独立
 C 统一动作首批。N3 可使用 actions 数组申请语音通话、自拍、签名、匿名提问、情侣空间邀请与邀请回应。校验后适配到已有执行器，保留旧格式与现有权限。在单次输出内合并同类动作，冲突沿用显式旧字段。重生成沿用既有执行限制。47 项请求和动作测试通过。创作、餐食、空间复杂操作、账号互通和持久操作防重仍待迁移。
 
 V969 — N3 keeps current conversational agreements, adds a scoped host cue for lateral puzzles, and recovers uniquely matched translations after bubble shifts. No additional model request.
+
+## V970 · N3 2.0 phase 1, base c255b28
+Save a changed nonempty card before one configured extraction request. Preserve existing branches. Empty or unchanged saves do not retry. Retry manually in the hub. English extraction instructions only, chat body frozen. Permanent role books are checked at chat read time. Legacy profiles without book provenance need re-extraction. Exclude keyword books from initialization. Project only supported initialization entries at preparation, including after a reset. No deletion of historical events or archival snapshots. Skip ambiguous, conditional or oversized focus excerpts. Keep standalone relationship input once on N3. 56 offline tests including 7 foundation cases. No model-quality claim. Next audit old archive display, reflection and replay paths separately before broadening the migration.

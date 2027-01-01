@@ -1219,7 +1219,7 @@ function beRoleMomentReady(c,m,now=Date.now()){
  )<=now;
 }
 function beRoleMomentPeople(c,m){
- const core=window.__beCognitive.CognitiveCore,graph=core.phoneSocialGraph(db.cognitiveHub,beCognitiveScope(c,m),c.prompt,m.name);
+ const core=window.__beCognitive.CognitiveCore,graph=core.phoneSocialGraph(db.cognitiveHub,beCognitiveScope(c,m),c.prompt,m.name,beRoleFoundationWorldBook(c));
  const contacts=new Map();
  for(const edge of graph.edges){
   if(edge.status!=='active')continue;
@@ -1450,7 +1450,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.969',
+      '导航栏位置检测 · V0.10.1.970',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -4518,7 +4518,7 @@ async function beRolePhoneGenerate(t,app=null){
   let messages;
   if(app?.kind==='messages'){
    const threads=core.phoneSocialThreads(db.cognitiveHub,scope).slice(0,8).map(x=>({...x,messages:x.messages.slice(-6)}));
-   messages=core.phoneSocialMessages({roleName:c.name,persona:context.persona,graph:core.phoneSocialGraph(db.cognitiveHub,scope,c.prompt??'',m.name),life:context.personalLife,previous:threads,clock:context.clock,cognition:context.cognition,roleSchedule:context.roleSchedule,recentPhoneRecords:context.recentPhoneRecords});
+   messages=core.phoneSocialMessages({roleName:c.name,persona:context.persona,graph:core.phoneSocialGraph(db.cognitiveHub,scope,c.prompt??'',m.name,beRoleFoundationWorldBook(c)),life:context.personalLife,previous:threads,clock:context.clock,cognition:context.cognition,roleSchedule:context.roleSchedule,recentPhoneRecords:context.recentPhoneRecords});
   }else messages=app?api.rolePhoneContentMessages(app,context,previous):api.rolePhoneCatalogMessages(context);
   const key=!app?'apps':app.kind==='messages'?'threads':'entries',kind=!app?'inspect-phone-catalog':app.kind==='messages'?'inspect-phone-social':'inspect-phone-app';
   const protocol=api.rolePhoneOutputRule(key)+(app?.kind==='messages'?'\n每条消息只写一句口语或独立短消息。同一个人连续发言也逐条分开，正文不写时间和姓名。':'')+(app&&app.kind!=='messages'?'\n'+api.rolePhoneContentProtocol(app):''),payload=[...messages,{role:'user',content:protocol}];
@@ -4538,7 +4538,7 @@ async function beRolePhoneGenerate(t,app=null){
    if(!valid())throw Error('角色资料已变化');
    const latest=db.cognitiveHub,id='role-phone-'+uid(),time=new Date().toISOString();
    if(!core.view(latest,scope).enabled)throw Error('认知中枢已关闭');
-   const next=app.kind==='messages'?core.recordPhoneSocial(latest,scope,{id,time,raw,rolePersona:c.prompt??'',roleName:c.name,maskName:m.name}):core.recordRolePhoneApp(latest,scope,{id,time,app,entries});
+   const next=app.kind==='messages'?core.recordPhoneSocial(latest,scope,{id,time,raw,foundationBooks:beRoleFoundationWorldBook(c),rolePersona:c.prompt??'',roleName:c.name,maskName:m.name}):core.recordRolePhoneApp(latest,scope,{id,time,app,entries});
    if(next===latest)throw Error('没有新增记录');
    if(api.isDiscoveryApp(app)&&core.rolePhoneRecords(next,scope,app.id).filter(r=>r.eventId===id&&r.result&&r.reaction).length<6)throw Error('未保存满6条完整浏览记录，请重新刷新');
    await beSaveCognitiveHub(next);
@@ -4638,7 +4638,7 @@ function beInspectPhonePage(linked=false){
 async function beGenerateInspectMessages(c,m){
  const busy=experimentBusy();if(busy)return alert('请等待：'+busy);
  const core=window.__beCognitive.CognitiveCore,scope=beCognitiveScope(c,m),persona=c.prompt??'',now=new Date(),time=now.toISOString(),metrics={};
- const viewState=core.view(db.cognitiveHub,scope,persona),life=viewState.state.personalLife??{},graph=core.phoneSocialGraph(db.cognitiveHub,scope,persona,m.name);
+ const viewState=core.view(db.cognitiveHub,scope,persona),life=viewState.state.personalLife??{},graph=core.phoneSocialGraph(db.cognitiveHub,scope,persona,m.name,beRoleFoundationWorldBook(c));
  const previous=core.phoneSocialThreads(db.cognitiveHub,scope).slice(0,8).map(t=>({...t,messages:t.messages.slice(-6)}));
  const clock=beRoleClock(c,now,historyFor(c,m),false,m),query=['第三方社交 日常生活 当前活动 未完成事项',...previous.map(t=>t.name+' '+t.messages.slice(-2).map(x=>x.text).join(' '))].join('\n');
  const cognition=core.roleCognitionContext(core.prepareApp(db.cognitiveHub,scope,query,time,undefined,{...beCognitiveMaterials(c,m),clock})?.context,['personalLife','socialNetwork','phoneSocial','recentSituations']);
@@ -4649,7 +4649,7 @@ async function beGenerateInspectMessages(c,m){
   const raw=await request(beCognitivePreset(c),core.phoneSocialMessages({roleName:c.name,persona,graph,life:{activity:life.activity,plans:life.plans?.slice(-6),events:life.events?.slice(-8),social:{people:life.social?.people?.slice(-20),encounters:life.social?.encounters?.slice(-8)}},previous,clock,cognition}),'inspect-phone-social',beCognitiveExperiment(scope),null,{metrics});
   if(metrics.finishReason==='length')throw Error('消息生成输出被截断');
   if(db.cards.find(r=>r.id===c.id)?.prompt!==persona||!db.masks.some(r=>r.id===m.id))throw Error('角色设定或面具已改变，请重新生成');
-  await beSaveCognitiveHub(core.recordPhoneSocial(db.cognitiveHub,scope,{id:uid(),time,raw,rolePersona:persona,roleName:c.name,maskName:m.name}));
+  await beSaveCognitiveHub(core.recordPhoneSocial(db.cognitiveHub,scope,{id:uid(),time,raw,foundationBooks:beRoleFoundationWorldBook(c),rolePersona:persona,roleName:c.name,maskName:m.name}));
   beLinkedScan();
   finishGeneration('ok');if(active()){beInspectThread=null;beInspectPhonePage();status('新消息已保存，并同步到认知中枢。')}
  }catch(e){finishGeneration('failed',e.message);status('生成未完成：'+e.message+'。原有记录保留。')}
@@ -5832,7 +5832,7 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null,expand=false
   const basePrompt=beOfflineBuildPrompt(c,m,thread,{reroll,wordingState,lengthReference:expected,chapterId:expected?.id,chapterTime:expected?.time,captureCognition:v=>{cognitiveContext=v},captureQualityEvidence:v=>{qualityEvidence=v}}),commitCognition=!!cognitiveContext;
   const modelPreset=beCognitivePreset(c),writingPreset=api.resolveOfflinePreset(db.offlinePresets,thread.presetId);
   const prompt=expand?api.offlineExpansionPrompt(basePrompt,expected,thread.range):basePrompt;
-  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.969',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
+  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.970',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
   beOfflineRememberPrompt(key,prompt,traceLabel);
   const metrics={},raw=await request(modelPreset,prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,effort:beThinkingSettings('offline',c).effort,silent:true,offlineOutputLimit:thread.outputLimit,offlineMaxWords:thread.range.max,taskScope:'offline-longform:'+key});
   const result=api.offlineLocalResult(raw,thread.range,metrics.finishReason,{commitCognition});
@@ -5930,12 +5930,13 @@ function beCognitiveMaterials(c,m,index,when,replay=false){
  // Live requests retain untimed legacy material; historical requests require a known occurrence.
  const strictBoundary=historical||replay;
  const shared=beAppExperienceView(c,m,cutoff,strictBoundary).memory;
- return {rolePersona:c.prompt??'',peerName:m.name,initialRelationship:c.initialRelationships?.[m.id]??'',persona:resolveChatPlaceholders(c.prompt??'',c,m,chatMaskProfile(c,m)),relationship:beCognitiveRelationship(c,m),
+ const foundationBooks=beRoleFoundationWorldBook(c);
+ return {foundationBooks,settingSources:beInitialSettingSources(c,m,foundationBooks),rolePersona:c.prompt??'',peerName:m.name,initialRelationship:c.initialRelationships?.[m.id]??'',persona:resolveChatPlaceholders(c.prompt??'',c,m,chatMaskProfile(c,m)),relationship:beCognitiveRelationship(c,m),
   memory:[...summaries,...beCognitiveMaterialBoundary(shared,cutoff,strictBoundary)]};
 }
 function beRoleFoundationWorldBook(c){
  return window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id)
-  .filter(entry=>entry.scope!=='global'&&entry.enabled!==false&&typeof entry.body==='string'&&entry.body.trim())
+  .filter(entry=>entry.scope!=='global'&&entry.enabled!==false&&!String(entry.keywords??'').trim()&&typeof entry.body==='string'&&entry.body.trim())
   .map(({title,body},index)=>({id:'world-role-'+index,title,body}));
 }
 function beInitialSettingSources(c,m,worldBook){
@@ -5946,7 +5947,8 @@ function beInitialSettingSources(c,m,worldBook){
  add('peer-binding','当前对象身份依据',peer);
  add('initial-relationship','角色卡初始情感关系（不覆盖人物身份）',c.initialRelationships?.[m.id]);
  const entries=window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id);
- const world=window.__beDesktop.worldBookContext(worldBook?entries.filter(entry=>entry.scope==='global'):entries,[persona,chatUserName(m),c.initialRelationships?.[m.id]].filter(Boolean).join('\n'),{raw:true,keywordLimit:Infinity});
+ const permanent=entries.filter(e=>!String(e.keywords??'').trim());
+ const world=window.__beDesktop.worldBookContext(worldBook?permanent.filter(entry=>entry.scope==='global'):permanent,[persona,chatUserName(m),c.initialRelationships?.[m.id]].filter(Boolean).join('\n'),{raw:true,keywordLimit:Infinity});
  add('world-before','有效世界书',world.before);add('world-after','有效世界书',world.after);
  worldBook?.forEach(entry=>add(entry.id,'有效世界书',entry.body));
  return sources;
@@ -6000,11 +6002,11 @@ async function beInitializeRoleFoundation(scope){
  try{
   const worldBook=beRoleFoundationWorldBook(c),sources=beInitialSettingSources(c,m,worldBook),eligible=beCanInitializeFromSettings(api.CognitiveCore.view(db.cognitiveHub,scope),api.CognitiveCore.hasBranch(db.cognitiveHub,scope));
   const messages=api.CognitiveCore.roleFoundationMessages(persona,{peerName,worldBook});
-  messages[0].content+='\n六个自身档案数组和 social_edges 均须返回，无明确依据的数组留空。即使同时生成 initial_cognition，也不要把面具、私聊或初始关系写进这些数组。';
+  messages[0].content+='\nReturn all six profile arrays and social_edges, empty if unsupported. Keep all peer, private chat and initial relationship information out of these arrays.';
   if(eligible){
    const extraSources=sources.filter(source=>!source.id.startsWith('world-role-'));
    const initial=api.initializationMessages(extraSources,time);
-   messages[0].content+='\n同一 JSON 根对象另外返回 initial_cognition 对象，独立用于当前面具分支。第一份资料里的 worldBook 条目也可供初始认知引用，依据使用它们各自的 id。以下仅约束 initial_cognition：\n'+initial[0].content;
+   messages[0].content+='\nAlso return initial_cognition for this peer in the same JSON root. You may cite the first document’s worldBook ids. The following applies only to initial_cognition:\n'+initial[0].content;
    messages.push(initial[1]);
   }
   const raw=await request(beCognitivePreset(c),messages,'cognitive-role-foundation',beCognitiveExperiment(scope),null,{metrics});
@@ -6383,6 +6385,7 @@ async function beCognitiveChat(c,m,messages,msg,when,index,p,number,replyCoverag
  const priorVoices=core.recentSubjectiveExperiences(history,when.toISOString());
  if(!core.view(chatHub,scope).enabled){const voices=core.focusChatContext({recentSubjectiveExperiences:priorVoices},msg).recentSubjectiveExperiences.filter(v=>v.pastInnerVoice||v.pastUnspokenWords);return {scope,messages:voices.length?styleLabAppend(messages,core.subjectiveContinuityRule+'\n【近期主观经历】\n'+JSON.stringify(voices)):messages,replyCoverage,unpack:raw=>({reply:raw,delta:null})};}
  const materials=beCognitiveMaterials(c,m,index,when);
+ if(initialAffection&&replyCoverage?.baseVariant==='N3-v1')delete materials.initialRelationship;
  if(Number.isInteger(replyCoverage?.recentStart))materials.memory=materials.memory.filter(r=>!Number.isInteger(r.start)||r.end<=replyCoverage.recentStart&&(r.pinned===true||r.userEdited===true||!(replyCoverage.rawRecall??[]).some(x=>x.start<r.end&&x.end>r.start)));
  const prepared=api.CognitiveCore.prepare(chatHub,scope,msg,when.toISOString(),index,{...materials,budgetProfile:replyCoverage?.budgetProfile,clock:replyCoverage?.clock,recallSituations:priorVoices,liveReply:true,protocolVariant:replyCoverage?.baseVariant});
  let decision=null;
@@ -6560,6 +6563,7 @@ function beCommitCognitiveChat(hub,cog,result,metrics,queued,reply,history,index
  const observed=beCognitiveObserved(queued,reply,history);
  return window.__beCognitive.CognitiveCore.commit(hub,cog.scope,{
   id:uid(),source:'chat',time:reply.time,chatIndex:index,replyId:reply.id,observed,messageIds:observed.map(row=>row.messageId),replay,
+  foundationBooks:db.cards.filter(c=>c.id===cog.scope.roleId).flatMap(beRoleFoundationWorldBook),
   rolePersona:db.cards.find(c=>c.id===cog.scope.roleId)?.prompt,peerName:db.masks.find(m=>m.id===cog.scope.maskId)?.name,
   networkSettingSource:[window.__beCognitive.CognitiveCore.view(hub,cog.scope,db.cards.find(c=>c.id===cog.scope.roleId)?.prompt).roleFoundation?.socialNetwork?null:cog.replyCoverage?.roleSource?.persona,cog.replyCoverage?.roleSource?.worldBefore,cog.replyCoverage?.roleSource?.worldAfter].filter(Boolean).join('\n\n'),
   audit:{context:cog.context,parse:result.parse,error:result.error,raw:result.raw,innerVoice:reply.innerVoice??'',
@@ -7775,7 +7779,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.969'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.970'});
 }
 function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
@@ -8105,7 +8109,7 @@ window.__beStartOffstage=accountId=>{
    const messages=window.__beOffstage.offstageMessages({
     roleName:c.name,instant:now.toISOString(),
     peer:publicChatIdentity(c,m),clock:timeContext(c,m,now,history,clock),
-    roleSchedule,personalLife:context.personalLife,socialHistory:life.social,chapterHistory,socialNetwork:context.socialNetwork,fullSocialGraph:core.phoneSocialGraph(db.cognitiveHub,scope,c.prompt,m.name),relationship:core.relationshipSummary(core.view(db.cognitiveHub,scope).state),memories:(context.memory??[]).slice(0,8),
+    roleSchedule,personalLife:context.personalLife,socialHistory:life.social,chapterHistory,socialNetwork:context.socialNetwork,fullSocialGraph:core.phoneSocialGraph(db.cognitiveHub,scope,c.prompt,m.name,beRoleFoundationWorldBook(c)),relationship:core.relationshipSummary(core.view(db.cognitiveHub,scope).state),memories:(context.memory??[]).slice(0,8),
     cognition:core.roleCognitionContext(context,['personalLife','socialNetwork','relationships','memory','phoneSocial']),
     director:director?{id:director.id,mode:director.mode,text:director.text,dueAt:director.dueAt,anchor:director.anchor?beOffstageArticles(p).filter(a=>a.id===director.anchor).map(({title,summary,thread})=>({title,summary,thread}))[0]:undefined}:undefined,
     previous
@@ -8297,7 +8301,7 @@ async function beLinkedGenerate(p){
  if(!preset?.url||!preset.model||beLinkedRunning.has(p.id)||!core.view(db.cognitiveHub,scope).enabled)return;
  const valid=()=>beLinkedPairs().some(x=>x.id===p.id&&x.r.id===p.r.id);
  const fingerprint=()=>JSON.stringify([c.prompt,m.prompt,historyFor(c,m).at(-1)?.id,beLinkedThreads(p)[0]?.messages.at(-1)?.id]);
- const initial=fingerprint(),now=new Date(),state=core.view(db.cognitiveHub,scope,c.prompt).state,life=state.personalLife??{},graph=core.phoneSocialGraph(db.cognitiveHub,scope,c.prompt,m.name),previous=beLinkedThreads(p).slice(0,8).map(t=>({...t,messages:t.messages.slice(-6)}));
+ const initial=fingerprint(),now=new Date(),state=core.view(db.cognitiveHub,scope,c.prompt).state,life=state.personalLife??{},graph=core.phoneSocialGraph(db.cognitiveHub,scope,c.prompt,m.name,beRoleFoundationWorldBook(c)),previous=beLinkedThreads(p).slice(0,8).map(t=>({...t,messages:t.messages.slice(-6)}));
  beLinkedRunning.add(p.id);beLinkedDue.set(p.id,Date.now()+30*60000);
  try{
   const clock=beRoleClock(c,now,historyFor(c,m),false,m),query=['第三方社交 日常生活 当前活动 未完成事项',...previous.map(t=>t.name+' '+t.messages.slice(-2).map(x=>x.text).join(' '))].join('\n');
@@ -8313,7 +8317,7 @@ async function beLinkedGenerate(p){
   if(!data.threads.some(t=>Array.isArray(t?.messages)&&t.messages.some(x=>(Array.isArray(x)?x[0]:x?.sender)==='contact')))return;
   await beChatMutation(async()=>{
    if(!valid()||initial!==fingerprint()){beLinkedDue.set(p.id,Date.now()+10*60000);return}
-   const old=db.cognitiveHub,next=core.recordPhoneSocial(old,scope,{id:uid(),time:new Date().toISOString(),raw:JSON.stringify(data),rolePersona:c.prompt,roleName:c.name,maskName:m.name});
+   const old=db.cognitiveHub,next=core.recordPhoneSocial(old,scope,{id:uid(),time:new Date().toISOString(),raw:JSON.stringify(data),foundationBooks:beRoleFoundationWorldBook(c),rolePersona:c.prompt,roleName:c.name,maskName:m.name});
    if(next!==old)await beSaveScopedValue(db,'cognitiveHub',next);
   });
   beLinkedScan();
@@ -8660,6 +8664,15 @@ async function saveCard(){
   try{await save()}catch(error){for(const [k,old] of Object.entries(previous)){if(old.exists)c[k]=old.value;else delete c[k]}throw error}
  });}catch(e){status('保存失败：'+e.message);return false}
  if(view==='cards'&&db.cid===c.id){renderApp();status(staleNetwork?'已保存 · 旧人格网络已暂停，后续使用修改后的人设':changed?'已保存 · 修改将用于后续对话，历史记录保留':'已保存');}
+ if(changed&&prompt.trim()){
+  try{
+   const model=beCognitivePreset(c);
+   if(!model.url||!model.model){status('角色已保存 · 配置文字模型后可在认知中枢提取档案');return true}
+   status('角色已保存 · 正在提取认知档案');
+   await beInitializeRoleFoundation(beCognitiveScope(c,m));
+   status('角色与认知档案已保存 · 已有相处记录保留');
+  }catch(error){status('角色已保存 · 认知档案未完整更新，可在认知中枢重试：'+error.message)}
+ }
  return true
 }
 function chooseStartingRelationship(m){
