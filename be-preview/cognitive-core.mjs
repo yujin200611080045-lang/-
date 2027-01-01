@@ -11,7 +11,7 @@ import {emptyLife,normalizeLifeUpdate,evolveLife,lifeContext,lifePrompt} from '.
 import {dimensionRegistry,normalizeDimensions,resolveDimension} from './cognitive-dimensions.mjs?v=1';
 import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
 import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
-import {buildPersonaIndex} from './cognitive-persona-index.mjs?v=1';
+import {buildPersonaIndex,personaApplicability,personaRelationshipEvidence} from './cognitive-persona-index.mjs?v=2';
 import {sourceUnit,roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=12';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
 import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey,normalizeMemoryUses,verifyMemoryUses} from './cognitive-memory.mjs?v=18';
@@ -65,14 +65,14 @@ const presetState=(initialization,seed)=>{
 };
 const CHECKPOINT_INTERVAL=10;
 // Only the current projection changes. Historical evidence stays available for audit.
+const settingSourceTypes=new Set(['有效世界书','角色原始设定','角色卡初始关系','角色卡初始情感关系（不覆盖人物身份）','公开面具设定','当前对象身份依据']);
 function projectSettingEvidence(branch,settingSources,when){
  const initialization=branch.initialization;
  if(!initialization||!settingSources)return branch;
  const key=(source,withTitle=false)=>JSON.stringify([source.type,source.text,withTitle?source.sourceTitle:null]);
  const valid=new Set(settingSources.flatMap(source=>[key(source),key(source,true)]));
- const settingTypes=new Set(['有效世界书','角色原始设定','角色卡初始关系','角色卡初始情感关系（不覆盖人物身份）','公开面具设定','当前对象身份依据']);
  const sources=initialization.sources.map(source=>{
-  if(source.invalidated||!settingTypes.has(source.type)||valid.has(key(source,typeof source.sourceTitle==='string')))return source;
+  if(source.invalidated||!settingSourceTypes.has(source.type)||valid.has(key(source,typeof source.sourceTitle==='string')))return source;
   return {...source,invalidated:when};
  });
  if(sources.every((source,i)=>source===initialization.sources[i]))return branch;
@@ -388,6 +388,18 @@ const compact=row=>{
   ...(row.kind?{kind:row.kind}:{}),basis:text(row.reason??row.basis,fromInitialization?420:70),id:row.eventId??row.id,
  };
 };
+function personaRecordOrigin(branch){
+ const initialization=branch.initialization;
+ const sources=new Map((initialization?.sources??[]).filter(row=>!row.invalidated).map(row=>[row.id,row.type]));
+ const eventIds=new Set(branch.history.filter(row=>!row.invalidated&&!row.discarded&&!row.needsRecompute&&row.applied!==false).map(row=>row.eventId));
+ return row=>{
+  if(initialization&&row.eventId===initialization.id){
+   const settingOnly=row.evidence?.length&&row.evidence.every(id=>settingSourceTypes.has(sources.get(id)));
+   return settingOnly?'setting-derived':'initial-reference';
+  }
+  return eventIds.has(row.eventId)?'experience-derived':'legacy-record';
+ };
+}
 const recent=(rows,count)=>rows.slice(-count).reverse().map(compact);
 // Live affect recall retains substantial ongoing feelings even when several new axes were appended.
 // No fixed valence dictionary or personality-independent emotion floor; time evolution remains authoritative.
@@ -456,11 +468,11 @@ export const intervalAffectRule='【间隔中的心理变化】intervalAffectTra
 export const affectContinuityRule='【连续的主观体验】本轮不是从零开始。将最近经历、当时心声、时间演化后的 emotion/mood、动机及尚未完成的事情合起来理解，区分事件事实、对此的评价、仍在体验的感受和准备采取的行为。新的解释可以改变评价，但不等于弥补实际落空的期待、消除身体疲惫或完成未满足的需求；同情、理解、喜欢、失落等可以并存。对方的在意、道歉或自责不是自动和解的指令，安慰别人也不证明自己的情绪已经恢复。按角色自身的性格、经历、在意程度、真实经过的时间及发生的变化决定感受是否减弱、持续、增强或已经消失；若有依据自然快速恢复也可以。不要强制冲突，也不为保持和谐而压低人物实际感受。是否表达不满、失望、嫉妒或接受变动，由人设和真实情境决定；不强制外显。personalLife.body 是此前记录的身体感受，elapsedMinutes 是距记录经过的分钟数，不代表症状仍在或已经恢复；根据休息、活动、饮食等已知经历及角色本轮合理的自身感受核对，身体状态和情绪分别变化，不因感情得到安慰就自动消失。心声写实际此刻的体验，不为了表现深情反复用瞬间释怀、疲惫全消等转折抹平自身经历。认知资料仅作背景，不要求心声复述或导出行动；无新念头不制造心理事件。感受、愿望与决定分开，只有实际依据才记录行动计划或关系变化。不要把过去的心声当作当前事实，也不要为了符合数值硬造感受。认知增量以时间演化后的状态为起点；只有相应体验确实改变时才更新对应维度，不能用另一个维度的变化代替，也不重复累计旧事件。';
 // Relevant older self-understanding must not be displaced just because a new entry arrived.
 // Contested/resolved belief-derived self records are not available as settled knowledge.
-export function recallSelfUnderstanding(state,query,max=3,contextQuery=''){
+export function recallSelfUnderstanding(state,query,max=3,contextQuery='',project=compact){
  const active=new Map((state.beliefs??[]).filter(r=>r.status==='active').map(r=>[r.id,r]));
  const rows=(state.self??[]).filter(r=>r.kind!=='unknown'&&(!r.originBeliefId||active.has(r.originBeliefId)));
  const ranked=relevant(rows,query,max,contextQuery),selected=[...new Set([...ranked,...rows.slice().reverse()])].slice(0,max);
- return selected.map(r=>({...compact(r),...(r.originBeliefId?{originBeliefId:r.originBeliefId,kind:'inference',confidence:active.get(r.originBeliefId)?.confidence}: {})}));
+ return selected.map(r=>({...project(r),...(r.originBeliefId?{originBeliefId:r.originBeliefId,kind:'inference',confidence:active.get(r.originBeliefId)?.confidence}: {})}));
 }
 // Shared model-facing projection, not a new store. Only role-accessible material;
 // app-specific rules still govern what may be expressed or disclosed.
@@ -728,9 +740,9 @@ export function liveSignalWindow(rows,query){
  for(const r of recent)if(keep.size<6)keep.add(r);
  return rows.filter(r=>keep.has(r)).slice(-6).reverse();
 }
-export function selectRoleRecords(rows,query,max,contextQuery='',baseline=0){
+export function selectRoleRecords(rows,query,max,contextQuery='',baseline=0,project=compact){
  const fixed=rows.slice(0,baseline),rest=rows.slice(baseline);
- return [...fixed,...new Set([...relevant(rest,query,max,contextQuery),...(baseline?rest:rest.slice().reverse())])].slice(0,max).map(compact);
+ return [...fixed,...new Set([...relevant(rest,query,max,contextQuery),...(baseline?rest:rest.slice().reverse())])].slice(0,max).map(project);
 }
 // Challenged claims are retained as doubts, not settled knowledge. Reserve
 // at most one relevant contested item; unrelated doubts cannot fill slots.
@@ -800,6 +812,8 @@ export const CognitiveContextBuilder={
 
    const developmentLinks=relatedDevelopmentIds(development,state);
    const affectTrace=liveReply&&contactInterval(clock)?intervalAffectTrace(state.emotion,current.emotion,events):[];
+   const recordOrigin=personaRecordOrigin(branch);
+   const projectTrait=row=>({...compact(row),origin:recordOrigin(row)});
    const sections={
     ...(affectTrace.length?{intervalAffectTrace:affectTrace}:{}),
     ...(development.length?{selfDevelopment:development}:{}),
@@ -810,10 +824,10 @@ export const CognitiveContextBuilder={
    otherProfile:recallOtherProfile(state.otherProfile??[],query,5,roleCue,{liveReply}),
    behaviorFeedback:recallBehaviorFeedback(state.behaviorFeedback??[],query,roleCue,liveReply),
    behaviorHabits:recallBehaviorHabits(state.behaviorHabits??[],query,3,selfCue),
-   personality:{core:liveReply?selectRoleRecords(state.personality,query,4,selfCue,2):state.personality.slice(0,4).map(compact),habits:liveReply?selectRoleRecords(state.habits,query,3,selfCue,1):state.habits.slice(0,3).map(compact),original:text(persona,660)},
+   personality:{core:liveReply?selectRoleRecords(state.personality,query,4,selfCue,2,projectTrait):state.personality.slice(0,4).map(projectTrait),habits:liveReply?selectRoleRecords(state.habits,query,3,selfCue,1,projectTrait):state.habits.slice(0,3).map(projectTrait),original:text(persona,660)},
    emotion:liveReply?activeAffect(current.emotion):recent(current.emotion,4),mood:liveReply?activeAffect(state.mood):recent(state.mood,4),
    relationships:{confirmedSetting:text(relationship,660),...(initialSetting?{initialSetting}:{}),...(state.relationshipSnapshot?{current:{feeling:state.relationshipSnapshot.feeling,perceivedStage:state.relationshipSnapshot.perceivedStage,confirmedIdentity:currentIdentity?.stage,identitySource:currentIdentity?.origin,development:developmentContext(state.relationshipSnapshot.development)}}:{}),profile:liveReply?selectRoleRecords(state.relationshipProfile,query,4,roleCue):recent(state.relationshipProfile,4),axes:recent(state.relationships,4)},
-   motivation:motivationContext(current.motivation,state.motivationIntentions),self:recallSelfUnderstanding(state,query,3,selfCue),
+   motivation:motivationContext(current.motivation,state.motivationIntentions),self:recallSelfUnderstanding(state,query,3,selfCue,projectTrait),
    memory:[...recalled.map(r=>memoryCard(r,{summaryChars:liveReply?600:180})),...(linkedCard?[linkedCard]:[])],unresolved:pending.reverse(),
    beliefs:liveReply?recallLiveBeliefs(availableBeliefs,query,roleCue):[...new Map([...relevant(availableBeliefs,query,4,roleCue),...availableBeliefs.slice(-2).reverse()].map(row=>[row.id,row])).values()].slice(0,5).map(row=>({id:row.id,text:row.text,scope:row.scope,confidence:row.confidence,basis:row.evidence.at(-1)?.basis,status:row.status,kind:row.kind,originLatentId:row.originLatentId})),
    subconscious:latentContext(current.subconscious),
@@ -1348,22 +1362,33 @@ const sceneFamilies=[
  ['海边','海浪','海风','沙滩','海滩']
 ];
 const sceneMatches=value=>sceneFamilies.filter(group=>group.some(term=>value.includes(term)));
-function personaFocus(persona,query,score){
+function personaFocus(persona,query,score,branch,when){
  const groups=sceneMatches(query);
  const candidates=[];
+ const correction=/分手|改口|记错|说错|更正|其实不是|现在不是|不再是|\b(?:break up|broke up|no longer|correction)\b/iu.test(query);
+ const relationship=correction?null:personaRelationshipEvidence(branch,when);
  for(const row of buildPersonaIndex({persona}).entries){
   const line=row.text;
-  if(!['description','stable'].includes(row.kind)||line.length<6||line.length>140)continue;
+  if(line.length<6||line.length>140)continue;
   const lexical=score(line);
   const scene=groups.some(group=>group.some(word=>line.includes(word)));
   if(!lexical&&!scene)continue;
+  const conditional=row.kind==='conditional';
+  if(conditional){
+   if(!lexical||personaApplicability(row,relationship)?.status!=='met')continue;
+  }else if(!['description','stable'].includes(row.kind))continue;
   const weight=lexical*3+Number(scene)*2+Number(/习惯|往往|更愿意|通常|在意|偏爱|总会|倾向|不擅长/u.test(line));
-  candidates.push({line,weight});
+  candidates.push({row,weight,conditional});
  }
- candidates.sort((a,b)=>b.weight-a.weight);
- for(const candidate of candidates.slice(0,6)){
-  const exact=sourceUnit(persona,candidate.line);
-  if(exact)return exact;
+ candidates.sort((a,b)=>b.weight-a.weight||Number(a.conditional)-Number(b.conditional));
+ for(const {row,conditional} of candidates.slice(0,6)){
+  if(conditional){
+   const exact=[...row.conditions,row.text].join('\n');
+   if(exact.length<=180)return exact;
+  }else{
+   const exact=sourceUnit(persona,row.text);
+   if(exact)return exact;
+  }
  }
  return '';
 }
@@ -1472,7 +1497,7 @@ export function conversationFocus(branch,query,persona,attention,when){
   const active=rows=>relevant(rows.values()).find(r=>now-Date.parse(r.time)<30*86400000);
   const interest=active(personal);
   if(interest)facts.曾私下惦记未必说过=interest.quote;
-  const anchor=personaFocus(persona,current,score);
+  const anchor=personaFocus(persona,current,score,branch,when);
   if(anchor)facts.相关人设原句仍须满足原文条件=anchor;
   const own=best([...(attention?.experiences??[]).map(r=>r.text),...(attention?.goals??[]),...(attention?.interests??[])]);
   if(own)facts.我自己的相关关注=own;

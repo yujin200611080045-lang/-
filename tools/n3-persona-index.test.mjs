@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildPersonaIndex} from '../be-preview/cognitive-persona-index.mjs';
-import {conversationFocus} from '../be-preview/cognitive-core.mjs';
+import {CognitiveCore as core,conversationFocus} from '../be-preview/cognitive-core.mjs';
 
 test('source spans preserve original content, language, context and conflicting traits',()=>{
  const persona='# 性格\r\n平时不爱热闹。\r\n# 确立关系后\r\n## 兴趣\r\n和对方在广场跳舞。\r\n# 当前状态\r\n正在发烧。\r\n# 示例\r\n我们出去跳舞吧。\r\n';
@@ -34,4 +34,53 @@ test('chat recall uses an eligible original instead of promoting a temporary or 
  const result=conversationFocus({events:[],history:[]},'你喜欢钢琴吗',persona,{},'2026-12-31T10:00:00Z');
  assert.match(result.prompt,/我喜欢学琴/);
  assert.doesNotMatch(result.prompt,/伴侣|正在练/);
+});
+
+const when='2026-12-31T12:00:00Z',earlier='2026-12-31T10:00:00Z';
+function confirmedBranch(){
+ const observed=[{actor:'mask',text:'我们正式交往吧'},{actor:'role',text:'好，我们是恋人了'}];
+ const event={id:'t',source:'chat',time:earlier,observed};
+ const confirmed={stage:'恋人',origin:'turn',time:earlier,eventId:'t',
+  evidence:observed.map(row=>({actor:row.actor,eventId:'t',quote:row.text}))};
+ return {events:[event],history:[{eventId:'t',applied:true}],state:{relationshipSnapshot:{confirmed}}};
+}
+
+test('condition needs a live confirmation and recalls the author wording as a unit',()=>{
+ const persona='# 确立恋爱关系后\n每周都想给你带蓝色铃兰。';
+ const query='你会带蓝色铃兰给我吗';
+ const branch=confirmedBranch();
+ const run=(value,now=when,q=query,card=persona)=>conversationFocus(value,q,card,{},now).prompt;
+ assert.match(run(branch),/确立恋爱关系后.*蓝色铃兰/);
+ assert.doesNotMatch(run({...branch,state:{relationshipSnapshot:{perceivedStage:'恋人',feeling:'已经很喜欢你'}}}),/蓝色铃兰/);
+ assert.doesNotMatch(run({...branch,history:[{eventId:'t',invalidated:earlier}]}),/蓝色铃兰/);
+ assert.doesNotMatch(run(branch,'2026-12-31T08:00:00Z'),/蓝色铃兰/);
+ assert.doesNotMatch(run(branch,when,'我们已经分手了。你会带蓝色铃兰吗'),/蓝色铃兰/);
+ assert.doesNotMatch(run(branch,when,query,persona+'\n前提是已经同居。'),/蓝色铃兰/);
+ assert.doesNotMatch(run(branch,when,query,persona.replace('确立恋爱关系后','婚后')),/蓝色铃兰/);
+ const separated={...branch,state:{relationshipSnapshot:{confirmed:{...branch.state.relationshipSnapshot.confirmed,stage:'已分开'}}}};
+ assert.doesNotMatch(run(separated),/蓝色铃兰/);
+});
+
+test('missing participant quote blocks runtime relationship applicability',()=>{
+ const branch=confirmedBranch();
+ branch.events[0].observed=branch.events[0].observed.slice(0,1);
+ const result=conversationFocus(branch,'你会带蓝色铃兰吗','# 确立恋爱关系后\n每周都想给你带蓝色铃兰。',{},when);
+ assert.doesNotMatch(result.prompt,/蓝色铃兰/);
+});
+
+test('assembled context distinguishes setting-derived traits from later experience',()=>{
+ const scope={roleId:'role',maskId:'player',branchId:'test'};
+ const key=JSON.stringify([scope.roleId,scope.maskId,scope.branchId]);
+ const base=core.enableForChat({},scope);
+ const sources=[{id:'card',type:'角色原始设定',text:'从小练钢琴。'}];
+ const seeded=core.initialize(base,scope,{id:'initial',time:earlier,sources,raw:JSON.stringify({
+  personality:[{text:sources[0].text,kind:'fact',evidence:['card'],basis:'角色原设'}],
+ })});
+ const branch=seeded.branches[key],event={id:'later',source:'chat',time:when,observed:[]};
+ const updated={...branch,events:[event],history:[{eventId:event.id,version:branch.version+1,applied:true}],
+  state:{...branch.state,self:[{eventId:event.id,text:'现在我更愿意一起排练。',kind:'subjective'}]}};
+ const hub={...seeded,branches:{...seeded.branches,[key]:updated}};
+ const context=core.prepare(hub,scope,'排练',when,undefined,{settingSources:sources}).context;
+ assert.equal(context.personality.core[0].origin,'setting-derived');
+ assert.equal(context.self[0].origin,'experience-derived');
 });

@@ -7,8 +7,8 @@ import {eventMemoryCandidates} from './cognitive-memory.mjs?v=18';
 import {lifeContext} from './cognitive-life.mjs?v=11';
 import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
-import {buildPersonaIndex} from './cognitive-persona-index.mjs?v=1';
-import {CognitiveCore} from './cognitive-core.mjs?v=196';
+import {buildPersonaIndex,personaApplicability,personaRelationshipEvidence} from './cognitive-persona-index.mjs?v=2';
+import {CognitiveCore} from './cognitive-core.mjs?v=197';
 import {developmentLabels,developmentStages,developmentNeedsReview,developmentVerificationSummary} from './cognitive-self-development.mjs?v=4';
 
 const modules=[
@@ -97,15 +97,23 @@ function archiveList(label,rows,formatter,{searchable=false,emptyText=empty}={})
  if(rows.length&&(searchable||rows.length>30)){const tools=node('div',null,'beCogArchiveTools');tools.append(search,count);wrap.append(tools)}
  wrap.append(list,more);render();return wrap;
 }
-function personaIndexPanel(role,books,formatter){
+function personaIndexPanel(role,books,formatter,view){
  const index=buildPersonaIndex({persona:role.prompt,language:role.languageExamples,books});
  const titles=new Map(index.sources.map(source=>[source.id,source.title]));
  const labels={description:'原设描述',stable:'原设人格与习惯',conditional:'带适用条件',temporary:'原设中的暂时状态',example:'示例'};
- const rows=index.entries.map(row=>({
-  text:row.text,
-  title:[titles.get(row.sourceId),...row.headings].join(' / '),
-  meta:[labels[row.kind],'原文第 '+row.line+' 行',...row.conditions.filter(condition=>condition!==row.text)].join(' · '),
- }));
+ const relationship=personaRelationshipEvidence(view,new Date().toISOString());
+ const rows=index.entries.map(row=>{
+  const status=personaApplicability(row,relationship);
+  const note=status?.status==='met'?(status.origin==='seed'?'符合设定的起始关系':'符合有原话依据的当前关系'):
+   status?.status==='not-established'?'当前关系与该条件不同':status?'适用条件待核对':'';
+  return {
+   text:row.text,
+   title:[titles.get(row.sourceId),...row.headings].join(' / '),
+   meta:[labels[row.kind],note,'原文第 '+row.line+' 行',...row.conditions.filter(condition=>condition!==row.text)].filter(Boolean).join(' · '),
+   details:status?.status==='met'?relationship.proofs?.map(proof=>
+    (proof.actor==='role'?'角色原话':'对方原话')+' · '+formatter.full(proof.time)+' · '+proof.quote):undefined,
+  };
+ });
  const panel=archiveList('人物资料索引',rows,formatter,{searchable:true,emptyText:'保存人设后可查看原文索引。'});
  if(index.sources.length){
   const originals=node('details',null,'beCogWaiting');
@@ -446,7 +454,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,readS
     show(archiveList('反思记录',rows,format,{searchable:true}),archiveList('自我回顾',insights,format),button('进入编辑与整理',()=>navigate('edit')));return;
    }
    if(selected.module==='self'){
-    show(...(locked?[]:[hero]),personaIndexPanel(role,settings?.foundationBooks??[],format),selfArchive(view,role,records));return;
+    show(...(locked?[]:[hero]),personaIndexPanel(role,settings?.foundationBooks??[],format,view),selfArchive(view,role,records));return;
    }
    if(selected.module==='growth'){
     root.replaceChildren(head,tabs,mountRelationshipGrowth(peerArchiveRows(view,role,records,summaries),{roleName:role.name,peerName:mask.name,formatTime:archiveFormatter(role.timeZone).full}),relationshipOverview(view,role,mask));return;
