@@ -13,7 +13,10 @@ test('a completed call is shared memory, never a pending user bubble',()=>{
  const read=()=>appExperienceView({roleId:'r',maskId:'m',calls:history,cutoff,historical:true});
  for(const status of ['pending','failed','done']){
   call.callEvent.summaryState=status;
-  if(status==='done')call.callEvent.summary='我答应订票，还没有买';
+  if(status==='done'){
+   call.callEvent.summary='我答应订票，还没有买';
+   call.callEvent.summaryAt=new Date(cutoff-500).toISOString();
+  }
   const {shared,memory}=read();
   assert.deepEqual(shared.map(r=>r.id),['call:c']);
   assert.match(memory[0].text,/对方："周日一起看画展"/);

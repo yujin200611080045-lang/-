@@ -52,10 +52,19 @@ test('archived private thoughts stay private and respect closure, edits and time
 });
 
 test('scene focus preserves conditional sections and limits associative recall',()=>{
- const persona='【热恋期】\n听见琴声就要拥抱对方\n【日常】\n排练时习惯先检查乐谱';
- const result=conversationFocus({history:[],events:[]},'今天弹钢琴',persona,{},'2026-12-31');
- assert.match(result.prompt,/检查乐谱/);
- assert.doesNotMatch(result.prompt,/拥抱/);
+ const persona='【热恋期】\n听见琴声就要拥抱对方\n【排练时】\n习惯先检查乐谱';
+ const occurred='2026-12-31T08:00:00Z';
+ const now='2026-12-31T08:15:00Z';
+ const event={id:'rehearsal',source:'chat',time:occurred,observed:[{actor:'role',text:'我正在排练'}],lifeUpdate:{activity:{action:'start',name:'排练'}}};
+ const branch={
+  history:[{eventId:event.id,applied:true}],events:[event],
+  state:{personalLife:{activity:{id:'rehearsal:activity',name:'排练',status:'active',updatedAt:occurred,expectedEnd:'2026-12-31T09:00:00Z'}}},
+ };
+ const read=(state,query='今天弹钢琴')=>conversationFocus(state,query,persona,{},now,{includeUnverified:true}).prompt;
+ assert.match(read(branch),/排练时.*检查乐谱/);
+ assert.doesNotMatch(read(branch),/拥抱|possiblePersonaContext/);
+ assert.doesNotMatch(read({history:[],events:[]}),/检查乐谱|拥抱|possiblePersonaContext/);
+ assert.doesNotMatch(read(branch,'排练已经结束，今天弹钢琴了吗'),/检查乐谱/);
  assert.match(associativeRecall('又听到雨声',[],''),/淋雨/);
  assert.equal(associativeRecall('别再提上次下雨',[],''),'');
  assert.equal(associativeRecall('上次答应的呢',[{text:'周末寄明信片'}],''),'周末寄明信片');

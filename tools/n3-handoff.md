@@ -93,3 +93,9 @@ Detect colloquial boundaries and variants without rewriting their source. Resolv
 
 ## V982 · N3 2.0 stage 2, unresolved situational cues
 The existing N3 turn context can carry one unverified author passage when an inline trigger has direct wording overlap with the current user message. Keep the full author sentence and exact matched user excerpt. Reject known-but-unproven relationship gates, negated or hypothetical speech, questions, actor-reversal examples, and unrelated input. This is relevance selection, with no state update or added model call. 87 offline tests cover pairwise negatives and assembled request placement. Actual enactment remains unmeasured.
+
+## V983 · N3 2.0 stage 2 acceptance pass
+
+Use the fixed [nine-stage plan](n3-rebuild-plan.md). An already verified condition can accompany its original persona quote when the existing scene recall finds a related topic without a literal match. Unverified cues still require direct wording evidence. The call regression fixture now supplies the known summary time, so it checks the historical cut-off without depending on a future or undated summary.
+
+Exercise a long role card verbatim in final request assembly for both message layouts, sending and rerolling, without additional model calls. Semantic enactment remains unmeasured. Compare the broad regression to V982 before closing this phase. Stage 3.1 can extend V977's experience source handling after checking the remaining acceptance gaps.

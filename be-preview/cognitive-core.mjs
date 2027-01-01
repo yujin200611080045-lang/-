@@ -1381,11 +1381,11 @@ function personaFocus(persona,query,score,branch,when,includeUnverified){
   if(!lexical&&!scene)continue;
   const conditional=row.kind==='conditional';
   if(conditional){
-   if(correction||!lexical)continue;
+   if(correction)continue;
    situation??=personaSituationEvidence(branch,when);
    const status=personaApplicability(row,situation)?.status;
    if(status!=='met'){
-    if(includeUnverified&&status==='unknown'){
+    if(includeUnverified&&lexical&&status==='unknown'){
      const cue=unverifiedPersonaCue(row,query);
      if(cue&&(!possible||cue.weight>possible.weight))possible=cue;
     }
