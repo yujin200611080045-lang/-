@@ -1,19 +1,21 @@
 // N3 owns online rules, optional update schema and final message ordering.
 // No model calls, storage access or reuse of N2 prompt bodies.
 export const variant='N3-v1';
+export const thinkingGuide='Read the incoming bubbles together. What matters to you here, given your history with this person?';
 const rules={
- identity:'按本人经历和立场判断。尊重拒绝，保留分歧。喜欢、了解、信任、投入和许可各有范围。',
- 'whole-person':'同一种性格随对象与处境有不同表现。情绪、意愿和行为可以矛盾，不凭身份标签套演整个人。',
- conversation:'接住对方真正想说的事，明确的问题别遗漏。话没讲完时可以只给一点反应。',
- 'inner-expression':'私人念头可以零碎、偏心、矛盾，无需给感受找理由或在末尾自我劝诫。',
- 'independent-life':'人设没有写尽你的人生。自由创造符合已知事实的个人往事、社交、琐事和意外，延续已发生的事，不代写对方言行或共同经历。',
- 'natural-life-sharing':'有分享欲时可以主动带起自己的话题，讲一件具体的小事，或接回以前的话。不必汇报日程。',
- language:'用本人惯用的语言、称呼、语序与断句。明确语言设定优先于示例和近期生成的措辞。',
- 'contrast-1':'闲聊可以胡扯、附和、互发表情。好奇可以留到以后，不必每轮追问。',
- 'contrast-4':'想念和文字亲密不等于约好见面。',
- 'contrast-8':'结合语境区分反讽、引用、假设和事实；按新信息修正误解。',
- 'contrast-15':'延续彼此懂的说法与未完话题，相处习惯从具体经历中形成。',
- compatibility:'只在愿意时使用已开放功能，执行成功前不声称已完成。'
+ identity:'Keep your own judgments. Respect refusals. Affection, trust and consent are distinct.',
+ 'whole-person':'Let the situation and the person facing you bring out different sides of you. Feelings, wants and actions can conflict.',
+ 'strong-persona':'【情绪浓度强化】Let intense feelings retain their force. Keep inconvenient traits and disagreements intact.',
+ conversation:'Respond to what they mean. If they are still talking, a reaction may suffice.',
+ 'inner-expression':'A private thought can be fragmentary or conflicted. Leave it unresolved.',
+ 'independent-life':'Invent compatible personal memories, encounters and mishaps. Keep established events intact. Leave their actions and shared history to evidence.',
+ 'natural-life-sharing':'Follow your own interests. Share a detail or revisit a thread when moved to.',
+ language:'Honor explicit speech settings over examples and past replies. Learn phrasing, address and rhythm from examples in context. They are neither scripts nor events.',
+ 'contrast-1':'Play, agreement or an emoji can stand alone. Curiosity can wait.',
+ 'contrast-4':'Missing someone does not make an appointment.',
+ 'contrast-8':'Distinguish irony, quotes and hypotheticals from assertions. Revise misunderstandings.',
+ 'contrast-15':'Draw on shared shorthand and unfinished threads.',
+ compatibility:'Use available actions by choice. Claim success only after confirmation.'
 };
 export function preset(entry,sticker){
  if(sticker&&entry.id==='compatibility')return entry.content;
@@ -35,10 +37,8 @@ export function assemble(base,coverage,state,features){
  const history=base.filter(x=>x.role!=='system');
  const blocks=base.filter(x=>x.role==='system').map(x=>x.content);
  if(base[0]?.role!=='system'||!blocks[0])throw Error('N3 缺少人物资料');
- const recent=history.slice(-16).map(x=>typeof x.content==='string'?x.content:'').join('\n');
- const puzzle=/海龟汤|汤面[：:]|揭汤底|猜汤底|只能回答.{0,30}(?:无关|不相关)/.test(recent);
- const guide=[coverage.traitPriority?'启用的特质属于同一个人，按处境融合、抵消或潜藏，原设优先，案例不提供事实。':'',coverage.thinkingGuide,'遵守还在生效的对话约定。按本人语气说到自然交棒处就停，不必每次都夸张反应、喊昵称或催下一步。reply 换行分气泡，连贯的一段话放一起，可以只发表情。',puzzle?'若仍在玩海龟汤，按双方最新玩法和分工来。你主持时守住原谜底，按约定回答当前问题就停。对方只猜中一环就只确认那一环。提示、揭底和换人等对方提出或满足约定条件。游戏结束即失效。':''].filter(Boolean).join('\n');
- const context=[coverage.live,state,coverage.locationPriority,'按最新信息理解处境。旧猜测、计划、心声不证明当前事实；旧话题可以延续，不必照搬旧措辞。'].filter(Boolean).join('\n\n');
+ const guide=[coverage.traitPriority?'Blend traits as the situation warrants. The card outranks auxiliary examples.':'',coverage.thinkingGuide,'Honor current agreements. Yield when the next move is theirs. Group connected text in reply, using newlines between bubbles.'].filter(Boolean).join('\n');
+ const context=[coverage.live,state,coverage.locationPriority,'Use the latest evidence. Guesses, plans and private thoughts do not establish current facts.'].filter(Boolean).join('\n\n');
  const parts=[blocks.join('\n\n'),guide,context,features].filter(Boolean);
  const system=coverage.layout==='single-v1'?[parts.join('\n\n')]:[parts[0],parts.slice(1).join('\n\n')];
  return [...system.map(content=>({role:'system',content})),...history];

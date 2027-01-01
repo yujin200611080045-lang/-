@@ -266,10 +266,13 @@ test('snapshot stores external search requests and submitted selfie jobs separat
  assert.equal(message.turnInspection.counts.reduce((a,b)=>a+b),4);
 });
 
-test('host cue follows recent puzzle context only, preserving role and user messages',()=>{
+test('topic changes preserve identical instructions and unmodified chat history',()=>{
  const build=content=>n3.assemble([{role:'system',content:'角色'},{role:'assistant',content},{role:'user',content:'枪是真枪吗'}],{},'','');
  const rows=build('我只能回答是、不是、无关');
- assert.match(rows[1].content,/只猜中一环/);
+ assert.equal(rows[1].content,build('今天去吃汤面了')[1].content);
+ assert.equal(rows[1].content,build('海龟汤')[1].content);
+ assert.match(rows[1].content,/Honor current agreements/);
+ assert.equal(rows[2].content,'我只能回答是、不是、无关');
  assert.equal(rows.at(-1).content,'枪是真枪吗');
  assert.doesNotMatch(build('今天去吃汤面了')[1].content,/海龟汤/);
 });

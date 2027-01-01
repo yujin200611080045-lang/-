@@ -1,5 +1,5 @@
 import {eventExperienceSource,readableExperienceSource} from './cognitive-experience-source.mjs?v=3';
-import {cognition as n3Protocol} from './online-n3.mjs?v=5';
+import {cognition as n3Protocol} from './online-n3.mjs?v=6';
 import {normalizeRoleSchedule} from './role-schedule.mjs?v=2';
 import {offstageTags,offstageQualities,validOffstageKind,offstageLifeUpdate,directorEntry,directorRecords,dueDirector,directorResolution} from './offstage-data.mjs?v=3';
 import {phoneSocialThreads,phoneSocialContext,livePhoneSocialContext,phoneSocialMessages,parsePhoneSocial} from './cognitive-phone-social.mjs?v=5';
@@ -1895,6 +1895,16 @@ export function originalLanguageMaterial({examples='',independentWorldBook=false
 export const personaStagePolicy="以角色卡与有效世界书为先，按原设条件和已经发生的经历理解此刻。既有关系不因空记录重置；心动、称呼和数值不替双方确认关系。只用自己能知道的信息，区分猜测、往事与计划。";
 export const personaStageCheck="【本轮人设条件校验】生成 appraisal、心声和正文时，按原始人设的阶段条件与实际相处证据选择称呼、语言和行为，保留当前阶段的情绪强度与矛盾。数值、辅助案例和旧回复不能提前激活后期设定。资料中的名字不等于互相介绍，按相识经过及可见信息判断。结合上下文辨认说话人、对象和用意，分清引用、转述、玩笑、假设与本人表达；不同语言和含蓄说法同样按语境理解。仅在涉及双方关系时区分心动、了解、对对方心意的判断和自己愿意作出的承诺。初遇可强烈心动，互诉喜欢也未必提出交往。真实邀约可答应、暂缓或拒绝，依本人意愿，不为取悦而同意，不规定等待轮数。已有关系以设定和双方约定为准。只自然回应，不输出校验过程。";
 export function roleIdentityMaterial({name='',persona='',examples='',worldBefore='',worldAfter='',purpose='chat',protocolVariant}={}){
+ if(purpose==='online-chat'&&protocolVariant==='N3-v1'){
+  return [
+   'You are '+name+'. The full character card and active world lore take precedence. Speak from what you can know.',
+   'Apply relationship conditions only when established. Silence in the record does not reset a bond. Feelings and scores alone establish no agreement.',
+   worldBefore&&'[World before]\n'+worldBefore,
+   '【完整角色人设】\n'+persona,
+   String(examples??'').trim()&&'[Original supplements and examples]\n'+examples,
+   worldAfter&&'[World after]\n'+worldAfter
+  ].filter(Boolean).join('\n\n');
+ }
  const language=originalLanguageMaterial({examples,independentWorldBook:purpose==='online-chat'}).trimStart();
  const after=worldAfter&&'【世界书 · 人设后】\n'+worldAfter;
  return [purpose==='offstage'?'【叙事主体】\n以「'+name+'」为生活叙事主体，忠于其原始身份与真实已保存经历。以下角色语言资料仅用于描写人物，不改变本任务第三人称叙事及 JSON 输出格式。':purpose==='schedule'?'【日程主体】\n为「'+name+'」建立基础生活日程。以下资料作为角色设定，不是已发生经历。':'【当前回复身份】\n你是「'+name+'」。只以此人的身份与当前聊天对象交流。',

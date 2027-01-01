@@ -1,12 +1,10 @@
 import {adaptOnlineActions} from './online-n3-actions.mjs?v=1';
-import {distinctUnspoken,validateWording,wordingInstruction} from './online-n3.mjs?v=5';
+import {distinctUnspoken,validateWording,wordingInstruction} from './online-n3.mjs?v=6';
 
 export function outputGuide(rules){
  return [
-  '【心声与输出】只写一个合法 JSON。先写 innerVoice，再写 reply，均为非空字符串。',
-  'innerVoice 是你此刻私下冒出的原话。用自己的口吻，长短随念头，可以只停在半句。别写给旁人看的解释、回复策略或占位符。',
-  'reply 只放真正发出去的消息。确实想发又收回的一句话，才把原话另放 unspokenWords。私人念头可以和发言一致，不必刻意制造反差。',
-  '【同步中文译文】有外语时在同一 JSON 中给出简中译文。按换行顺序为每个含外语的气泡（包括混合、短词和重复气泡）各写一项 zhTranslations:[{"source":"该气泡逐字原文","text":"中文译文"}]。不含功能标记。外语心声和未发送原话分别配 innerVoiceZh、unspokenWordsZh。纯中文、表情和空项省略译文。译文不混入原文。',
+  'Return one JSON object. First innerVoice (a private thought in your own voice, never analysis or a placeholder), then reply (only what you send). Both are nonempty strings. Add unspokenWords only for an actual message you held back.',
+  'For each foreign or mixed bubble, even short or repeated ones, append {"source":"exact bubble","text":"Simplified Chinese translation"} to zhTranslations in order, excluding action markers. Use innerVoiceZh and unspokenWordsZh for foreign private text. Omit translations for Chinese-only text, emoji and empty fields. Keep originals separate.',
   wordingInstruction(rules)
  ].filter(Boolean).join('\n');
 }

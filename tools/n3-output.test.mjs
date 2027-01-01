@@ -74,7 +74,7 @@ test('old translations without index still render',()=>{
 test('N3 guide is independent of legacy voice examples and keeps required order',()=>{
  const guide=api.beLiveVoiceRules(true,rules);
  assert.ok(guide.indexOf('innerVoice')<guide.indexOf('reply'));assert.doesNotMatch(guide,/I01|I05/);
- assert.match(guide,/重复气泡/);assert.match(guide,/unspokenWordsZh/);
+ assert.match(guide,/repeated ones/);assert.match(guide,/unspokenWordsZh/);
 });
 
 import * as n3 from '../be-preview/online-n3.mjs';
@@ -88,10 +88,10 @@ test('real persona presets fuse once, independent of the intensity switch and ma
   return n3.assemble(base,{layout:'single-v1',traitPriority:run.beTraitPriority(plan,true)},'','')[0].content;
  }
  const joint=packet(m);
- for(const term of ['原设唯一','启用的特质属于同一个人','【温柔引导型 Daddy】','【自卑】','【重力系】'])assert.equal(joint.split(term).length,2,term);
+ for(const term of ['原设唯一','Blend traits as the situation warrants','【温柔引导型 Daddy】','【自卑】','【重力系】'])assert.equal(joint.split(term).length,2,term);
  assert.doesNotMatch(joint,/【情绪浓度强化】/);
  const single=packet({onlinePresetSwitches:{a:{'insecure-self':true}},chatStrongPersonaFidelity:{a:true}});
- assert.match(single,/【情绪浓度强化】/);assert.doesNotMatch(single,/启用的特质属于同一个人|【重力系】/);
+ assert.match(single,/【情绪浓度强化】/);assert.doesNotMatch(single,/Blend traits as the situation warrants|【重力系】/);
  assert.doesNotMatch(packet({}),/【自卑】|【温柔引导型 Daddy】|【重力系】|【情绪浓度强化】/);
 });
 
@@ -123,4 +123,14 @@ test('repeated sentence patterns only influence the next prompt in their own dom
  assert.equal(n3.wordingPatternCue({},'a','m',rows,'offline'),'');
  assert.equal(n3.wordingPatternCue({scopes:{'["a","m"]':{patterns:false}}},'a','m',rows),'');
  n3.validateWording({reply:'不是周三，而是周四'},n3.wordingFor({},'a','m'));
+});
+test('N3 default body uses English and preserves custom thinking switches',()=>{
+ const a=src.indexOf('const onlinePresetEntries='),b=src.indexOf('async function beToggleStrongPersonaFidelity',a);
+ const body=runInNewContext(src.slice(a,b)+"\nrenderOnlinePreset({id:'a'}, {}, {n3:true,current:'你好'})",{window:{__onlineN3:n3}});
+ assert.doesNotMatch(body,/\p{Script=Han}/u);
+ assert.match(body,/speech settings/);
+ const run=runInNewContext(src.slice(src.indexOf('function beThinkingSettings('),src.indexOf('function beThinkingEditor('))+';beThinkingSettings',{naturalExperimentId:()=>'N3',window:{__onlineN3:n3}});
+ for(const [mode,expected] of [['off',''],['replace','自定义'],['append',n3.thinkingGuide+'\n\n自定义']]){
+  assert.equal(run('online',{id:'a'},{shared:{mode,text:'自定义'}}).guide,expected);
+ }
 });
