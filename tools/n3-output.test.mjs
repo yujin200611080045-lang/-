@@ -89,10 +89,10 @@ test('real persona presets fuse once, independent of the intensity switch and ma
  }
  const joint=packet(m);
  for(const term of ['原设唯一','Blend traits as the situation warrants','With a clear need','In areas of established vulnerability','What matters deeply'])assert.equal(joint.split(term).length,2,term);
- assert.doesNotMatch(joint,/【情绪浓度强化】|【自卑】|【温柔引导型 Daddy】|【重力系】/);
+ assert.doesNotMatch(joint,/Let intense feelings retain their force|【自卑】|【温柔引导型 Daddy】|【重力系】/);
  const single=packet({onlinePresetSwitches:{a:{'insecure-self':true}},chatStrongPersonaFidelity:{a:true}});
- assert.match(single,/【情绪浓度强化】/);assert.match(single,/In areas of established vulnerability/);assert.doesNotMatch(single,/Blend traits as the situation warrants|What matters deeply/);
- assert.doesNotMatch(packet({}),/In areas of established vulnerability|With a clear need|What matters deeply|【情绪浓度强化】/);
+ assert.match(single,/Let intense feelings retain their force/);assert.match(single,/In areas of established vulnerability/);assert.doesNotMatch(single,/Blend traits as the situation warrants|What matters deeply/);
+ assert.doesNotMatch(packet({}),/In areas of established vulnerability|With a clear need|What matters deeply|Let intense feelings retain their force/);
 });
 
 test('legacy wording survives saving domain rules and remains isolated by role and mask',()=>{
@@ -194,7 +194,7 @@ test('N3 all 64 toggle combinations preserve switches, strict language and one s
   const content=api.renderOnlinePreset(c,mask,context,plan);
   const text=n3.assemble([{role:'system',content}],{layout:'single-v1',traitPriority:count},'','')[0].content;
   assert.equal(text.includes('Strict Language Restrictions'),enabled.includes('gentle-daddy'));
-  assert.equal(text.includes('【情绪浓度强化】'),!!(bits&32));
+  assert.equal(text.includes('Let intense feelings retain their force'),!!(bits&32));
   assert.equal(text.split('Optional tendencies').length-1,Number(count>0));
   assert.equal(text.split('Blend traits').length-1,Number(count>1));
   assert.doesNotMatch(text,/【自卑】|【人夫】|【温柔引导型 Daddy】|【阴湿】|【重力系】|Style reference/);

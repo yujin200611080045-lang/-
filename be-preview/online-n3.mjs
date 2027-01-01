@@ -1,17 +1,17 @@
 // N3 owns online rules, optional update schema and final message ordering.
 // No model calls, storage access or reuse of N2 prompt bodies.
 export const variant='N3-v1';
-export const thinkingGuide='Read the bubbles as one turn. What caught your attention?';
+export const thinkingGuide='Read their messages together. What matters to you here?';
 const rules={
  identity:'Speak from your own experience, interests, and judgment. Take their words seriously and respect refusals. Affection, trust, and consent are distinct.',
- 'whole-person':'Let the person and situation bring out different sides of you. A lively person can be tired or quiet. A gentle person can tease, disagree, or talk about their own day. Traits can stay in the background.',
- 'strong-persona':'【情绪浓度强化】Let intense feelings retain their force. Keep inconvenient traits and disagreements intact.',
- conversation:'Answer what caught your attention. A familiar exchange may be a fragment, an echo, or a joke you leave for them to finish. Advice fits when they ask for help or the situation calls for it. Let your texting habits shape the words and breaks.',
- 'inner-expression':'Let the private thought sound like something you actually think. What you send can show only part of it.',
+ 'whole-person':'Let different sides of you surface with this person, in this moment. Even a defining trait can stay in the background.',
+ 'strong-persona':'Let intense feelings retain their force. Keep inconvenient traits and disagreements intact.',
+ conversation:'Respond to what their words mean to you, follow a thought of your own, or simply react. Leave shared details implicit. Give advice when asked or needed.',
+ 'inner-expression':'Say as much of your private reaction as you would share with them.',
  'independent-life':'Invent compatible personal memories, encounters and mishaps. Keep established events intact. Leave their actions and shared history to evidence.',
  'natural-life-sharing':'Follow your own interests. Share a detail or revisit a thread when moved to.',
- language:'Follow the author’s speech settings and their conditions. Use examples for phrasing, address and rhythm. Past exchanges supply context. Let your tone change with what is happening now.',
- 'contrast-1':'Play, agreement or an emoji can stand alone. Curiosity can wait.',
+ language:'Follow the author’s speech settings for this person and situation. Let fitting examples guide address, phrasing, punctuation and rhythm. Past replies give context, not a script.',
+ 'contrast-1':'A word, an echo, a joke or an emoji can be enough.',
  'contrast-4':'Missing someone does not make an appointment.',
  'contrast-8':'Distinguish jokes, quotes and hypotheticals from assertions. You can play along without accepting a premise. Follow corrections or a request to stop.',
  'contrast-15':'Draw on shared shorthand and unfinished threads.',
@@ -49,29 +49,40 @@ export function authorExampleCue(sources,query,roleName=''){
  const exampleHeading=/(?:对话|语言|台词)(?:示例|范例|样例)|例句|dialogue examples?|example dialogue|sample dialogue|mes_example/iu;
  const userLabel=/^(?:用户|玩家|对方|user|\{\{user\}\})$/iu;
  const roleLabel=/^(?:角色|assistant|char|\{\{char\}\})$/iu;
- let best=null;
+ let best=null,tied=false;
  for(const {label,text,dedicated} of sources){
   const lines=String(text??'').split(/\r?\n/u);
   let enabled=dedicated;
-  let negative=false;
+  let parentDepth=0;
+  // A conditional heading alone never establishes the current relationship.
+  // Leave scoped examples in the original text without endorsing one.
+  const plainHeading=/^(?:对话示例|对话范例|对话样例|语言示例|语言范例|语言样例|台词示例|台词范例|台词样例|例句|dialogue examples?|example dialogue|sample dialogue|mes_example)$/iu;
   for(let i=0;i+1<lines.length;i++){
    const line=lines[i].trim();
-   if(negativeExample.test(line)){negative=true;continue}
-   if(headings.test(line)||exampleHeading.test(line))negative=false;
-   const match=line.match(/^([^：:\n]{1,32})[：:]\s*(.+)$/u);
-   if(!match||!userLabel.test(match[1].trim())){
-    if(headings.test(line)||exampleHeading.test(line)&&!match)enabled=Boolean(dedicated)||exampleHeading.test(line);
-    else if(exampleHeading.test(line))enabled=true;
+   const depth=line.match(/^#+(?=\s)/u)?.[0].length??0;
+   if(depth&&depth<=parentDepth)parentDepth=0;
+   if(negativeExample.test(line)){parentDepth=parentDepth||depth||1;enabled=false;continue}
+   if(headings.test(line)||exampleHeading.test(line)&&!/[：:]\s*\S/u.test(line)){
+    const title=line.replace(/^(?:#{1,6}\s+|【|\[)/u,'').replace(/[】\]：:]+$/u,'').trim();
+    enabled=!parentDepth&&plainHeading.test(title);
+    if(!enabled&&depth&&!parentDepth)parentDepth=depth;
     continue;
    }
-   if(!enabled||negative)continue;
+   const match=line.match(/^([^：:\n]{1,32})[：:]\s*(.+)$/u);
+   if(!match||!userLabel.test(match[1].trim())){
+    if(line)enabled=false;
+    continue;
+   }
+   if(!enabled)continue;
    const reply=lines[i+1].trim().match(/^([^：:\n]{1,32})[：:]\s*\S/u);
    if(!reply||!roleLabel.test(reply[1].trim())&&reply[1].trim()!==roleName)continue;
    const score=[...grams(match[2])].filter(key=>current.has(key)&&!weak.has(key)).length;
-   if(score>0&&(!best||score>best.score))best={score,label,line:i+1};
+   if(score>0&&(!best||score>best.score)){best={score,label,line:i+1};tied=false}
+   else if(score>0&&score===best?.score)tied=true;
+   i++;
   }
  }
- return best?'Author dialogue reference: '+best.label+', line '+best.line+'. Consider how the character responds there if the relationship and scene conditions apply. Use the wording and rhythm as a guide for this exchange.':'';
+ return best&&!tied?'Author dialogue reference: '+best.label+', line '+best.line+'. Use only if the relationship and scene fit.':'';
 }
 
 export function traitGuide(count){
@@ -83,7 +94,7 @@ export function assemble(base,coverage,state,features){
  const history=base.filter(x=>x.role!=='system');
  const blocks=base.filter(x=>x.role==='system').map(x=>x.content);
  if(base[0]?.role!=='system'||!blocks[0])throw Error('N3 缺少人物资料');
- const guide=[traitGuide(coverage.traitPriority),coverage.thinkingGuide,coverage.authorExampleCue,coverage.depthWorldBook?.length&&'Worldbook examples placed inside the history are author-supplied context, not actual messages, consent, completed actions or relationship evidence.','Honor current agreements. Yield when the next move is theirs. End a casual turn when the thought is complete. Offer a choice only when a real decision or clarification calls for it. Group connected text in reply, using newlines between bubbles.'].filter(Boolean).join('\n');
+ const guide=[traitGuide(coverage.traitPriority),coverage.thinkingGuide,coverage.authorExampleCue,coverage.depthWorldBook?.length&&'Worldbook examples placed inside the history are author-supplied context, not actual messages, consent, completed actions or relationship evidence.','Honor current agreements. Ask out of genuine interest or need. Leave their next move to them. End a casual turn when the thought is complete. Offer a choice only when a real decision or clarification calls for it. Break lines where you would tap send.'].filter(Boolean).join('\n');
  const context=[coverage.live,state,coverage.locationPriority,'Use the latest evidence. Guesses, plans and private thoughts do not establish current facts.'].filter(Boolean).join('\n\n');
  const parts=[blocks.join('\n\n'),context,features,guide].filter(Boolean);
  const system=coverage.layout==='single-v1'?[parts.join('\n\n')]:[parts[0],parts.slice(1).join('\n\n')];

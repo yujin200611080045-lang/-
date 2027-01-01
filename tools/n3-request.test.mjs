@@ -554,3 +554,24 @@ test('an unrelated turn keeps phone choices concise and uses a shorter life upda
  assert.doesNotMatch(n3.cognition(ctx,'嗯'),/social:\[|encounter/);
  assert.match(n3.cognition(ctx,'最近在忙什么'),/social:\[|encounter/);
 });
+
+test('P5-03 competing author examples never win by order or cross-source priority',()=>{
+ const a={label:'card',text:'## 对话示例\n用户：刚到家了吗\n角色：到了'},b={label:'lore',text:'## 对话示例\n用户：刚到家了吗\n角色：怎么啦'};
+ for(const sources of [[a,b],[b,a],[{...a,text:a.text+'\n'+b.text}]])
+  assert.equal(n3.authorExampleCue(sources,'刚到家了吗'),'');
+ assert.match(n3.authorExampleCue([a,b,{label:'specific',text:a.text.replace('刚到家了吗','刚到家了吗吃饭了吗')}],'刚到家了吗吃饭了吗'),/specific/);
+});
+test('P5-03 preserve scoped originals without spotlighting the wrong relationship',async()=>{
+ const a='## 对话示例（恋人）\n用户：刚到家了吗\n林乔：想我啦',b='## 对话示例（同事）\n用户：刚到家了吗\n林乔：到了，谢谢';
+ for(const language of [a+'\n'+b,b+'\n'+a,a,'## 恋人\n### 对话示例\n用户：刚到家了吗\n林乔：想我啦']){
+  const rows=await sampleRequest({language,cardExtra:'\n现在是同事。'});
+  assert.ok(rows[0].content.includes(language));
+  assert.doesNotMatch(rows[0].content,/Author dialogue reference/);
+ }
+});
+test('P5 voice and turn guidance reach the ordinary request once without prescribed length',async()=>{
+ const [system]=await sampleRequest({});
+ for(const cue of ['Leave shared details implicit','Ask out of genuine interest or need','Past replies give context, not a script','Break lines where you would tap send','What matters to you here?'])
+  assert.equal(system.content.split(cue).length,2,cue);
+ assert.doesNotMatch(system.content,/What caught your attention|Answer what caught|【情绪浓度强化】/);
+});
