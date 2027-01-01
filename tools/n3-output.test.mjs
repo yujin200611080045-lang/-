@@ -226,3 +226,28 @@ test('N3 preset page projects the same guide, names, previews and saved switch v
  m.onlinePresetSwitches.a={};render();
  assert.doesNotMatch(shell.innerHTML,/data-entry="trait-scope"/);
 });
+test('N3 examples distinguish direct support from negated, quoted and carried wording',()=>{
+ const api=presetHarness(),m={onlinePresetSwitches:{a:{'gentle-daddy':true,'insecure-self':true,'husband-like':true,'concealed-intensity':true,'emotional-gravity':true}}};
+ const plan=(current,context={})=>api.beOnlinePresetPlan({id:'a'},m,{n3:true,current,...context});
+ for(const text of ['“我想你”这句台词太土了','不想见面','不是牙疼','不要给我买礼物','「牙疼」是什么意思','[表情包：想你]']){
+  assert.equal(plan(text).selected.length,0,text);
+ }
+ assert.equal(plan('不想见面，但我想你').selected[0].id,'emotional-gravity');
+ assert.equal(plan('不是牙疼，我是真的牙疼').selected[0].id,'gentle-daddy');
+ assert.equal(plan('我不敢说').selected[0].id,'gentle-daddy');
+ assert.equal(plan('生日礼物 衣服').selected.length,1);
+ assert.equal(plan('然后呢',{previousUser:'“牙疼”',previousReply:'你牙疼？'}).selected.length,0);
+ assert.equal(plan('然后呢',{previousUser:'我牙疼',previousReply:'牙疼多久了'}).selected.length,1);
+ const card={id:'a',prompt:'【语言设定】只自称“小林”'};
+ const full=api.beOnlinePresetPlan(card,m,{n3:true,current:'牙疼'});
+ const text=api.renderOnlinePreset(card,m,{n3:true},full);
+ assert.match(text,/only where compatible with explicit card/);
+ assert.doesNotMatch(text,/Style reference/);
+});
+test('an empty style heading and ordinary background fields are not authored dialogue',()=>{
+ const api=presetHarness(),mask={onlinePresetSwitches:{a:{'husband-like':true}}};
+ const count=prompt=>api.beOnlinePresetPlan({id:'a',prompt},mask,{n3:true,current:'毛衣'}).selected.length;
+ assert.equal(count('语言设定：\n年龄：25岁'),1);
+ assert.equal(count('语言设定：\n角色：早安。'),0);
+ assert.equal(count('对话示例：\n{{char}}: Good morning.'),0);
+});

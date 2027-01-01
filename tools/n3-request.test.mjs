@@ -316,11 +316,11 @@ async function sampleRequest(options){
  const {clock=true,sticker=false,traits=false,search=false}=options;
  const msg=sticker?'[表情包：吃饭]':traits?'早餐吃什么，做饭好吃吗':'我刚到家';
  const history=[{role:'user',content:'到家告诉你',time:past},{role:'assistant',content:'好',time:past},{role:'user',content:msg,time:target}];
- const persona='林乔在书店上班，和对方已相识两年。',c={id:'a',name:'林乔',timeEnabled:clock},m={id:'m',onlinePresetSwitches:{a:traits?{'husband-like':true,'insecure-self':true}:{}}};
+ const persona='林乔在书店上班，和对方已相识两年。'+(options.cardExtra??''),c={id:'a',name:'林乔',timeEnabled:clock,prompt:persona},m={id:'m',onlinePresetSwitches:{a:traits?{'husband-like':true,'insecure-self':true}:{}}};
  const empty=()=>'',none=()=>[],scope=()=>cog.scope;
- const env={db:{cognitiveHub:{}},window:{__onlineN3:{...n3,outputGuide},__beCognitive:cognition,__beDesktop:{orderedWorldBookEntries:none,worldBookContext:()=>({before:'',after:''})},__beMemorySummary:{hybridHistory:()=>({recent:history.map(({role,content})=>({role,content})),recentStart:0,older:[],summaries:[]})}},
+ const env={db:{cognitiveHub:{}},window:{__onlineN3:{...n3,outputGuide},__beCognitive:cognition,__beDesktop:{orderedWorldBookEntries:none,worldBookContext:()=>({before:options.before??'',after:options.after??''})},__beMemorySummary:{hybridHistory:()=>({recent:history.map(({role,content})=>({role,content})),recentStart:0,older:[],summaries:[]})}},
  beCognitiveScope:scope,historyFor:()=>history,beInitialRelationshipPrompt:empty,beCognitiveMaterials:()=>({persona,memory:[]}),beAuditProtocols:ctx.beAuditProtocols,
- localStorage:{getItem:()=>null},naturalExperimentId:()=>'N3',beSharedOfflineRows:none,memoryWindow:none,publicChatIdentity:empty,bePersonaPeerIdentity:empty,beHistoryBeforePending:()=>history.slice(0,-1),chatMessageModelContent:r=>r.content,relationSnapshot:empty,chatPersonaContext:()=>persona,pair:empty,languageOriginal:()=>'“嗯，到了。”',unansweredBubbles:()=>history.slice(-1),beOnlineExperienceContext:empty,beCreativeMemory:none,memoryContext:empty,beHasForeignLetters:()=>false,beReactionSticker:()=>false};
+ localStorage:{getItem:()=>null},naturalExperimentId:()=>'N3',beSharedOfflineRows:none,memoryWindow:none,publicChatIdentity:empty,bePersonaPeerIdentity:empty,beHistoryBeforePending:()=>history.slice(0,-1),chatMessageModelContent:r=>r.content,relationSnapshot:empty,chatPersonaContext:()=>persona,pair:empty,languageOriginal:()=>options.language??'“嗯，到了。”',unansweredBubbles:()=>history.slice(-1),beOnlineExperienceContext:empty,beCreativeMemory:none,memoryContext:empty,beHasForeignLetters:()=>false,beReactionSticker:()=>false};
  if(options.visit){
   const thread={messages:[{id:'u',role:'user',time:past,content:'我们在书店。'},{id:'r',role:'assistant',time:past,content:'他翻开蓝鲸画册。'}]};
   m.offlineThreads={a:thread};
@@ -345,7 +345,7 @@ async function sampleRequest(options){
 test('ordinary synthetic requests preserve order and gate N3 clock, stickers and search',async()=>{
  // Optional developer-only tokenizer. The app and normal test suite have no tokenizer dependency.
  const enc=process.env.N3_COUNT_TOKENS==='1'?(await import('js-tiktoken')).getEncoding('o200k_base'):null;
- for(const options of [{},{clock:false},{sticker:true},{traits:true},{search:true},{visit:true},{creative:true},{space:{status:'active'}}]){
+ for(const options of [{},{clock:false},{sticker:true},{traits:true},{traits:true,language:''},{search:true},{visit:true},{creative:true},{space:{status:'active'}}]){
   const rows=await sampleRequest(options);
   const text=rows[0].content;
   if(enc)console.log('N3 message content tokens',options,rows.reduce((n,row)=>n+enc.encode(row.content,[],[]).length,0));
@@ -355,7 +355,7 @@ test('ordinary synthetic requests preserve order and gate N3 clock, stickers and
   assert.equal(text.includes('[Contact interval]'),options.clock!==false);
   assert.equal(text.includes(n3.stickerGuide),!!options.sticker);
   assert.equal(text.includes('webSearchQuery'),!!options.search);
-  assert.equal(text.includes('Style references illustrate'),!!options.traits);
+  assert.equal(text.includes('Style references illustrate'),!!options.traits&&options.language==='');
   assert.doesNotMatch(text,/消息间隔不是等待时长|【真实附件协议】|【联网限制】/);
  }
 });
@@ -490,4 +490,17 @@ test('private health context is absent without both current data and explicit ro
  const read=()=>api.periodContext('account','m','a',true);
  assert.equal(read(),'');state.days[api.today()]=true;assert.equal(read(),'');
  state.allow=['a'];assert.match(read(),/Privately shared/);state.days={};assert.equal(read(),'');
+});
+test('N3 final request gives author examples precedence across card, supplement and active lore',async()=>{
+ const quote='“明早我只煮一碗面。”';
+ for(const source of [{language:quote},{cardExtra:'\n# 对话示例\n'+quote},{before:'【语言风格】'+quote},{after:'Speech style: '+quote}]){
+  const [system]=await sampleRequest({traits:true,language:'',...source});
+  assert.equal(system.content.split(quote).length,2);
+  assert.doesNotMatch(system.content,/Style reference|蟹黄汤包/);
+  assert.match(system.content,/Where affection is established/);
+  assert.match(system.content,/In areas of established vulnerability/);
+ }
+ const [thin]=await sampleRequest({traits:true,language:'',cardExtra:'\n喜欢看书。'.repeat(250)});
+ assert.match(thin.content,/Style reference/);
+ assert.match(thin.content,/蟹黄汤包/);
 });
