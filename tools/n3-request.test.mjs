@@ -18,7 +18,7 @@ function fixture(layout,mode,roll){
  beAttachStickerImages:x=>x,beSearchQuery:r=>r.reply==='查'?'关键词':'',beFreshSearchClaim:r=>r.reply==='假',
  request:async(_,rows)=>{sent.push(rows);if(mode==='截断')metrics.finishReason='length';return mode==='searchIdle'?'普通回复':mode.startsWith('search')&&sent.length===1?'查':mode}};
  const run=runInNewContext(code+'\nbeGuardedChatRequest',ctx);
- return {sent,metrics,ctx,cog,go:(p={},turn)=>run(p,cog,1,null,metrics,[],'一\n二',turn)};
+ return {sent,metrics,ctx,cog,go:(p={},turn,history=[],latest='一\n二')=>run(p,cog,1,null,metrics,history,latest,turn)};
 }
 for(const layout of ['single-v1','layered-v1'])for(const roll of [true,false])test(layout+' reroll='+roll,async()=>{
  const f=fixture(layout,'好',roll);await f.go();
@@ -303,6 +303,14 @@ test('N3 cognition includes only relevant schemas and preserves parser enums',()
  assert.match(n3.cognition({},'恋人'),/普通朋友\/亲近的朋友\/恋人\/伴侣\/家人\/已分开/);
 });
 import {outputGuide} from '../be-preview/online-n3-output.mjs';
+import * as repeatGuard from '../be-preview/chat-repeat-guard.mjs';
+function phoneFixture(options={}){
+ const context={naturalExperimentId:()=>'N3',beCommissionDelivery:()=>'',coupleState:()=>options.space,
+  window:{__beLinkedAccounts:{linkedState:()=>options.linked?{status:'active'}:null}},beOffstagePairs:()=>[{cid:'a',mid:'m'}],
+  coupleOpeningAllowed:()=>!!options.allowed,beRoleProfileQuestions:()=>[],beRoleCreativeEnabled:()=>!!options.creative,
+  beCreativeBusy:false,beCreativeShareCatalog:()=>options.catalog??[],beCall:options.call};
+ return runInNewContext(section('function beCreativeCapabilityGuide(', 'function beCreativeShareHint(')+';beChatFunctionPrompt',context);
+}
 async function sampleRequest(options){
  const f=fixture('single-v1','好',false),{ctx,cog}=f;
  const {clock=true,sticker=false,traits=false,search=false}=options;
@@ -324,18 +332,20 @@ async function sampleRequest(options){
  const run=runInNewContext([options.visit?section('function beCurrentVisitState(','function beOfflineSharedMemory('):'',section('const onlinePresetEntries=','async function beToggleStrongPersonaFidelity'),section('function beLiveVoiceRules(','function chatVoiceInstructions('),section('function buildChatInput(','// One completed round'),section('async function beCognitiveChat(','function beUserBubbleTransport('),...['timeContext','styleLabAppend'].map(name=>src.split('\n').find(l=>l.startsWith('function '+name+'('))),'({buildChatInput,beCognitiveChat})'].join('\n'),env);
  const time=new Date(target),snapshot=cognition.roleClock({when:target,roleZone:'Asia/Shanghai',deviceZone:'UTC',history});
  const {messages,replyCoverage}=run.buildChatInput(c,m,msg,time,history,snapshot);
- const prepared=await run.beCognitiveChat(c,m,messages,msg,time,undefined,{},1,replyCoverage);
+ const base=runInNewContext(src.split('\n').find(l=>l.startsWith('function styleLabAppend('))+';styleLabAppend')(messages,phoneFixture(options)(c,m));
+ ctx.window.__beChatRepeat=repeatGuard;
+ const prepared=await run.beCognitiveChat(c,m,base,msg,time,undefined,{},1,replyCoverage);
  Object.assign(cog,prepared,{unpack:reply=>({reply})});
  ctx.beThinkingSettings=()=>({guide:n3.thinkingGuide});
  ctx.beAlbumOffer=empty;ctx.beSearchAvailable=()=>search;
  ctx.beSearchRoleRule=runInNewContext(section('function beSearchRoleRule(','function beSearchIntentHint(')+';beSearchRoleRule',ctx);
- await f.go();assert.equal(f.sent.length,1);
+ await f.go({},undefined,history,msg);assert.equal(f.sent.length,1);
  return f.sent[0];
 }
 test('ordinary synthetic requests preserve order and gate N3 clock, stickers and search',async()=>{
  // Optional developer-only tokenizer. The app and normal test suite have no tokenizer dependency.
  const enc=process.env.N3_COUNT_TOKENS==='1'?(await import('js-tiktoken')).getEncoding('o200k_base'):null;
- for(const options of [{},{clock:false},{sticker:true},{traits:true},{search:true},{visit:true}]){
+ for(const options of [{},{clock:false},{sticker:true},{traits:true},{search:true},{visit:true},{creative:true},{space:{status:'active'}}]){
   const rows=await sampleRequest(options);
   const text=rows[0].content;
   if(enc)console.log('N3 message content tokens',options,rows.reduce((n,row)=>n+enc.encode(row.content,[],[]).length,0));
@@ -426,4 +436,58 @@ test('N3 direct sticker sends one image and no redundant vision prompt, photos n
  p.visionEnabled=false;
  assert.match(await evidence(),/unseen/);
  assert.equal(prompts.length,1);
+});
+
+test('N3 phone actions match eligibility and never advertise unavailable creation or linked access',()=>{
+ const guide=(opts={},count=0)=>phoneFixture(opts)({id:'a'},{id:'m',creativeWorks:Array(count)});
+ const pending={status:'pending',inviter:'user'};
+ assert.doesNotMatch(guide({call:true}),/creative|voice_call|couple_invite|linked:/);
+ assert.match(guide({allowed:true}),/couple_invite/);
+ assert.match(guide({space:pending}),/couple_decline/);
+ assert.doesNotMatch(guide({space:pending}),/couple_accept/);
+ assert.match(guide({space:pending,allowed:true}),/couple_accept/);
+ assert.match(guide({space:{status:'pending',inviter:'role'}}),/couple_cancel/);
+ assert.doesNotMatch(guide({space:pending,linked:true}),/linked:/);
+ assert.match(guide({space:{status:'active'},linked:true}),/linked:/);
+ const full=guide({creative:true,catalog:[{id:'work-id'}]},30);
+ assert.match(full,/work-id/);assert.doesNotMatch(full,/action:"create"/);
+ assert.match(guide({creative:true}),/action:"create"/);
+});
+test('N3 replay creative options exclude future and edited works',()=>{
+ const code=section('function beN3CreativeGuide(','function beN3PhoneGuide(')+section('function beN3ReplayWorks(','async function rerollChatReply(')+section('function beReplayCreativePrompt(','function beParseCreativePlan(');
+ const guide=runInNewContext(code+';beReplayCreativePrompt',{beRoleCreativeEnabled:()=>true,beCreativeBusy:false,naturalExperimentId:()=>'N3',beCreativeFacts:()=>({}),beCreativeChatGate:()=>({open:true}),beHereCreativeDrafts:()=>[]});
+ const works=[{title:'before',createdAt:past},{title:'after',createdAt:future},{title:'edited',createdAt:past,updatedAt:future}].map(w=>({...w,cid:'a'}));
+ const text=guide({id:'a'},{creativeWorks:works},{stamp:Date.parse(target)});
+ assert.match(text,/"before"/);assert.doesNotMatch(text,/"after"|"edited"/);
+});
+test('N3 repeat guard retains deliberate repetition without retrying',async()=>{
+ const history=[{role:'assistant',content:'真的吗？确定吗？'}];
+ for(const latest of ['重复一遍','嗯']){
+  let calls=0;
+  await repeatGuard.generateSingleChatReply({n3:true,history,latest,generate:async prompt=>{
+   calls++;
+   if(latest==='嗯')assert.match(prompt,/already answered/);
+   else assert.equal(prompt,'');
+   return {reply:'嗯'};
+  }});
+  assert.equal(calls,1);
+ }
+});
+import {commissionDeliveryInstruction} from '../be-preview/phone-love-commission.mjs';
+test('private arrangements stay hidden before the clue and after cancellation',()=>{
+ const record={createdAt:past,plan:{cueChannel:'chat',revealChannel:'space',cue:'蓝色纸片',reveal:'手写信',conditions:'周末',setup:'书店'}};
+ const render=(channel,rows=[])=>commissionDeliveryInstruction(record,channel,rows,Date.parse(target),true);
+ assert.match(render('chat'),/蓝色纸片/);assert.doesNotMatch(render('chat'),/手写信/);
+ assert.equal(render('space'),'');
+ const rows=[{id:'c',time:target,channel:'chat',role:'assistant',content:'蓝色纸片'}];
+ assert.match(render('space',rows),/手写信/);
+ record.cancelledAt=target;assert.equal(render('space',rows),'');
+});
+test('private health context is absent without both current data and explicit role permission',()=>{
+ const health=readFileSync(new URL('../be-preview/phone-health.mjs',import.meta.url),'utf8');
+ const state={allow:[],days:{}};
+ const api=runInNewContext(health.slice(0,health.indexOf('export function mountHealth')).replaceAll('export function','function')+';({periodContext,today})',{localStorage:{getItem:()=>JSON.stringify(state)}});
+ const read=()=>api.periodContext('account','m','a',true);
+ assert.equal(read(),'');state.days[api.today()]=true;assert.equal(read(),'');
+ state.allow=['a'];assert.match(read(),/Privately shared/);state.days={};assert.equal(read(),'');
 });

@@ -123,26 +123,29 @@ export function commissionMemoryMaterials(records=[],chapters=[]){
 export function pendingCommission(records=[],chapters=[]){
  return records.find(r=>!r.cancelledAt&&!commissionEvidence(r,chapters).reveal)??null;
 }
-export function commissionClueInstruction(record,channel,chapters=[]){
+export function commissionClueInstruction(record,channel,chapters=[],n3=false){
  if(!record||record.version!==2||record.cancelledAt||commissionEvidence(record,chapters).reveal)return '';
  const clue=(record.clues??[]).find(x=>x.channel===channel&&!chapters.some(c=>(c.channel??'offline')===channel&&c.role==='assistant'&&!c.truncated&&stamp(c.time)>=stamp(x.createdAt)&&c.content?.includes(x.text)));
  if(!clue)return '';
+ if(n3)return 'Private '+channel+' detail. Use verbatim only if natural. Keep its purpose private and leave their actions to them: '+JSON.stringify(clue.text);
  return '【角色私人生活线索】你近期确有一项尚未公开的私人安排。只有话题或实际生活情境自然合适时才使用以下已安排的小细节，不需要主动转移话题，不解释其目的，不制造对方行为，不暗示存在隐藏剧情。若实际出现，请保留原文：“'+clue.text+'”。不合适则略过。';
 }
 // Confirm delivery using persisted user-facing evidence, not a plan or tool intent.
-export function commissionDeliveryInstruction(record,channel,chapters=[],now=Date.now()){
+export function commissionDeliveryInstruction(record,channel,chapters=[],now=Date.now(),n3=false){
  if(!record?.plan||record.cancelledAt)return '';
  const {cue,reveal}=commissionEvidence(record,chapters);if(reveal)return '';
  const p=record.plan,v2=record.version===2;
- if(v2&&!['preparing','ready'].includes(record.phase))return commissionClueInstruction(record,channel,chapters);
+ if(v2&&!['preparing','ready'].includes(record.phase))return commissionClueInstruction(record,channel,chapters,n3);
  const format=channel==='chat'?'用自己的口吻直接发送实际内容，不写动作旁白、系统提示或计划说明。':channel==='space'?'只有实际发布新的情侣空间日常动态才算实现：使用现有 post 操作，caption 必须包含原文并且本身就是用户能阅读的惊喜。不要使用编辑旧动态、餐食、图片描述或口头承诺代替发布。':'用自然的第三人称正文呈现，不代写用户反应。';
  if(cue&&(!workKind(p.workKind)||record.finalWork)&&channel===revealChannel(p)&&(!v2||record.phase==='ready'&&now>=Math.max(stamp(record.createdAt)+86400000,stamp(record.readyAt??record.updatedAt??record.createdAt)))){
+  if(n3)return 'Private plan. Prior clue delivered. Only if willing, conditions hold and their choice is respected, use reveal verbatim on delivery. Otherwise wait. Keep the plan private. '+JSON.stringify({conditions:p.conditions,setup:p.setup,reveal:p.reveal})+(channel==='space'?' Only a new post with the full reveal in caption counts.':' Send the actual content in your own voice without narration.')+(record.finalWork?' After delivery tell them '+JSON.stringify(record.finalWork.title)+' unlocks in 恋爱委托所 → 我 → 已交付作品. Do not claim a file was sent.':'');
   return '【私密导演安排，不向用户解释】此前已经实际留下生活线索。仅在当前真实情境符合触发条件（'+p.conditions+'）、不侵犯对方选择且你确实愿意时，按方案自然实现：'+p.setup+'。实际交付时才逐字使用“'+p.reveal+'”。'+format+(record.finalWork?' 这份原创电子作品《'+record.finalWork.title+'》已完成并保存，实际交付后会在恋爱委托所的“我 / 已交付作品”中解锁正文。自然明确告知对方作品可以在那里阅读；不要声称已经发送文件或现实物品，不必将全文塞进聊天。':'')+'不合适就正常交流或等待，不提前解释剧本，不宣称未执行的行为已完成。';
  }
  if(!cue&&channel===cueChannel(p)){
+  if(n3)return 'Optional private clue only. If appropriate use verbatim '+(channel==='space'?'in a new space post':'in chat without narration')+'. Do not explain or reveal the plan: '+JSON.stringify(p.cue);
   return '【角色私人生活线索】当前仅允许自然留下一个小细节。若符合实际情境，可在当前渠道逐字使用“'+p.cue+'”。'+(channel==='space'?'仅可通过新的 post 文字动态发布。':channel==='chat'?'只作为自然聊天内容，不写动作旁白。':'')+'不要说明目的，不提前揭晓，不合适则略过。';
  }
- return commissionClueInstruction(record,channel,chapters);
+ return commissionClueInstruction(record,channel,chapters,n3);
 }
 export function commissionSceneInstruction(record,chapters=[]){
  return commissionDeliveryInstruction(record,'offline',chapters);

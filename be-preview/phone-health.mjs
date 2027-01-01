@@ -14,11 +14,12 @@ function read(account,mid){
 export function starts(days){
  return Object.keys(days).sort().filter(d=>!days[iso(Date.parse(d)-day)]);
 }
-export function periodContext(account,mid,cid){
+export function periodContext(account,mid,cid,n3=false){
  try{
   if(!cid)return '';
   const {days,allow}=read(account,mid);
   if(!allow.includes(cid)||!days[today()])return '';
+  if(n3)return 'Privately shared: menstruating today. Do not assume symptoms, bring it up unnecessarily or disclose it.';
   return '对方已私下分享今天处于经期。无需刻意提起，不推测症状，不对外透露。';
  }catch{return ''}
 }

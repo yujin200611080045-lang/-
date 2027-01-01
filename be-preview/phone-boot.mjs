@@ -2,7 +2,7 @@ import {checkOutput,outputGuide} from "./online-n3-output.mjs?v=8";
 import {fitRequest,protectedText} from "./online-n3-budget.mjs?v=1";
 import * as onlineN3 from './online-n3.mjs?v=8';
 import {createX} from './phone-x.mjs?v=4';
-import * as healthApp from './phone-health.mjs?v=2';
+import * as healthApp from './phone-health.mjs?v=3';
 import * as chatRows from './phone-chat-rows.mjs?v=5';
 import * as stickerLibrary from './phone-sticker-library.mjs?v=1';
 import {installPageTrace} from './phone-page-lifecycle.mjs?v=2';
@@ -17,7 +17,7 @@ import {loadPhoneRow,readPhoneRow,checkpointPhoneRow,appendPhoneRow,journalEntry
 import {patchChatRows,createChatRowMemo,createChatImageSources} from './chat-row-patch.mjs?v=3';
 import {backupLimit,createBackup,readBackup,readArchives,restoreArchives,portableMain} from './phone-backup.mjs?v=3';
 import {createSnapshotPacker} from './phone-save-pack.mjs?v=4';
-import * as chatRepeat from './chat-repeat-guard.mjs?v=4';
+import * as chatRepeat from './chat-repeat-guard.mjs?v=5';
 import {createImageService,installMealImageBridge} from './phone-image-api.mjs?v=4';
 import {createVideoService,downloadPetVideoInApp} from './phone-video-api.mjs?v=18';
 import * as coupleMeals from './phone-couple-meals.mjs?v=26';
@@ -57,7 +57,7 @@ import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v
 
 import * as offstage from './phone-offstage.mjs?v=48';
 import * as rolePhone from './phone-role-device.mjs?v=14';
-import * as loveCommission from './phone-love-commission.mjs?v=6';
+import * as loveCommission from './phone-love-commission.mjs?v=7';
 import * as linkedAccounts from './phone-linked-accounts.mjs?v=3';
 export async function startPhone(session){
 window.__beRolePhone=rolePhone;
@@ -503,7 +503,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=995',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=996',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);

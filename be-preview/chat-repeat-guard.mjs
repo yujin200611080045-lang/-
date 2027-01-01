@@ -45,7 +45,7 @@ export function turnExpressionSignals(value){
  const scores=lines.filter(v=>/给多少分|给几分|是不是满分|改成绩单/.test(v)).length;
  return {confirmations,scores};
 }
-function recentExpressionCue(history){
+function recentExpressionCue(history,n3){
  const recent=[];
  for(let i=history.length-1;i>=0&&recent.length<3&&i>=history.length-60;i--){
   const row=history[i];
@@ -53,14 +53,14 @@ function recentExpressionCue(history){
  }
  const cues=[];
  const signals=turnExpressionSignals(recent[0]);
- if(signals.confirmations>=2||signals.scores>=2)cues.push('上轮可能已经围绕同一个答案追问过。先看这次对方实际答了什么，分清感叹、求证和仍待商量的细节。');
+ if(signals.confirmations>=2||signals.scores>=2)cues.push(n3?' Check what they have already answered.':'上轮可能已经围绕同一个答案追问过。先看这次对方实际答了什么，分清感叹、求证和仍待商量的细节。');
  const opener=normalize(recent[0]?.split('\n')[0]);
- if(opener&&opener.length<=10&&recent.slice(1).some(s=>normalize(s.split('\n')[0])===opener))cues.push('最近有相同起手式。保留本人的口头习惯，别照着上轮的情绪顺序再演一遍。');
+ if(opener&&opener.length<=10&&recent.slice(1).some(s=>normalize(s.split('\n')[0])===opener))cues.push(n3?' A recent opening repeats. Keep genuine speech habits without replaying the reaction.':'最近有相同起手式。保留本人的口头习惯，别照着上轮的情绪顺序再演一遍。');
  return cues.join('');
 }
-export async function generateSingleChatReply({generate,history=[],latest='',metrics={}}){
+export async function generateSingleChatReply({generate,n3=false,history=[],latest='',metrics={}}){
  const check=!intentionalRepeat(latest);
- const result=await generate(check?freshnessInstruction+recentExpressionCue(history):'');
+ const result=await generate(check?(n3?'Respond to the latest turn without recycling a whole past reply.':freshnessInstruction)+recentExpressionCue(history,n3):'');
  if(check&&metrics.finishReason!=='length'){
   const duplicate=duplicateChatReply(visibleChatReply(result.reply),history);
   if(duplicate)metrics.repeatGuard={attempts:1,originalReplyId:duplicate.id??null,status:'detected-no-retry'};
