@@ -162,3 +162,47 @@ test('an inline audience condition stays attached and unproven audience cannot b
  assert.match(promptForSetting(card,query,'普通朋友'),/在普通朋友面前，遇到冷场我会说个笑话/);
  assert.doesNotMatch(promptForSetting(card,query,'陌生人'),/会说个笑话/);
 });
+
+function relationshipTimeline(stages){
+ const events=stages.map(([stage,time],i)=>{
+  const id='relation-'+i;
+  const observed=[{actor:'mask',text:'我们确认是'+stage},{actor:'role',text:'嗯，确认是'+stage}];
+  return {id,time,source:'chat',observed,relationshipSnapshot:{confirmed:{
+   stage,time,eventId:id,origin:'turn',evidence:observed.map(row=>({actor:row.actor,eventId:id,quote:row.text})),
+  }}};
+ });
+ return {events,history:events.map(e=>({eventId:e.id,applied:true})),state:{relationshipSnapshot:events.at(-1).relationshipSnapshot}};
+}
+
+test('elapsed relationship conditions obey the exact boundary and keep the original wording',()=>{
+ const card='# 正式交往满七天后\n我会给你寄手写信。';
+ const query='你会给我寄手写信吗';
+ const branch=relationshipTimeline([['恋人','2026-12-24T12:00:00Z']]);
+ assert.doesNotMatch(conversationFocus(branch,query,card,{},'2026-12-31T11:59:59Z').prompt,/我会给你寄手写信/);
+ assert.match(conversationFocus(branch,query,card,{},when).prompt,/正式交往满七天后.*我会给你寄手写信/);
+});
+
+test('reaffirmation keeps the continuous span, but separation restarts it',()=>{
+ const card='# 恋爱满1周后\n我会给你寄手写信。';
+ const query='你会给我寄手写信吗';
+ const start=['恋人','2026-12-22T12:00:00Z'],latest=['恋人','2026-12-30T12:00:00Z'];
+ const continuous=relationshipTimeline([start,latest]);
+ const resumed=relationshipTimeline([start,['已分开','2026-12-28T12:00:00Z'],latest]);
+ assert.match(conversationFocus(continuous,query,card,{},when).prompt,/寄手写信/);
+ assert.doesNotMatch(conversationFocus(resumed,query,card,{},when).prompt,/寄手写信/);
+});
+
+test('inline conjunction activates only when every condition is supported',()=>{
+ const card='正式交往满7天后且排练时，我会寄一封蓝色手写信。';
+ const query='你会寄蓝色手写信吗';
+ const relationship=relationshipTimeline([['恋人','2026-12-20T12:00:00Z']]);
+ const activity=activityBranch();
+ const branch={
+  events:[...relationship.events,activity.events[1]],history:[...relationship.history,activity.history[1]],
+  state:{...relationship.state,personalLife:activity.state.personalLife},
+ };
+ assert.match(conversationFocus(branch,query,card,{},when).prompt,/正式交往满7天后且排练时，我会寄一封蓝色手写信/);
+ assert.doesNotMatch(conversationFocus(relationship,query,card,{},when).prompt,/蓝色手写信/);
+ const unknown=card.replace('且排练时','且同居后');
+ assert.doesNotMatch(conversationFocus(branch,query,unknown,{},when).prompt,/蓝色手写信/);
+});

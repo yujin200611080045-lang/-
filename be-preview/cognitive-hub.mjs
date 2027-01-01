@@ -7,8 +7,8 @@ import {eventMemoryCandidates} from './cognitive-memory.mjs?v=18';
 import {lifeContext} from './cognitive-life.mjs?v=11';
 import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
-import {buildPersonaIndex,personaApplicability,personaSituationEvidence} from './cognitive-persona-index.mjs?v=4';
-import {CognitiveCore} from './cognitive-core.mjs?v=200';
+import {buildPersonaIndex,personaApplicability,personaSituationEvidence} from './cognitive-persona-index.mjs?v=5';
+import {CognitiveCore} from './cognitive-core.mjs?v=201';
 import {experienceLabel} from './phone-offline.mjs?v=69';
 import {developmentLabels,developmentStages,developmentNeedsReview,developmentVerificationSummary} from './cognitive-self-development.mjs?v=4';
 
@@ -106,13 +106,15 @@ function personaIndexPanel(role,books,formatter,view){
  const rows=index.entries.map(row=>{
   const status=personaApplicability(row,situation);
   const note=status?.status==='met'?(status.origins.includes('activity')?'符合已有原话支持的情境':status.origins.includes('seed')?'符合设定的起始关系':'符合有原话依据的当前关系'):
-   status?.status==='not-established'?'现有依据与该条件不同':status?'适用条件待核对':'';
+   status?.status==='not-established'?'现有依据与该条件不同':status?.status==='duration-not-established'?'现有记录尚不能证明达到原设时长':status?'适用条件待核对':'';
   return {
    text:row.text,
    title:[titles.get(row.sourceId),...row.headings].join(' / '),
    meta:[labels[row.kind],note,'原文第 '+row.line+' 行',...row.conditions.filter(condition=>condition!==row.text)].filter(Boolean).join(' · '),
-   details:status?.status==='met'?status.proofs.map(proof=>
-    (proof.actor==='role'?'角色原话':'对方原话')+' · '+formatter.full(proof.time)+' · '+proof.quote):undefined,
+   details:status?[
+    ...(status.knownSince?['本分支可核对的持续记录起点 · '+formatter.full(status.knownSince)]:[]),
+    ...(status.proofs??[]).map(proof=>(proof.actor==='role'?'角色原话':'对方原话')+' · '+formatter.full(proof.time)+' · '+proof.quote),
+   ]:undefined,
   };
  });
  const panel=archiveList('人物资料索引',rows,formatter,{searchable:true,emptyText:'保存人设后可查看原文索引。'});
