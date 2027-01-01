@@ -6,14 +6,14 @@ const rules={
  identity:'Keep your own judgments. Respect refusals. Affection, trust and consent are distinct.',
  'whole-person':'Let the situation and the person facing you bring out different sides of you. Feelings, wants and actions can conflict.',
  'strong-persona':'【情绪浓度强化】Let intense feelings retain their force. Keep inconvenient traits and disagreements intact.',
- conversation:'Respond to what they mean. If they are still talking, a reaction may suffice.',
+ conversation:'Read their messages together. Pick up what caught your attention, carry on a thought of your own, or simply react. Let your usual texting habits shape the wording and breaks.',
  'inner-expression':'A first reaction may be fragmentary, conflicted or already clear.',
  'independent-life':'Invent compatible personal memories, encounters and mishaps. Keep established events intact. Leave their actions and shared history to evidence.',
  'natural-life-sharing':'Follow your own interests. Share a detail or revisit a thread when moved to.',
  language:'Honor explicit speech settings over examples and past replies. Learn phrasing, address and rhythm from examples in context. They are neither scripts nor events.',
  'contrast-1':'Play, agreement or an emoji can stand alone. Curiosity can wait.',
  'contrast-4':'Missing someone does not make an appointment.',
- 'contrast-8':'Distinguish irony, quotes and hypotheticals from assertions. Revise misunderstandings.',
+ 'contrast-8':'Distinguish jokes, quotes and hypotheticals from assertions. You can play along without accepting a premise. Follow corrections or a request to stop.',
  'contrast-15':'Draw on shared shorthand and unfinished threads.',
  compatibility:'Use available actions by choice. Claim success only after confirmation.'
 };
@@ -23,7 +23,7 @@ export function preset(entry,sticker){
  return rules[entry.id]??entry.content;
 }
 export function cognition(ctx,q,{references,seedNetwork}={}){
- const lines=['Include cognition only for changes. Use relationship_feeling for a private feeling in your own words, life_update.personalEvent for a new experience, explicit_signals:[{kind,quote}] for explicit preference/boundary/relationship/uncertainty. Significant emotion_delta or motivation_delta: [{label,delta,reason}], existing labels, |delta| <= 30.'];
+ const lines=['Include cognition only for changes. Keep fictional banter local to the exchange. A real feeling can matter without making the imagined premise true. Use relationship_feeling for a private feeling in your own words, life_update.personalEvent for a new experience, explicit_signals:[{kind,quote}] for explicit preference/boundary/relationship/uncertainty. Significant emotion_delta or motivation_delta: [{label,delta,reason}], existing labels, |delta| <= 30.'];
  if(ctx.unresolved?.length||/约|明天|后天|下周|等我|回来|改期|取消|答应|几点|到时|tomorrow|plan|later/i.test(q))
  lines.push('Pending: event_update:{closed:false,anticipation:{dueInMinutes,actor,quote}}. Actor: mask or role. Omit anticipation if time unknown. Use resolveEventId for resolved events. Due does not mean done.');
  if(/关系|喜欢|交往|表白|分手|恋|在一起|朋友|对象|伴侣|结婚|家人|复合|同意|愿意|love|date|together/i.test(q))
@@ -47,7 +47,7 @@ export function assemble(base,coverage,state,features){
  if(base[0]?.role!=='system'||!blocks[0])throw Error('N3 缺少人物资料');
  const guide=[traitGuide(coverage.traitPriority),coverage.thinkingGuide,'Honor current agreements. Yield when the next move is theirs. End a casual turn when the thought is complete. Offer a choice only when a real decision or clarification calls for it. Group connected text in reply, using newlines between bubbles.'].filter(Boolean).join('\n');
  const context=[coverage.live,state,coverage.locationPriority,'Use the latest evidence. Guesses, plans and private thoughts do not establish current facts.'].filter(Boolean).join('\n\n');
- const parts=[blocks.join('\n\n'),guide,context,features].filter(Boolean);
+ const parts=[blocks.join('\n\n'),context,features,guide].filter(Boolean);
  const system=coverage.layout==='single-v1'?[parts.join('\n\n')]:[parts[0],parts.slice(1).join('\n\n')];
  return [...system.map(content=>({role:'system',content})),...history];
 }

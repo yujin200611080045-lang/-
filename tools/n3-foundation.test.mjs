@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {CognitiveCore as api,conversationFocus} from '../be-preview/cognitive-core.mjs';
 import {sourceUnit,buildRoleFoundation,readRoleFoundation} from '../be-preview/cognitive-ownership.mjs';
+import {worldBookAlwaysOn} from '../be-preview/phone-desktop.mjs';
 const scope={roleId:'a',maskId:'m',branchId:'c'},time='2026-12-31T10:00:00Z',persona='我喜欢水彩。',hub=api.enableForChat({},scope);
 const raw=JSON.stringify({interests:[{text:'我讨厌水彩。',quote:'水彩'}]});
 const src=readFileSync(new URL('../be-preview/phone-core-legacy.js',import.meta.url),'utf8');
@@ -36,8 +37,8 @@ test('removed evidence stays out of chat even after reset, without erasing sourc
  }
 });
 test('only permanent enabled role books enter the shared profile',()=>{
- const entries=[{body:'ok'},{body:'a',enabled:false},{body:'b',keywords:'x'},{body:'c',scope:'global'}];
- const result=runInNewContext(src.slice(src.indexOf('function beRoleFoundationWorldBook('),src.indexOf('function beInitialSettingSources('))+';beRoleFoundationWorldBook({})',{db:{},window:{__beDesktop:{orderedWorldBookEntries:()=>entries}}});
+ const entries=[{body:'ok'},{body:'a',enabled:false},{body:'b',keywords:'x'},{body:'c',scope:'global'},{body:'偶发',importRules:{probability:40}},{body:'深度',importRules:{unsupported:['导入位置']}}];
+ const result=runInNewContext(src.slice(src.indexOf('function beRoleFoundationWorldBook('),src.indexOf('function beInitialSettingSources('))+';beRoleFoundationWorldBook({})',{db:{},window:{__beDesktop:{orderedWorldBookEntries:()=>entries,worldBookAlwaysOn}}});
  assert.deepEqual(Array.from(result,e=>e.body),['ok']);
 });
 test('the N3 standalone relationship removes only the duplicate state input',()=>{

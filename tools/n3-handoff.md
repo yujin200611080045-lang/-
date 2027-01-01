@@ -173,3 +173,9 @@ N3 presents six existing switches in five descriptive groups. The intensity cont
 ## V998 · stage 6, author voice and contextual examples
 N3 suppresses optional module examples when the dedicated language field or a recognized populated speech/example section on the raw card or active lore is present. Keeps original sources and enabled tendency cores. Strict module guidance is explicitly subordinate to authored speech. No length heuristic, extra requests or storage changes. Ignore quoted, negated and weak-only triggers, and require independent support on both sides of a two-sample selection.
 145 N3 tests pass. Same six legacy failures as pre-V997. o200k_base short two-module fixture with authored example 1786 -> 1579, without author example 1775, no modules 1449. Rule-based heading recognition and cue filtering are limited; no claim about arbitrary prose or actual model behavior.
+
+## V1000 · 作者语言与世界书导入
+
+延续 V999。N3 发送副本解析独立语言资料及命中世界书的角色占位符。世界书保留导入规则，支持次级条件及触发概率。同一角色、面具和消息时间的抽取结果确定。指定历史深度、消息身份或尚未兼容的扫描设置保留原值并标明暂不注入。临时玩笑与实际感受在演绎和认知写入提示里分别处理。聊天表达提醒移至系统资料和功能说明之后，近期消息顺序沿用原路径。
+
+历史深度实际插入、导入规则编辑及双方共同语言的独立存档仍待实现。验收用固定请求和存档样例。

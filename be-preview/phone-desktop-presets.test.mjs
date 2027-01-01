@@ -103,3 +103,19 @@ test('retired photo ribbons disappear from every size, live desktop, imported pr
  assert.match(html,/migrateRetiredRingWidgets\(db\)/);
  assert.match(html,/折面双影/);
 });
+
+test('imported lore uses secondary triggers and probability without becoming permanent',async()=>{
+ const {importWorldBookFile,worldBookContext,worldBookAlwaysOn}=await import('./phone-desktop.mjs');
+ const rows=importWorldBookFile(JSON.stringify({entries:[
+  {comment:'when invited',content:'{{char}}出门',key:['今天'],keysecondary:['出门'],selective:true,selectiveLogic:3,useProbability:true,probability:50,position:0},
+  {comment:'disabled by chance',content:'never',useProbability:true,probability:0},
+  {comment:'depth',content:'never',position:4,role:2,depth:0}
+ ]}),'book.json');
+ const context=(query,roll)=>worldBookContext(rows,query,{raw:true,diagnostics:true,roll:()=>roll,renderText:value=>value.replaceAll('{{char}}','小林')});
+ assert.equal(context('今天',0).count,0);
+ assert.equal(context('今天出门',0.7).count,0);
+ assert.match(context('今天出门',0.2).before,/小林出门/);
+ assert.deepEqual(rows.map(worldBookAlwaysOn),[false,false,false]);
+ assert.match(context('今天出门',0.2).omitted[1].reason,/暂不支持/);
+ assert.equal(rows[0].body,'{{char}}出门');
+});

@@ -26,7 +26,7 @@ for(const layout of ['single-v1','layered-v1'])for(const roll of [true,false])te
  const rows=f.sent[0],system=rows.slice(0,-3).map(x=>x.content).join('');
  assert.equal(rows.length,layout==='single-v1'?4:5);
  assert.deepEqual(Array.from(rows.slice(-3),x=>x.content),['前文','好','【气泡序列】["一","二"]']);
- assert.match(system,/原设.*原引导.*今日.*功能.*原引导相册/s);
+ assert.match(system,/原设.*今日.*功能.*原引导相册.*原引导\n/s);
  assert.doesNotMatch(system,/变更/);
 });
 for(const mode of ['假','截断','searchFail'])test(mode,async()=>{
@@ -320,7 +320,7 @@ async function sampleRequest(options){
  const empty=()=>'',none=()=>[],scope=()=>cog.scope;
  const env={db:{cognitiveHub:{}},window:{__onlineN3:{...n3,outputGuide},__beCognitive:cognition,__beDesktop:{orderedWorldBookEntries:none,worldBookContext:()=>({before:options.before??'',after:options.after??''})},__beMemorySummary:{hybridHistory:()=>({recent:history.map(({role,content})=>({role,content})),recentStart:0,older:[],summaries:[]})}},
  beCognitiveScope:scope,historyFor:()=>history,beInitialRelationshipPrompt:empty,beCognitiveMaterials:()=>({persona,memory:[]}),beAuditProtocols:ctx.beAuditProtocols,
- localStorage:{getItem:()=>null},naturalExperimentId:()=>'N3',beSharedOfflineRows:none,memoryWindow:none,publicChatIdentity:empty,bePersonaPeerIdentity:empty,beHistoryBeforePending:()=>history.slice(0,-1),chatMessageModelContent:r=>r.content,relationSnapshot:empty,chatPersonaContext:()=>persona,pair:empty,languageOriginal:()=>options.language??'“嗯，到了。”',unansweredBubbles:()=>history.slice(-1),beOnlineExperienceContext:empty,beCreativeMemory:none,memoryContext:empty,beHasForeignLetters:()=>false,beReactionSticker:()=>false};
+ resolveChatPlaceholders:(value,role)=>value.replaceAll('{{char}}',role.name),chatMaskProfile:empty,localStorage:{getItem:()=>null},naturalExperimentId:()=>'N3',beSharedOfflineRows:none,memoryWindow:none,publicChatIdentity:empty,bePersonaPeerIdentity:empty,beHistoryBeforePending:()=>history.slice(0,-1),chatMessageModelContent:r=>r.content,relationSnapshot:empty,chatPersonaContext:()=>persona,pair:empty,languageOriginal:()=>options.language??'“嗯，到了。”',unansweredBubbles:()=>history.slice(-1),beOnlineExperienceContext:empty,beCreativeMemory:none,memoryContext:empty,beHasForeignLetters:()=>false,beReactionSticker:()=>false};
  if(options.visit){
   const thread={messages:[{id:'u',role:'user',time:past,content:'我们在书店。'},{id:'r',role:'assistant',time:past,content:'他翻开蓝鲸画册。'}]};
   m.offlineThreads={a:thread};
@@ -505,6 +505,11 @@ test('N3 final request gives author examples precedence across card, supplement 
  assert.match(thin.content,/蟹黄汤包/);
 });
 
+test('N3 sends resolved author language without changing the source example',async()=>{
+ const rows=await sampleRequest({language:'{{char}}说先吃饭'});
+ assert.match(rows[0].content,/林乔说先吃饭/);
+ assert.doesNotMatch(rows[0].content,/\{\{char\}\}说先吃饭/);
+});
 test('N3 turn guidance ships once and permits choices for real decisions',async()=>{
  const rows=await sampleRequest({});
  assert.equal(rows[0].content.split('End a casual turn when the thought is complete.').length,2);
