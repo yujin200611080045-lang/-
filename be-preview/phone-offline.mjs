@@ -1,4 +1,4 @@
-import {experienceSource} from './cognitive-experience-source.mjs?v=1';
+import {experienceSource,experienceSourceKey,readableExperienceSource} from './cognitive-experience-source.mjs?v=2';
 import {cognitivePerspective} from './cognitive-perspective.mjs?v=2';
 import {rankSummaryText,summaryExcerpt} from './memory-summary.mjs?v=5';
 // Offline transcripts remain independent; cross-mode memory is scoped to one person and identity.
@@ -41,7 +41,7 @@ export function completedExperienceRows(messages,source='offline',{full=false,sc
  const boundaries=new Set(sceneEnds.map(r=>r.endIndex));
  for(const [index,row] of (messages??[]).entries()){
   if(boundaries.has(index))queued=[];
-  if(!row||typeof row.content!=='string')continue;
+  if(!row||row.chatHidden||row.callEvent||typeof row.content!=='string')continue;
   if(row.role==='user'){queued.push(row);continue}
   if(row.role!=='assistant')continue;
   if(!queued.length&&source!=='online')continue;
@@ -134,21 +134,21 @@ export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=fals
  const end=Math.min(cutoff,Date.now());
  const scope={roleId,maskId,branchId};
  function add(row,source,publicText=row?.text,sourceId=row?.id){
-  if(!row||typeof row.id!=='string'||!row.id||typeof row.text!=='string'||!row.text.trim()||seen.has(row.id))return;
-  const at=Date.parse(row.occurredAt??row.time),written=Date.parse(row.editedAt??row.time);
-  if(!Number.isFinite(at)?historical:at>end)return;
-  if(Number.isFinite(written)&&written>end||historical&&row.editedAt&&!Number.isFinite(written))return;
+  if(!row||typeof row.id!=='string'||!row.id||typeof row.text!=='string'||!row.text.trim())return;
+  if(historical&&row.editedAt&&!Number.isFinite(Date.parse(row.editedAt)))return;
   const draft=row.id.startsWith('creative-draft:');
   const provenance=experienceSource({
    id:sourceId,source:source||(draft?'creative':'app'),scope,occurredAt:row.occurredAt??row.time,recordedAt:row.editedAt??row.summaryAt??row.time,
    visibility:source&&publicText?'shared':'role-only',
    evidenceKind:source==='call'?'recorded-conversation':draft?'private-draft':'app-record',
   });
-  seen.add(row.id);
+  const key=experienceSourceKey(provenance);
+  if(seen.has(key)||!readableExperienceSource(provenance,scope,end,{historical}))return;
+  seen.add(key);
   memory.push({...row,provenance});
 
-  if(!source||!publicText||!Number.isFinite(at))return;
-  shared.push({id:row.id,source,time:new Date(at).toISOString(),text:publicText,knownText:publicText,provenance});
+  if(!readableExperienceSource(provenance,scope,end,{historical:true,sharedOnly:true}))return;
+  shared.push({id:row.id,source,time:new Date(provenance.occurredAt).toISOString(),text:publicText,knownText:publicText,provenance});
  }
  if(active)for(const r of space){
   const id=String(r?.id??''),source=sharedKind(id);
@@ -175,11 +175,28 @@ export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=fals
  shared.sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
  return {memory,shared};
 }
-export function experienceTimelineSnapshot(thread,onlineMessages=[],{cutoff=Infinity,strictCutoff=false,sharedRecords=[]}={}){
+export function experienceTimelineSnapshot(thread,onlineMessages=[],{cutoff=Infinity,strictCutoff=false,sharedRecords=[],scope}={}){
  const inRange=r=>experienceStamp(r)<=cutoff&&(!strictCutoff||Number.isFinite(experienceStamp(r)));
- const offline=offlineExperienceArchive(thread).filter(inRange);
- const online=completedExperienceRows(onlineMessages,'online').filter(inRange);
- const apps=sharedRecords.filter(r=>experienceLabel(r?.source)&&typeof r.id==='string'&&typeof r.text==='string'&&r.text.trim()&&Number.isFinite(experienceStamp(r))&&inRange(r)).map(({id,source,time,text,knownText})=>({id,source,time,text,knownText:typeof knownText==='string'?knownText:text}));
+ const withSource=row=>{
+  if(!scope||!['online','offline'].includes(row.source)||!row.id.startsWith(row.source+':'))return row;
+  const online=row.source==='online';
+  return {...row,provenance:experienceSource({
+   id:row.id.slice(row.source.length+1),source:online?'chat':'offline',scope,occurredAt:row.time,
+   visibility:online?'shared':'role-perceived',evidenceKind:'recorded-conversation',
+  })};
+ };
+ const offline=offlineExperienceArchive(thread).filter(inRange).map(withSource);
+ const online=completedExperienceRows(onlineMessages,'online').filter(inRange).map(withSource);
+ const unique=new Map();
+ for(const r of sharedRecords){
+  if(!experienceLabel(r?.source)||typeof r.id!=='string'||typeof r.text!=='string'||!r.text.trim()||!Number.isFinite(experienceStamp(r))||!inRange(r))continue;
+  const {id,source,time,text,knownText,provenance}=r;
+  if(provenance&&(provenance.source!==source||!readableExperienceSource(provenance,scope,cutoff,{historical:true,sharedOnly:true})))continue;
+  if(scope&&!provenance)continue;
+  const key=provenance?experienceSourceKey(provenance):id;
+  if(!unique.has(key))unique.set(key,{id,source,time,text,knownText:typeof knownText==='string'?knownText:text,...(provenance?{provenance}:{})});
+ }
+ const apps=[...unique.values()];
  const couple=apps.filter(r=>['couple','meal','pet','film','plant','kitchen'].includes(r.source));
  const rows=[...new Map([...offline,...online,...apps].map(r=>[r.id,r])).values()].sort((a,b)=>experienceStamp(a)-experienceStamp(b));
  return {rows,offline,online,couple,apps,cutoff,strictCutoff};

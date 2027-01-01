@@ -7,6 +7,19 @@ export function experienceSource({id,source,scope,occurredAt,recordedAt=occurred
  };
 }
 
+export function experienceSourceKey({source,id,scope}){
+ return JSON.stringify([scope.roleId,scope.maskId,scope.branchId,source,id]);
+}
+
+export function readableExperienceSource(provenance,scope,cutoff,{historical=false,sharedOnly=false}={}){
+ if(!provenance?.id||!provenance.source||!provenance.scope)return false;
+ const owner=provenance.scope;
+ if(scope&&(owner.roleId!==scope.roleId||owner.maskId!==scope.maskId||owner.branchId!==scope.branchId))return false;
+ if(sharedOnly&&provenance.visibility!=='shared')return false;
+ const occurred=Date.parse(provenance.occurredAt),recorded=Date.parse(provenance.recordedAt);
+ return (Number.isFinite(occurred)?occurred<=cutoff:!historical)&&(!Number.isFinite(recorded)||recorded<=cutoff);
+}
+
 export function eventExperienceSource(event,scope,recordedAt=new Date().toISOString()){
  const source=event.source;
  const visibility=source==='inspectphone'||source==='offstage'?'role-only':

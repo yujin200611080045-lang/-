@@ -99,3 +99,9 @@ The existing N3 turn context can carry one unverified author passage when an inl
 Use the fixed [nine-stage plan](n3-rebuild-plan.md). An already verified condition can accompany its original persona quote when the existing scene recall finds a related topic without a literal match. Unverified cues still require direct wording evidence. The call regression fixture now supplies the known summary time, so it checks the historical cut-off without depending on a future or undated summary.
 
 Exercise a long role card verbatim in final request assembly for both message layouts, sending and rerolling, without additional model calls. Semantic enactment remains unmeasured. Compare the broad regression to V982 before closing this phase. Stage 3.1 can extend V977's experience source handling after checking the remaining acceptance gaps.
+
+## V984 · N3 2.0 stage 3.1, scoped experience projection
+
+Extend V977's shared source envelope through the conversation timeline. Online replies, offline chapters and app records retain their source ID, role, mask, branch, occurrence and recording time. Shared projections are admitted once per source and owner, reject mismatched scope or private app records, and respect the historical cutoff. Calls remain app records when raw history is also present. Hub and recall deduplication account for the source of the existing record, so a reused ID from another app does not hide an experience.
+
+This batch covers current adapters for calls, couple space, games, creative work, commissions and shared homestead experiences, plus online and offline histories. Existing persisted event writes through the cognitive store remain authoritative. Continue 3.1 by checking features that still bypass these adapters, with the diary connection still tracked in stage 4.

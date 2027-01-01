@@ -1,4 +1,4 @@
-import {eventExperienceSource} from './cognitive-experience-source.mjs?v=1';
+import {eventExperienceSource} from './cognitive-experience-source.mjs?v=2';
 import {cognition as n3Protocol} from './online-n3.mjs?v=5';
 import {normalizeRoleSchedule} from './role-schedule.mjs?v=2';
 import {offstageTags,offstageQualities,validOffstageKind,offstageLifeUpdate,directorEntry,directorRecords,dueDirector,directorResolution} from './offstage-data.mjs?v=3';
@@ -778,7 +778,7 @@ export const CognitiveContextBuilder={
   
   const archive=archivedMemory(branch,when,{includeConsolidated:true});
   const archivedIds=new Set(archive.map(row=>row.eventId));
-  const appRecords=memory.filter(row=>row.provenance?.source!=='homestead'||!archivedIds.has(row.provenance.id));
+  const appRecords=memory.filter(row=>row.provenance?.source!=='homestead'||!archivedIds.has(row.provenance.id)||events.get(row.provenance.id)?.source!=='homestead');
   const covered=new Set(archive.flatMap(row=>row.sourceIds??[]));
   const pool=[...appRecords,...archive,...state.memory.filter(row=>!archivedIds.has(row.eventId)&&!covered.has(row.eventId))].filter(row=>row.kind!=='unknown'&&text(row.text));
   const situations=recentSituations(branch,when,events);

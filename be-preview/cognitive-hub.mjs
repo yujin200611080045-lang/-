@@ -8,8 +8,9 @@ import {lifeContext} from './cognitive-life.mjs?v=11';
 import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
 import {buildPersonaIndex,personaApplicability,personaSituationEvidence} from './cognitive-persona-index.mjs?v=7';
-import {CognitiveCore} from './cognitive-core.mjs?v=204';
-import {experienceLabel} from './phone-offline.mjs?v=69';
+import {CognitiveCore} from './cognitive-core.mjs?v=205';
+import {experienceLabel} from './phone-offline.mjs?v=70';
+import {eventExperienceSource,experienceSourceKey} from './cognitive-experience-source.mjs?v=2';
 import {developmentLabels,developmentStages,developmentNeedsReview,developmentVerificationSummary} from './cognitive-self-development.mjs?v=4';
 
 const modules=[
@@ -466,7 +467,8 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,readS
     const memory=selected.module==='memory';
     const life=memory?CognitiveCore.lifeArchive(hub,scope):[];
     const storedIds=new Set(life.map(row=>row.sourceEventId));
-    const applications=memory?readExperiences(role,mask).filter(row=>!storedIds.has(row.provenance?.id)).map(row=>({
+    const storedSources=new Set(memory?liveEvents().filter(e=>storedIds.has(e.id)).map(e=>experienceSourceKey(e.provenance??eventExperienceSource(e,scope))):[]);
+    const applications=memory?readExperiences(role,mask).filter(row=>!row.provenance||!storedSources.has(experienceSourceKey(row.provenance))).map(row=>({
      text:row.knownText,time:row.time,meta:experienceLabel(row.source),
      details:[row.provenance?.recordedAt&&row.provenance.recordedAt!==row.time?'记录时间 '+format.full(row.provenance.recordedAt):''].filter(Boolean),
     })):[];

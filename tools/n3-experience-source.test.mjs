@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventStore} from '../be-preview/cognitive-core.mjs';
-import {appExperienceView,callExperienceRows} from '../be-preview/phone-offline.mjs';
+import {appExperienceView,callExperienceRows,experienceTimelineSnapshot} from '../be-preview/phone-offline.mjs';
 
 const ended='2026-12-31T10:00:00Z';
 const summarized='2026-12-31T10:30:00Z';
@@ -54,4 +54,26 @@ test('common event ingestion keeps participant evidence separate from reflection
  assert.equal(phone.provenance.visibility,'role-only');
  const reflection=EventStore.append({events:[]},{...event,source:'reflection'},scope)[0];
  assert.equal(reflection.provenance.evidenceKind,'interpretation');
+});
+
+test('the timeline shares one scoped identity across conversation and app records',()=>{
+ const rows=appExperienceView({...scope,cutoff:late,calls:[call]});
+ const [shared]=rows.shared;
+ const chat=[{id:'ignored',role:'user',content:'[通话]',time:ended,callEvent:call.callEvent},
+  {id:'secret',role:'user',content:'隐藏对话',time:ended,chatHidden:true},
+  {id:'a',role:'assistant',content:'线上原话',time:ended}];
+ const other=appExperienceView({...scope,branchId:'other',calls:[call],cutoff:late}).shared[0];
+ const read=(cutoff,sharedRecords)=>experienceTimelineSnapshot({},chat,{scope,cutoff,strictCutoff:true,sharedRecords});
+ const snapshot=read(late,[shared,shared,other,{...shared,provenance:{...shared.provenance,visibility:'role-only'}}]);
+ assert.deepEqual(snapshot.rows.map(r=>[r.provenance.source,r.provenance.id]),[['chat','a'],['call','a']]);
+ assert.deepEqual(snapshot.apps[0].provenance,shared.provenance);
+ assert.doesNotMatch(snapshot.online[0].text,/通话|隐藏对话/);
+ assert.equal(read(between,[shared]).apps.length,0);
+ assert.equal(read(between,appExperienceView({...scope,cutoff:between,historical:true,calls:[call]}).shared).apps.length,1);
+ assert.equal(read(late,[other,{...shared,provenance:{...shared.provenance,visibility:'role-only'}}]).apps.length,0);
+ const offline=experienceTimelineSnapshot({messages:[
+  {id:'input',role:'user',content:'我递给他一杯茶',time:ended},
+  {id:'chapter',role:'assistant',content:'他放下手里的东西。',time:ended},
+ ]},[],{scope,cutoff:late}).offline[0];
+ assert.deepEqual(offline.provenance,{source:'offline',id:'chapter',scope,occurredAt:ended,recordedAt:ended,visibility:'role-perceived',evidenceKind:'recorded-conversation'});
 });
