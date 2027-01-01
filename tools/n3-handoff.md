@@ -165,3 +165,7 @@ Correction: the V994/V995 synthetic fixture omitted the phone menu and used an e
 - Turn boundaries: retain shared agreements and allow the next speaker their turn (Sacks, Schegloff & Jefferson, 1974). No topic-specific host prompt. These are design adaptations, not model-effect findings.
 - Private voice, banned phrases, sample scope, replay cutoff and protocol gates have deterministic coverage. Do not equate this with naturalness.
 - Remaining outside this pass: specialized follow-up planners, background actions, non-N3 routes, final action/output consolidation and provider-specific evaluation. Original text, data labels and protocol literals retain their language.
+
+## V997 · stage 6, first pass
+N3 presents six existing switches in five descriptive groups. The intensity control remains independent. No migration, original entries and N2 unchanged. Five optional tendencies send English descriptions instead of archetype names. One scope guide only when enabled, with a fusion clause for multiple tendencies. Deduplicate examples supported by the same cue and ignore weak-only and quoted-only hits. Strict language exclusions preserved.
+142 N3 tests pass including 64 combinations and preset markup. The two pre-existing legacy suites (phone-online-preset and trait-selection) retain six baseline failures, no new failures. Synthetic V996 -> V997 two-trait fixture 1914 -> 1786 o200k_base tokens, default 1449 unchanged. Further work: evaluate ambiguous example relevance and conflicts with explicit author language. No live model claims.

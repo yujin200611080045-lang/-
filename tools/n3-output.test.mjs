@@ -88,11 +88,11 @@ test('real persona presets fuse once, independent of the intensity switch and ma
   return n3.assemble(base,{layout:'single-v1',traitPriority:run.beTraitPriority(plan,true)},'','')[0].content;
  }
  const joint=packet(m);
- for(const term of ['原设唯一','Blend traits as the situation warrants','【温柔引导型 Daddy】','【自卑】','【重力系】'])assert.equal(joint.split(term).length,2,term);
- assert.doesNotMatch(joint,/【情绪浓度强化】/);
+ for(const term of ['原设唯一','Blend traits as the situation warrants','With a clear need','In areas of established vulnerability','What matters deeply'])assert.equal(joint.split(term).length,2,term);
+ assert.doesNotMatch(joint,/【情绪浓度强化】|【自卑】|【温柔引导型 Daddy】|【重力系】/);
  const single=packet({onlinePresetSwitches:{a:{'insecure-self':true}},chatStrongPersonaFidelity:{a:true}});
- assert.match(single,/【情绪浓度强化】/);assert.doesNotMatch(single,/Blend traits as the situation warrants|【重力系】/);
- assert.doesNotMatch(packet({}),/【自卑】|【温柔引导型 Daddy】|【重力系】|【情绪浓度强化】/);
+ assert.match(single,/【情绪浓度强化】/);assert.match(single,/In areas of established vulnerability/);assert.doesNotMatch(single,/Blend traits as the situation warrants|What matters deeply/);
+ assert.doesNotMatch(packet({}),/In areas of established vulnerability|With a clear need|What matters deeply|【情绪浓度强化】/);
 });
 
 test('legacy wording survives saving domain rules and remains isolated by role and mask',()=>{
@@ -145,7 +145,7 @@ test('online wording rules share one list, retain literal exceptions and leave o
 
 function presetHarness(){
  const start=src.indexOf('const onlinePresetEntries='),end=src.indexOf('async function beToggleStrongPersonaFidelity',start);
- return runInNewContext(src.slice(start,end)+'\n;({bePresetPreview,beOnlinePresetPlan,beOnlinePresetEntries,renderOnlinePreset})',{window:{__onlineN3:n3}});
+ return runInNewContext(src.slice(start,end)+'\n;({bePresetPreview,beOnlinePresetPlan,beOnlinePresetEntries,renderOnlinePreset,beN3TraitGroups,beTraitPriority})',{window:{__onlineN3:n3}});
 }
 test('sticker branch adds the English cue once without replacing action safeguards',()=>{
  const api=presetHarness();
@@ -177,4 +177,52 @@ test('N3 preset preview uses the same cores and samples carry only one scope not
  assert.doesNotMatch(compact,/Style reference|蟹黄汤包/);
  const neutral=api.renderOnlinePreset(c,m,{n3:true,current:'嗯'});
  assert.equal(neutral,compact);
+});
+test('N3 all 64 toggle combinations preserve switches, strict language and one scoped guide',()=>{
+ const api=presetHarness(),entries=api.beOnlinePresetEntries().filter(e=>e.group==='人设强化');
+ const axes=api.beN3TraitGroups(entries);
+ assert.deepEqual([...axes.keys()],['情绪强度','相处方式','自我评价','情感表达','情感延续']);
+ assert.equal(axes.get('相处方式').length,2);
+ const ids=entries.filter(e=>e.id!=='strong-persona').map(e=>e.id);
+ assert.equal(ids.length,5);
+ for(let bits=0;bits<64;bits++){
+  const enabled=ids.filter((_,i)=>bits&(1<<i));
+  const mask={onlinePresetSwitches:{a:Object.fromEntries(enabled.map(id=>[id,true]))},chatStrongPersonaFidelity:{a:!!(bits&32)}};
+  const context={n3:true,current:'午安'},c={id:'a'};
+  const plan=api.beOnlinePresetPlan(c,mask,context),count=api.beTraitPriority(plan,true);
+  assert.equal(count,enabled.length);
+  const content=api.renderOnlinePreset(c,mask,context,plan);
+  const text=n3.assemble([{role:'system',content}],{layout:'single-v1',traitPriority:count},'','')[0].content;
+  assert.equal(text.includes('Strict Language Restrictions'),enabled.includes('gentle-daddy'));
+  assert.equal(text.includes('【情绪浓度强化】'),!!(bits&32));
+  assert.equal(text.split('Optional tendencies').length-1,Number(count>0));
+  assert.equal(text.split('Blend traits').length-1,Number(count>1));
+  assert.doesNotMatch(text,/【自卑】|【人夫】|【温柔引导型 Daddy】|【阴湿】|【重力系】|Style reference/);
+  assert.equal(api.beTraitPriority(api.beOnlinePresetPlan({id:'b'},mask,context),true),0);
+ }
+});
+test('N3 weak mentions, quoted text and overlapping triggers do not stack examples',()=>{
+ const api=presetHarness(),c={id:'a'},mask={onlinePresetSwitches:{a:{'husband-like':true,'insecure-self':true,'concealed-intensity':true}}};
+ const pick=current=>api.beOnlinePresetPlan(c,mask,{n3:true,current,recent:'做饭 加班 愧疚 礼物'}).selected;
+ assert.equal(pick('工作').length,0);
+ assert.equal(pick('【引用消息】旧话\n礼物\n【回复】嗯').length,0);
+ assert.equal(pick('礼物').length,1);
+ assert.equal(pick('失约').length,1);
+ assert.equal(pick('早餐吃什么，做饭好吃吗').length,2);
+});
+test('N3 preset page projects the same guide, names, previews and saved switch values',()=>{
+ const shell={querySelector:()=>shell,querySelectorAll:()=>[]};
+ const m={id:'m',name:'乙',onlinePresetSwitches:{a:{'insecure-self':true,'gentle-daddy':true}}};
+ const db={cid:'a',mid:'m',cards:[{id:'a',name:'甲'}],masks:[m]};
+ const source=src.slice(src.indexOf('const onlinePresetEntries='),src.indexOf('async function beToggleStrongPersonaFidelity'))+
+ src.slice(src.indexOf('function beOnlinePresetPage('),src.indexOf('function beApiPresetPage('));
+ const render=runInNewContext(source+';beOnlinePresetPage',{db,shell,window:{__onlineN3:n3,__beApplyPageLayout(){}},
+  beOnlinePresetTarget:null,esc:String,naturalExperimentId:()=>'N3',beThinkingEditor(){},beOnlineWordingEditor(){}});
+ render();
+ assert.match(shell.innerHTML,/相处方式[\s\S]+温柔引导型 Daddy[\s\S]+自我评价/);
+ assert.match(shell.innerHTML,/data-preset-entry="insecure-self" checked/);
+ assert.ok(shell.innerHTML.includes(n3.traitGuide(2)));
+ assert.match(shell.innerHTML,/完整参考原文/);
+ m.onlinePresetSwitches.a={};render();
+ assert.doesNotMatch(shell.innerHTML,/data-entry="trait-scope"/);
 });

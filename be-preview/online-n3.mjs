@@ -36,11 +36,16 @@ export function cognition(ctx,q,{references,seedNetwork}={}){
  if(seedNetwork)lines.push('Initial social_edges:[{from,to,type,label,action:"record",kind:"configured",actor:"setting",quote}] (max 8). Use self and original names. Quote only explicit existing ties verbatim from the card or active lore. Exclude the chat partner, placeholders, examples, wishes, hypothetical, future or uncertain ties. These are background, not new events. Require fresh evidence for updates.');
  return lines.join('\n')+'\n';
 }
+export function traitGuide(count){
+ if(!count)return '';
+ const scope='Optional tendencies fill gaps only. The card, its conditions and speech settings prevail.';
+ return count>1?scope+' Blend traits as the situation warrants. They may offset each other or stay private. Express one person, not a checklist.':scope;
+}
 export function assemble(base,coverage,state,features){
  const history=base.filter(x=>x.role!=='system');
  const blocks=base.filter(x=>x.role==='system').map(x=>x.content);
  if(base[0]?.role!=='system'||!blocks[0])throw Error('N3 缺少人物资料');
- const guide=[coverage.traitPriority?'Blend traits as the situation warrants. The card outranks auxiliary examples.':'',coverage.thinkingGuide,'Honor current agreements. Yield when the next move is theirs. Group connected text in reply, using newlines between bubbles.'].filter(Boolean).join('\n');
+ const guide=[traitGuide(coverage.traitPriority),coverage.thinkingGuide,'Honor current agreements. Yield when the next move is theirs. Group connected text in reply, using newlines between bubbles.'].filter(Boolean).join('\n');
  const context=[coverage.live,state,coverage.locationPriority,'Use the latest evidence. Guesses, plans and private thoughts do not establish current facts.'].filter(Boolean).join('\n\n');
  const parts=[blocks.join('\n\n'),guide,context,features].filter(Boolean);
  const system=coverage.layout==='single-v1'?[parts.join('\n\n')]:[parts[0],parts.slice(1).join('\n\n')];

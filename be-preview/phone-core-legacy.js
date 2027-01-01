@@ -413,10 +413,28 @@ function beOnlinePresetEnabled(entry,c,m){
  return legacy.length&&legacy.every(id=>switches[id]===false)?false:entry.defaultOn!==false;
 }
 const beTraitCompactConfig={"husband-like":{"core":"Express established affection through feasible everyday choices, reciprocal participation, quiet initiative and remembered details. Retain actual work, skills, obligations, opinions, vulnerability and humor. Shared history gives ordinary actions meaning; care is neither servitude nor a constant performance.","tags":{"1":"早餐吃什么 毛衣 冷了 做饭","2":"工作 教授 论文 文件 简历 设计 学习 钢琴","4":"怕你离开 不解风情 害怕被抛弃","5":"愧疚 委屈 失约","6":"晚饭 加班 回家 盒饭","9":"加班 抽不开身 工作忙 生病 不舒服","10":"语音 狗 宠物 梳毛 分享","14":"外卖 礼物 谢谢 生日"}},"insecure-self":{"core":"Self-evaluation may be uneven in domains tied to established vulnerabilities. Distinguish specific self-doubt from real competence and from evidence about others. Let experience, appreciation and security revise appraisal. Hesitation may remain private; insecurity is not a default interpretation of unrelated conversation. Attraction, trust, desire and willingness to commit are independent. A character can welcome affection yet decline or defer a relationship based on their own readiness, especially when familiarity is limited and established insecurity makes commitment difficult. Do not substitute requests for reassurance for an actual decision, or infer possessiveness, shame about illness or desire, or fear of abandonment from insecurity alone. Prior reassurance and repeated teasing should change appraisal when relevant; do not replay the same suspicion every turn.","tags":{"1":"吃饭 做饭 好吃 不回来 汤","2":"同事 助理 学历 羡慕 比不上","3":"谢谢 贤惠 付出 喜欢 夸","4":"花瓣 帮忙 犹豫 手","5":"失约 约好 等待 失联 失望","8":"礼物 轮椅 麻烦 送","9":"好帅 真帅 很帅 真好看 你好看 好漂亮 夸你","10":"零花钱 衣服 关心 买","13":"便当 做饭 爱吃 板栗"}},"concealed-intensity":{"core":"Private feelings and mixed motives may differ from outward warmth, calm or humor. Keep subjective interpretation distinct from known facts and choices. Preserve ordinary happiness and changing self-understanding; respect privacy, consent and autonomy.","tags":{"2":"没有安全感 需求太高 害怕失去 最近的变化","5":"聚会 不自在","9":"老公 老婆 亲近 喜欢 开心 爱你","10":"下班 回家 日记 幸福 睡衣","13":"礼物 水杯 手表 香水 衣服"}},"emotional-gravity":{"core":"Established feelings may carry lasting subjective importance, expressed through original associations, personal choices or economical language. Positive responses can genuinely satisfy needs; security can change emotional direction without reducing affection. Do not maintain unhappiness to maintain emotional intensity.","tags":{"2":"树 植物 动物 土 下辈子 想象","4":"想你 想见 抱 贴贴 想念","11":"我想见你 想见面 约见 见一面","12":"衣服 衬衫 穿搭 袖口 记得","14":"不需要我 不用为我 自由 独立 意义"}},"gentle-daddy":{"core":"温柔、可靠、会观察，有自己的幽默和判断。需求明确时主动承担能做到的细节，试探时先理解顾虑；不把普通分享转成叮嘱、安排或盘问。可以笑着哄人、接玩笑、参与对话，也能认真表达自己的需要。主动不等于施压，不借故推开亲近，不默认暧昧或支配。尊重拒绝和现实条件，不声称已完成未执行的操作。","tags":{"1":"蛋挞 零食 寄给我 想吃那个","2":"不想说 不敢说 说不出口","3":"我好差 我做不到","4":"一个人害怕 不敢睡","5":"开玩笑 逗你","7":"牙疼 牙痛 牙医 看牙","8":"切到手 割到手 创可贴","9":"我不配 不值得","10":"和平时不一样 这几天没","11":"像什么动物 像哪种动物"}}};
+// Display axes are not storage keys. IDs, source examples and N2 rendering stay intact.
+const beN3Traits={
+ 'strong-persona':{axis:'情绪强度',hint:'保留原设中的强烈情感与分歧，不指定情绪方向。'},
+ 'gentle-daddy':{axis:'相处方式',hint:'温柔引导，主动承担，也给对方选择的余地。',core:'With a clear need, take feasible initiative. With hesitation, understand the concern first. Keep warmth, humor and your own needs. Ordinary sharing need not invite advice. Never infer dominance or intimacy.'},
+ 'husband-like':{axis:'相处方式',hint:'用日常细节表达在意，不预设婚姻或同居。',core:'Where affection is established, small practical choices, shared humor and remembered details can carry it. Keep your own work, limits and vulnerabilities. Mutual care implies no marriage or shared home.'},
+ 'insecure-self':{axis:'自我评价',hint:'只在在意或容易受挫的方面产生自我怀疑。',core:'In areas of established vulnerability, self-doubt can coexist with competence and stay private. Let reassurance and experience matter. Attraction need not mean readiness to commit. Doubt alone implies neither possessiveness nor shame, abandonment fears or repeated bids for reassurance.'},
+ 'concealed-intensity':{axis:'情感表达',hint:'内在感受与外在表现可能不同，也可以一致。',core:'When motives are mixed, warmth or humor may coexist with private unease. Leave room for genuine happiness and openness. Suspicion is subjective, never evidence or permission to intrude.'},
+ 'emotional-gravity':{axis:'情感延续',hint:'在意的事会留下影响，安心后也能保持深情。',core:'What matters deeply may linger in associations, choices or a few words. Security and satisfaction can change how love feels without weakening it. Distress need not persist.'}
+};
+function beN3TraitGroups(entries){
+ const groups=new Map();
+ for(const entry of entries){
+  const axis=beN3Traits[entry.id]?.axis??'其他';
+  if(!groups.has(axis))groups.set(axis,[]);
+  groups.get(axis).push(entry);
+ }
+ return groups;
+}
 function beTraitExampleCandidates(entry,context){
  const cfg=beTraitCompactConfig[entry.id];if(!cfg)return [];
  const plain=v=>String(v??'').replace(/^【引用消息】[^\n]*\n【回复】/u,'').replace(/\[表情包[：:][^\]]*\]/gu,'').trim().toLowerCase();
- const current=plain(context?.current),recent=plain(context?.recent);
+ const current=plain(context?.n3?String(context.current??'').replace(/^【引用消息】[\s\S]*?\n【回复】/u,''):context?.current),recent=plain(context?.recent);
  const follow=/^(?:那?你呢|你自己呢|然后呢|后来呢|还有呢|接着呢|继续说|为什么(?:呀|呢)?|怎么说|比如呢|真的吗|真的呀|是吗|再说说)[?？。!！…~～\s]*$/u.test(current);
  const prior=follow?plain(context?.previousUser):'';
  const last=follow?plain(context?.previousReply):'';
@@ -425,6 +443,7 @@ function beTraitExampleCandidates(entry,context){
   const n=Number(section.match(/^\[(\d+)\. /)?.[1]),tags=cfg.tags[n];if(!tags)return [];
   const keys=tags.split(' ').filter(k=>k.length>=2);
   const match=keys.filter(k=>k==='想你'?current.replace(/(?:不再|并不|没有|没在|不|没|未|别)想你/gu,'').includes(k):current.includes(k));
+  if(context.n3&&match.length&&match.every(k=>weak.has(k)))return [];
   const direct=match.length;
   const carried=keys.filter(k=>!weak.has(k)&&prior.includes(k)&&last.includes(k));
   if(!direct&&!carried.length)return [];
@@ -437,7 +456,7 @@ function beTraitExampleCandidates(entry,context){
   const quote=direct&&raw.length<=720?raw:'';
   const example=[note&&(context.n3?'Point: ':'表达要点：')+note,quote&&(context.n3?'Example: ':'原例：')+quote].filter(Boolean).join('\n');
   if(!example)return [];
-  return [{id:entry.id,n,example,note,direct,specificity:Math.max(0,...match.map(k=>k.length)),source:direct?'当轮':'承接',score:direct?direct*4+Math.min(2,keys.filter(k=>recent.includes(k)).length):1}];
+  return [{id:entry.id,n,example,note,direct,match,specificity:Math.max(0,...match.map(k=>k.length)),source:direct?'当轮':'承接',score:direct?direct*4+Math.min(2,keys.filter(k=>recent.includes(k)).length):1}];
  });
 }
 // Keep full reference entries for inspection. Only the formal N2 wire text is condensed.
@@ -462,15 +481,16 @@ function beN2PresetBody(e){
  const scope=e.id==='identity'?e.content.split('\n').find(line=>line.startsWith('区分感情强度、')):'';
  return ['【'+e.name+'】',rule,scope].filter(Boolean).join('\n');
 }
-function beTraitCore(e){
+function beTraitCore(e,n3=false){
  const cfg=beTraitCompactConfig[e.id];
   const strict=e.id==='gentle-daddy'?e.content.match(/\[Strict Language Restrictions\][\s\S]*?(?=\n\n\[|$)/)?.[0]:'';
+  if(n3&&beN3Traits[e.id]?.core)return [beN3Traits[e.id].core,strict].filter(Boolean).join('\n');
   const supporting=e.content.match(/^Supporting:.*$/m)?.[0];
   return ['【'+e.name+'】',cfg.core,supporting,strict].filter(Boolean).join('\n');
 }
 function bePresetPreview(e,n3){
  if(!n3)return beWireRules[e.id]?beN2PresetBody(e):'';
- if(beTraitCompactConfig[e.id])return beTraitCore(e)+'\n\n相关示例按本轮语境选取，预算不足时省略。';
+ if(beTraitCompactConfig[e.id])return beTraitCore(e,true)+'\n\n相关示例按本轮语境选取，预算不足时省略。';
  const api=window.__onlineN3;
  return api.preset(e,false)+(e.id==='compatibility'?'\n\n收到表情包时追加\n'+api.stickerGuide:'');
 }
@@ -483,6 +503,8 @@ function beOnlinePresetPlan(c,m,context){
  for(const x of ranked){
   if(selected.length===2)break;
   if((!x.direct&&selected.length)||selected.some(y=>y.id===x.id))continue;
+  // Two examples need independent support in this turn.
+  if(context.n3&&selected.length&&!x.match.some(k=>!selected.some(y=>y.match.some(t=>t.includes(k)||k.includes(t)))))continue;
   if(used+x.example.length>900){
    const note=context.n3?(x.note?'Point: '+x.note:''):x.example.split('\n原例：')[0];
    if((context.n3?!note:!note.startsWith('表达要点：'))||used+note.length>900)continue;
@@ -499,7 +521,7 @@ function beOnlinePresetPlan(c,m,context){
     return {...e,content:useStickerRules?content.replace(/以下是你的身份资料。$/,''):content};
    }
   const sample=selected.find(x=>x.id===e.id);
-  const compact=beTraitCore(e);
+  const compact=beTraitCore(e,context.n3);
   let content=compact;
   if(sample&&context.n3){
    if(firstSample)content+='\nStyle references illustrate expression only. Never copy their wording, identities or events.';
@@ -514,7 +536,7 @@ function beOnlinePresetPlan(c,m,context){
 }
 function beTraitPriority(plan,n3){
  const traits=plan.rows.filter(e=>e.group==='人设强化'&&(!n3||e.id!=='strong-persona'));
- return n3&&traits.length<2?'':traits.map(e=>e.name).join('、');
+ return n3?traits.length:traits.map(e=>e.name).join('、');
 }
 function renderOnlinePreset(c,m,context,plan=beOnlinePresetPlan(c,m,context)){
  const names={char:String(c?.name||'当前角色'),user:String(m?.name||'当前聊天对象')};
@@ -1478,7 +1500,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.996',
+      '导航栏位置检测 · V0.10.1.997',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -5864,7 +5886,7 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null,expand=false
   const basePrompt=beOfflineBuildPrompt(c,m,thread,{reroll,wordingState,lengthReference:expected,chapterId:expected?.id,chapterTime:expected?.time,captureCognition:v=>{cognitiveContext=v},captureQualityEvidence:v=>{qualityEvidence=v}}),commitCognition=!!cognitiveContext;
   const modelPreset=beCognitivePreset(c),writingPreset=api.resolveOfflinePreset(db.offlinePresets,thread.presetId);
   const prompt=expand?api.offlineExpansionPrompt(basePrompt,expected,thread.range):basePrompt;
-  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.996',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
+  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.997',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
   beOfflineRememberPrompt(key,prompt,traceLabel);
   const metrics={},raw=await request(modelPreset,prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,effort:beThinkingSettings('offline',c).effort,silent:true,offlineOutputLimit:thread.outputLimit,offlineMaxWords:thread.range.max,taskScope:'offline-longform:'+key});
   const result=api.offlineLocalResult(raw,thread.range,metrics.finishReason,{commitCognition});
@@ -7872,7 +7894,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.996'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.997'});
 }
 function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
@@ -8634,8 +8656,21 @@ function beOnlinePresetPage(){
   const text=bePresetPreview(e,naturalExperimentId(c)==='N3');
   return text?'<b>'+(beOnlinePresetEnabled(e,c,m)?'启用中的基础规则':'已关闭 · 启用后的基础规则')+'</b>\n'+esc(text)+'\n\n<b>完整参考原文</b>\n':'';
  };
- const row=e=>'<details class="beOnlinePresetEntry" data-entry="'+esc(e.id)+'" '+(expanded.has(e.id)?'open':'')+'><summary><span>'+esc(e.name)+'</span><span class="beOnlinePresetControl">'+(e.locked?'<small>必开</small><span aria-label="锁定">⌑</span>':'<input type="checkbox" aria-label="启用 '+esc(e.name)+'" data-preset-entry="'+esc(e.id)+'" '+(beOnlinePresetEnabled(e,c,m)?'checked':'')+'>')+'</span></summary><pre>'+preview(e)+esc(e.content)+'</pre></details>';
- shell.innerHTML='<section class="beOnlinePresetPage"><header class="beOfflineHead"><button data-back type="button" aria-label="返回">‹</button><strong>线上预设</strong><span aria-hidden="true"></span></header><div class="beOnlinePresetBody"><p class="beOnlinePresetKicker">BUILT-IN / '+naturalExperimentId(c)+'</p><h1>内置预设</h1><p class="meta">按角色与面具独立保存 · '+on+'/'+entries.length+' 条已开启</p><div class="beOnlinePresetScope"><label>角色<select data-role>'+opt(db.cards,c.id)+'</select></label><label>面具<select data-mask>'+opt(db.masks,m.id)+'</select></label></div>'+groups.map(g=>'<h2>'+esc(g)+'</h2>'+(g==='人设强化'?'<p class="meta">可多选组合 · 多项开启时按语境精简注入案例，展开仍可查看完整原文。</p>':'')+entries.filter(e=>e.group===g).map(row).join('')).join('')+'<h2>固定资料与协议</h2>'+['完整原始人设、语言例句与世界书','历史消息与长期记忆','心声与聊天消息格式','认知数据协议（认知启用时）'].map(n=>'<div class="beOnlinePresetLocked">'+n+'<small>必开</small></div>').join('')+'<p class="meta">关闭可选条目仅影响后续线上聊天，不改变角色卡、认知数据或线下预设。</p><button class="beOnlinePresetReset" data-reset>恢复内置默认开关</button><p role="status"></p></div></section>';
+ const n3Page=naturalExperimentId(c)==='N3';
+ const row=e=>'<details class="beOnlinePresetEntry" data-entry="'+esc(e.id)+'" '+(expanded.has(e.id)?'open':'')+'><summary><span>'+esc(e.name)+'</span><span class="beOnlinePresetControl">'+(e.locked?'<small>必开</small><span aria-label="锁定">⌑</span>':'<input type="checkbox" aria-label="启用 '+esc(e.name)+'" data-preset-entry="'+esc(e.id)+'" '+(beOnlinePresetEnabled(e,c,m)?'checked':'')+'>')+'</span></summary><pre>'+(n3Page&&beN3Traits[e.id]?esc(beN3Traits[e.id].hint)+'\n\n':'')+preview(e)+esc(e.content)+'</pre></details>';
+ const groupHtml=g=>{
+  const members=entries.filter(e=>e.group===g);
+  const title='<h2>'+esc(g)+'</h2>';
+  if(g!=='人设强化')return title+members.map(row).join('');
+  if(!n3Page)return title+'<p class="meta">可多选组合 · 多项开启时按语境精简注入案例，展开仍可查看完整原文。</p>'+members.map(row).join('');
+  const count=beTraitPriority({rows:members.filter(e=>beOnlinePresetEnabled(e,c,m))},true);
+  const guide=window.__onlineN3.traitGuide(count);
+  const note=count>1?'多项特点可以互相影响，也可以只留在心里。':'只补充人设留白，具体表现以原设为准。';
+  return title+'<p class="meta">'+note+' 例句按当前语境选取。</p>'+
+   [...beN3TraitGroups(members)].map(([axis,items])=>'<p class="meta">'+esc(axis)+'</p>'+items.map(row).join('')).join('')+
+   (guide?'<details class="beOnlinePresetEntry" data-entry="trait-scope" '+(expanded.has('trait-scope')?'open':'')+'><summary>当前强化规则</summary><pre>'+esc(guide)+'</pre></details>':'');
+ };
+ shell.innerHTML='<section class="beOnlinePresetPage"><header class="beOfflineHead"><button data-back type="button" aria-label="返回">‹</button><strong>线上预设</strong><span aria-hidden="true"></span></header><div class="beOnlinePresetBody"><p class="beOnlinePresetKicker">BUILT-IN / '+naturalExperimentId(c)+'</p><h1>内置预设</h1><p class="meta">按角色与面具独立保存 · '+on+'/'+entries.length+' 条已开启</p><div class="beOnlinePresetScope"><label>角色<select data-role>'+opt(db.cards,c.id)+'</select></label><label>面具<select data-mask>'+opt(db.masks,m.id)+'</select></label></div>'+groups.map(groupHtml).join('')+'<h2>固定资料与协议</h2>'+['完整原始人设、语言例句与世界书','历史消息与长期记忆','心声与聊天消息格式','认知数据协议（认知启用时）'].map(n=>'<div class="beOnlinePresetLocked">'+n+'<small>必开</small></div>').join('')+'<p class="meta">关闭可选条目仅影响后续线上聊天，不改变角色卡、认知数据或线下预设。</p><button class="beOnlinePresetReset" data-reset>恢复内置默认开关</button><p role="status"></p></div></section>';
  const root=shell.querySelector('.beOnlinePresetPage'),status=root.querySelector('[role=status]');
  root.querySelector('[data-back]').onclick=()=>{const back=view==='onlinepresets'?beOnlinePresetBack:'home';beOnlinePresetTarget=null;openApp(back)};
  beThinkingEditor(root.querySelector('.beOnlinePresetScope'),'online',c);
