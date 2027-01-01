@@ -1,5 +1,5 @@
 import {eventExperienceSource,readableExperienceSource} from './cognitive-experience-source.mjs?v=3';
-import {cognition as n3Protocol} from './online-n3.mjs?v=19';
+import {cognition as n3Protocol} from './online-n3.mjs?v=20';
 import {normalizeRoleSchedule} from './role-schedule.mjs?v=2';
 import {offstageTags,offstageQualities,validOffstageKind,offstageLifeUpdate,directorEntry,directorRecords,dueDirector,directorResolution} from './offstage-data.mjs?v=3';
 import {phoneSocialThreads,phoneSocialContext,livePhoneSocialContext,phoneSocialMessages,parsePhoneSocial} from './cognitive-phone-social.mjs?v=5';

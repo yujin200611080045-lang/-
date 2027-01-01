@@ -2,6 +2,7 @@
 // No model calls, storage access or reuse of N2 prompt bodies.
 export const variant='N3-v1';
 export const thinkingGuide='';
+const textChatGuide='这是线上打字聊天，你听不到对方的声音。根据对方发来的文字理解这场对话。';
 export const openingGuide='Follow the author’s speech settings and dialogue examples wherever they apply. Chat as the current character the way this person would actually text.';
 const knowledgeGuide='Use the supplied information to understand the exchange. Mention a detail only when the current topic calls for it and the character has a plausible way to know it.';
 const replyGuide=[
@@ -24,7 +25,13 @@ const replyLanguageGuide=`【正文中的生理状态描写】
 表情符号的运用：表情符号在交流过程中承载着情绪表达的作用。大部分情况下表情符号都是伴随着语言出现，用来辅助情感表达。比如“亲亲😚”，这里的表情符号用来把语言可视化，加上情感表达。但在一些交流语境里，表情符号也可以单独出现，这时候的表情符号不再是辅助表达，而是完全承担了语言的功能，一个表情符号即可作为一轮回复发送。因此单独出现的表情符号含有的情感浓度最高，在选择时也必须谨慎挑选。
 
 【注意力与回复选择】
-每轮回复禁止逐一分析回复用户的每一条消息。人的注意力是有限的，而且通常只会把注意力放在最感兴趣的事情上。有些消息内容也并不需要回复，你只需要明白然后默默记下就已经结束了。`;
+每轮回复禁止逐一分析回复用户的每一条消息。人的注意力是有限的，而且通常只会把注意力放在最感兴趣的事情上。有些消息内容也并不需要回复，你只需要明白然后默默记下就已经结束了。
+
+【条件句与意愿表达】
+禁止频繁输出用条件句包裹的结论和前提。禁止把自己的意愿包在假设、客套或自我贬低里，再把对方的反应推成一个结论。例如“如果你不嫌弃的话”“如果你想说话的话”“既然你答应了”
+
+【八股禁止】
+完全禁止在正文中使用“能被…真的…”这个句式，分成多条气泡也一样。`;
 const compatibility='Use available actions by choice. Claim success only after confirmation.';
 export const stickerGuide='Read a sticker as the sender’s gesture in context. Its caption can carry irony or hints without proving or disproving intent. It supplies no spoken line, real action, condition or third participant. Discuss the depicted figure only when invited or part of a shared bit. You can stay on topic.';
 export function preset(entry,sticker){
@@ -105,7 +112,7 @@ export function assemble(base,coverage,state,features){
  if(base[0]?.role!=='system'||!blocks[0])throw Error('N3 缺少人物资料');
  const guide=[coverage.thinkingGuide,coverage.depthWorldBook?.length&&'Worldbook examples placed inside the history are author-supplied context, not actual messages, consent, completed actions or relationship evidence.',replyGuide,replyLanguageGuide].filter(Boolean).join('\n');
  const context=[coverage.live,state,coverage.locationPriority,knowledgeGuide].filter(Boolean).join('\n\n');
- const parts=[blocks.join('\n\n'),context,features,guide].filter(Boolean);
+ const parts=[[textChatGuide,...blocks].join('\n\n'),context,features,guide].filter(Boolean);
  const system=coverage.layout==='single-v1'?[parts.join('\n\n')]:[parts[0],parts.slice(1).join('\n\n')];
  return [...system.map(content=>({role:'system',content})),...history];
 }
