@@ -120,6 +120,7 @@ test('role moments post once with scoped NPC conversations and respect automatic
   "const beChatMutation=run=>run(),experimentBusy=()=>'',bePrivateChatBusy=()=>false;",
   "const beCognitivePreset=()=>({url:'https://example.com',model:'test'}),beCognitiveScope=()=>({}),beCognitiveExperiment=()=>1;",
   "const historyFor=()=>[],beRoleClock=()=>null,timeContext=()=>'',chatPersonaContext=c=>c.prompt,languageOriginal=()=>'';",
+  "const beRoleFoundationWorldBook=()=>[];",
   "return {beRoleMomentGenerate,beRoleMomentReady,beRoleProfileUpdate,beRoleProfileMoments};"
  ].join('\n'));
  const core={view:()=>({state:{}}),phoneSocialGraph:()=>({

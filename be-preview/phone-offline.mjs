@@ -86,7 +86,7 @@ function recordedTime(row,cutoff){
  return '原记录于 '+row.time+'（非剧情时间）';
 }
 // Materialize a scoped view of existing app records. Never persist copies in chat history.
-const appNames={call:'语音通话',couple:'情侣空间分享',meal:'餐桌分享',pet:'宠物照料',film:'共同片单',plant:'共同盆栽',kitchen:'共同厨房',game:'五子棋',creative:'造物',homestead:'家园',commission:'已揭晓委托'};
+const appNames={call:'语音通话',couple:'情侣空间分享',meal:'餐桌分享',pet:'宠物照料',film:'共同片单',plant:'共同盆栽',kitchen:'共同厨房',game:'五子棋',creative:'造物',homestead:'家园',commission:'已揭晓委托',moment:'角色朋友圈'};
 export function experienceLabel(source){return Object.hasOwn(appNames,source)?appNames[source]:''}
 function sharedKind(id){
  if(id.startsWith('couple-meal:'))return 'meal';
@@ -128,7 +128,32 @@ export function callExperienceRows(history,roleId,maskId,cutoff=Infinity,{histor
  }
  return rows;
 }
-export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=false,active=false,space=[],games=[],works=[],commissions=[],home=[],calls=[],branchId,query=''}={}){
+function roleMomentRows(posts,cutoff){
+ const rows=[];
+ for(const post of posts){
+  if(typeof post?.id!=='string'||!post.id)continue;
+  const created=Date.parse(post.createdAt),edited=Date.parse(post.editedAt??post.createdAt);
+  if(!(created<=cutoff&&edited>=created&&edited<=cutoff))continue;
+  const body=typeof post.text==='string'?post.text.trim():'';
+  if(!body&&!(Array.isArray(post.images)&&post.images.length))continue;
+  const entries=[body?'我发布的朋友圈原文：'+memoryExcerpt(body,580):'我在朋友圈发布了一条图片动态。'];
+  let recorded=edited;
+  const seen=new Set();
+  for(const comment of (Array.isArray(post.comments)?post.comments:[])){
+   if(entries.length===9)break;
+   if(typeof comment?.id!=='string'||!comment.id||seen.has(comment.id)||typeof comment.text!=='string'||!comment.text.trim())continue;
+   const time=Date.parse(comment.createdAt),changed=Date.parse(comment.editedAt??comment.createdAt);
+   if(!(time>=created&&changed>=time&&changed<=cutoff))continue;
+   const name=comment.authorId==='self'?'我':typeof comment.name==='string'&&comment.name.trim()?comment.name.trim().slice(0,80):'评论者';
+   seen.add(comment.id);
+   recorded=Math.max(recorded,changed);
+   entries.push(name+'在该帖留言：'+memoryExcerpt(comment.text.trim(),180));
+  }
+  rows.push({id:'role-moment:'+post.id,time:post.createdAt,recordedAt:new Date(recorded).toISOString(),text:entries.join('\n'),kind:'reported',basis:'已发布的角色动态及该帖可见留言。内容是原作者的表述，无法据此确认叙述中的事或谁已读过。'});
+ }
+ return rows;
+}
+export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=false,active=false,space=[],games=[],works=[],commissions=[],home=[],calls=[],roleMoments=[],branchId,query=''}={}){
  const memory=[],shared=[],seen=new Set();
  if(!roleId||!maskId)return {memory,shared};
  const end=Math.min(cutoff,Date.now());
@@ -138,9 +163,9 @@ export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=fals
   if(historical&&row.editedAt&&!Number.isFinite(Date.parse(row.editedAt)))return;
   const draft=row.id.startsWith('creative-draft:');
   const provenance=experienceSource({
-   id:sourceId,source:source||(draft?'creative':'app'),scope,occurredAt:row.occurredAt??row.time,recordedAt:row.editedAt??row.summaryAt??row.time,
+   id:sourceId,source:source||(draft?'creative':'app'),scope,occurredAt:row.occurredAt??row.time,recordedAt:row.recordedAt??row.editedAt??row.summaryAt??row.time,
    visibility:source&&publicText?'shared':'role-only',
-   evidenceKind:source==='call'?'recorded-conversation':draft?'private-draft':'app-record',
+   evidenceKind:source==='call'?'recorded-conversation':source==='moment'?'published-post':draft?'private-draft':'app-record',
   });
   const key=experienceSourceKey(provenance);
   if(seen.has(key)||!readableExperienceSource(provenance,scope,end,{historical}))return;
@@ -166,6 +191,7 @@ export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=fals
   else if(r?.id?.startsWith('creative-draft:'))add(r,'');
  }
  for(const r of callExperienceRows(calls,roleId,maskId,end,{historical,query}))add(r,'call',r.text,r.id.slice(5));
+ for(const r of roleMomentRows(roleMoments,end))add(r,'moment',r.text,r.id.slice('role-moment:'.length));
  for(const r of commissions)if(r?.id?.startsWith('commission-memory-'))add(r,'commission','我为对方准备的一次委托已经揭晓。');
  for(const e of home){
   if(e?.result!=='completed'||!e.id||typeof e.action!=='string'||!e.action.trim()||!Array.isArray(e.participants)||!e.participants.includes('card:'+roleId)||!e.participants.includes('mask:'+maskId)||!Number.isFinite(e.ended)||e.ended>end||!Number.isFinite(new Date(e.ended).getTime()))continue;
@@ -215,7 +241,7 @@ function freshSharedApp(snapshot,after){
  for(const row of snapshot.apps??[]){
   const t=experienceStamp(row);
   if(!(t>start&&t<=end)||!row.knownText?.trim()||!experienceLabel(row.source))continue;
-  if(row.source==='commission'||row.source==='creative'&&!row.id.startsWith('creative-feedback:')||row.knownText==='双方在情侣空间领养了宠物。')continue;
+  if(row.source==='commission'||row.source==='moment'||row.source==='creative'&&!row.id.startsWith('creative-feedback:')||row.knownText==='双方在情侣空间领养了宠物。')continue;
   if(!best||t>experienceStamp(best))best=row;
  }
  return best;
@@ -240,7 +266,7 @@ export function timelineContextWindow(snapshot,query,{openingAfter=NaN,mode='onl
  // material or unfinished input becomes dialogue memory.
  const topic=opening&&picked.find(r=>r.id===opening.id&&r.source===opening.source);
  const use=topic?'若原话题已结束且适合聊天，可从最近的「'+experienceLabel(topic.source)+'」想起自己的感受、偏好或想继续做的事，直接聊新想法。对方已知的事不复述，不把一次活动当长期兴趣，不虚构后续进展。没兴趣、已聊过或对方想休息就放下。其余记录只在相关时使用。':'只在当前话题相关时使用。';
- const text=picked.length?'【统一经历时间线】\n以下是同一角色与对方已完成的经历，按记录顺序排列；记录时间仅标记先后，不代表场景内经过的时长。历史场景中的动作、当时的情绪与所在房间不代表此刻正在发生；'+use+'已包含在本轮历史中的原文仅作时间锚点，不重复视为新消息。线上与线下只是交流方式，切换不重置人物、地点或关系。\n'+picked.map(r=>'【'+(r.source==='online'?'此前线上交流':experienceLabel(r.source)?'此前'+experienceLabel(r.source):'此前线下相处')+' · '+recordedTime(r,snapshot.cutoff)+'】\n'+r.text).join('\n\n'):'';
+ const text=picked.length?'【统一经历时间线】\n以下是已完成的共同经历与当前分支可见的应用记录，按记录顺序排列；记录时间仅标记先后，不代表场景内经过的时长。历史场景中的动作、当时的情绪与所在房间不代表此刻正在发生；'+use+'已包含在本轮历史中的原文仅作时间锚点，不重复视为新消息。线上与线下只是交流方式，切换不重置人物、地点或关系。\n'+picked.map(r=>'【'+(r.source==='online'?'此前线上交流':experienceLabel(r.source)?'此前'+experienceLabel(r.source):'此前线下相处')+' · '+recordedTime(r,snapshot.cutoff)+'】\n'+r.text).join('\n\n'):'';
  return {text,ids:picked.map(r=>r.id)};
 }
 // Spatial continuity is independent of the current interaction medium and

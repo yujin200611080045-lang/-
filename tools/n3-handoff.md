@@ -105,3 +105,9 @@ Exercise a long role card verbatim in final request assembly for both message la
 Extend V977's shared source envelope through the conversation timeline. Online replies, offline chapters and app records retain their source ID, role, mask, branch, occurrence and recording time. Shared projections are admitted once per source and owner, reject mismatched scope or private app records, and respect the historical cutoff. Calls remain app records when raw history is also present. Hub and recall deduplication account for the source of the existing record, so a reused ID from another app does not hide an experience.
 
 This batch covers current adapters for calls, couple space, games, creative work, commissions and shared homestead experiences, plus online and offline histories. Existing persisted event writes through the cognitive store remain authoritative. Continue 3.1 by checking features that still bypass these adapters, with the diary connection still tracked in stage 4.
+
+## V985 · N3 2.0 stage 3.1, role Moments
+
+Project role Moments from the same saved feed used by the role's public profile, including legacy role posts and posts scoped to the active mask. Retain the source post ID and distinguish the actual act of publishing from claims or opinions in the post. Include only visible public comments available at the request cutoff. Exclude image payloads and do not infer that a counterpart read, authored or took part in the post. A projection disappears with its source and does not write a second event or use another model call.
+
+Use the existing timeline, prompt budget and hub memory path. A published post is available for recall without becoming an automatic shared-activity opener. The active mask's own feed, the anonymous Q&A route and diary entries are outside this adapter.

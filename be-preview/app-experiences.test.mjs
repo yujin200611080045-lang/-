@@ -26,9 +26,19 @@ test('shared timeline has visible, dated, deduplicated app events only',()=>{
 test('scoped read reflects deleted games, other roles and disabled spaces',()=>{
  const pick=(a,b)=>legacy.slice(legacy.indexOf('function '+a+'('),legacy.indexOf('\n}',legacy.indexOf('function '+a+'('))+2);
  const game=legacy.split('\n').find(l=>l.startsWith('function beGomokuMemory('));
+ const moments=legacy.split('\n').filter(l=>/^function beRoleProfile(?:Data|Moments)\(/.test(l)).join('\n');
  const db={coupleSpaces:{ab:{status:'active',mealBook:[row('couple-meal:x')]}},cognitiveHub:{lifeProfiles:{a:{sharedExperiences:[home]}}}};
- const read=new Function('window','db','pair','beCreativeMemory',game+'\n'+pick('beAppExperienceView')+'\nreturn beAppExperienceView')({__beOffline:api,__beCoupleMeals:{mealMemoryMaterials:b=>b}},db,(c,m)=>c.id+m.id,()=>[]);
+ const read=new Function('window','db','pair','beCreativeMemory',[game,moments,pick('beAppExperienceView'),'return beAppExperienceView'].join('\n'))({__beOffline:api,__beCoupleMeals:{mealMemoryMaterials:b=>b}},db,(c,m)=>c.id+m.id,()=>[]);
  const c={id:'a'},m={id:'b',gomokuGames:[{id:1,cid:'a',time},{id:2,cid:'x',time}]};
  assert.equal(read(c,m).shared.length,3);m.gomokuGames=[];db.coupleSpaces.ab.status='closed';
  assert.deepEqual(read(c,m).shared.map(r=>r.source),['homestead']);assert.equal(read(c,{id:'x'}).shared.length,0);
+ const post={id:'p',text:'角色公开动态',createdAt:time};
+ db.roleProfiles={ab:{moments:[post,post]},ax:{moments:[{...post,text:'另一个面具的动态'}]},xb:{moments:[{...post,text:'另一个角色的动态'}]}};
+ const visible=read(c,m).shared.filter(r=>r.source==='moment');
+ assert.equal(visible.length,1);
+ assert.match(visible[0].text,/角色公开动态/);
+ assert.doesNotMatch(visible[0].text,/另一个/);
+ assert.deepEqual(visible[0].provenance.scope,{roleId:'a',maskId:'b',branchId:'ab'});
+ db.roleProfiles.ab.moments=[];
+ assert.equal(read(c,m).shared.some(r=>r.source==='moment'),false);
 });

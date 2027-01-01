@@ -7,6 +7,7 @@ const source=[
  ['const onlinePresetEntries=', 'const beTraitCompactConfig='],
  ['function beGomokuMemory(', 'function beOpenGomoku('],
  ['function beCreativeMemory(', 'function beCreativeChatGate('],
+ ['function beRoleProfileData(', 'function beRoleProfileQuestions('],
  ['let beOfflineSelection=', 'let beCognitiveSelection;']
 ].map(([from,to])=>{
  const start=html.indexOf(from),end=html.indexOf(to,start);

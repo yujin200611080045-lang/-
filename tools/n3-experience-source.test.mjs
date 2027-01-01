@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventStore} from '../be-preview/cognitive-core.mjs';
-import {appExperienceView,callExperienceRows,experienceTimelineSnapshot} from '../be-preview/phone-offline.mjs';
+import {appExperienceView,callExperienceRows,experienceTimelineSnapshot,timelineContextWindow} from '../be-preview/phone-offline.mjs';
 
 const ended='2026-12-31T10:00:00Z';
 const summarized='2026-12-31T10:30:00Z';
@@ -76,4 +76,29 @@ test('the timeline shares one scoped identity across conversation and app record
   {id:'chapter',role:'assistant',content:'他放下手里的东西。',time:ended},
  ]},[],{scope,cutoff:late}).offline[0];
  assert.deepEqual(offline.provenance,{source:'offline',id:'chapter',scope,occurredAt:ended,recordedAt:ended,visibility:'role-perceived',evidenceKind:'recorded-conversation'});
+});
+
+test('published role posts use the original text and comments available at the cutoff',()=>{
+ const roleMoments=[{id:'p',createdAt:ended,text:'读完了山海画册',images:['base64-image-payload'],comments:[
+  {id:'c1',name:'阿余',text:'哪一页最喜欢？',createdAt:ended},
+  {id:'c2',authorId:'self',text:'海边那页。',createdAt:summarized},
+  {id:'invalid',text:'时间未知的评论'},
+ ]},{id:'edited',createdAt:ended,editedAt:summarized,text:'后改的正文'}];
+ const read=cutoff=>appExperienceView({...scope,cutoff,historical:true,roleMoments});
+ const early=read(between);
+ assert.deepEqual(early.shared.map(r=>r.id),['role-moment:p']);
+ assert.match(early.shared[0].text,/读完了山海画册\n阿余在该帖留言：哪一页最喜欢/);
+ assert.doesNotMatch(early.shared[0].text,/图片|base64|海边那页|时间未知|后改/);
+ assert.equal(Date.parse(early.shared[0].provenance.recordedAt),Date.parse(ended));
+ assert.equal(early.memory[0].kind,'reported');
+ const current=read(late);
+ assert.match(current.shared[0].text,/我在该帖留言：海边那页/);
+ assert.equal(current.shared[0].provenance.evidenceKind,'published-post');
+ assert.equal(Date.parse(current.shared[0].provenance.recordedAt),Date.parse(summarized));
+ const snapshot=experienceTimelineSnapshot({},[],{scope,cutoff:late,sharedRecords:current.shared});
+ for(const mode of ['online','offline']){
+  const context=timelineContextWindow(snapshot,'你朋友圈的山海画册',{mode,openingAfter:Date.parse(ended)-1000}).text;
+  assert.match(context,/此前角色朋友圈.*我发布的朋友圈原文：读完了山海画册/s);
+  assert.doesNotMatch(context,/若原话题已结束/);
+ }
 });
