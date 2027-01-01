@@ -41,7 +41,7 @@ import * as roleLife from './role-life.mjs?v=3';
 import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport} from './cognitive-export.mjs?v=9';
 import * as memorySummary from './memory-summary.mjs?v=13';
 import {initializationMessages} from './cognitive-initialization.mjs?v=10';
-import {CognitiveCore,acknowledgementCue,sharingInvitation,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=192';
+import {CognitiveCore,acknowledgementCue,sharingInvitation,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=193';
 import * as chatContrast from './chat-contrast.mjs?v=17';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
@@ -503,7 +503,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=970',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=971',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);

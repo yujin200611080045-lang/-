@@ -607,7 +607,7 @@ function buildChatInput(c,m,msg,sentAt,history=historyFor(c,m),recordedClock,rep
   const keep=selectedMemory.filter((row,i)=>!i||row.pinned||row.userEdited||window.__onlineN3.protectedText(row.text));
   if(keep.length<selectedMemory.length)optional.leanLive=memoryContext(c,m,memory,msg,keep)+live.slice(summaries.length);
  }
- return {messages:styleLabAppend(messages,beLiveVoiceRules(Boolean(c.outputLanguage?.trim()&&!/^(中文|简体中文|汉语|zh(-cn)?)$/i.test(c.outputLanguage.trim()))||beHasForeignLetters(msg)||beHasForeignLetters(traitTexts.at(-1)),wording)+(traitContext.n3?'\n'+(inputs?.wordingCue??window.__onlineN3.wordingPatternCue(window.__onlineN3.readWording(localStorage),c.id,m.id,history)):beVoiceEndingCue(history))+(beReactionSticker(unansweredBubbles(history))?'\n若想单独回发对方最后这张表情包，reply 只填 [表情包]。也可自行选择其他回应。':'')+(c.outputLanguage?.trim()?'\n【角色输出语言】正式 reply 的自然聊天原文使用 '+c.outputLanguage.trim()+'；原文不要混入中文译文，心声及未说出口的话也使用该语言（人设明确要求其他语言时从其规定）。保留原有 JSON、换行与功能标记。':'')),prior,relSnap,replyCoverage:{optional,userBubbles:prior.filter(r=>r.role==='user').map(r=>bubbleGroups.get(r)),relationshipScopeIncluded:window.__beCognitive?.CognitiveCore?.hasRelationshipScope?.(languageBase)===true,sharingEnabled:traitPlan.rows.some(e=>e.id==='natural-life-sharing'),renderedPresetChars:languageBase.length,inspectNames:traitPlan.rows.map(e=>e.name),presetStats:{full:traitPlan.fullChars,sent:traitPlan.chars,samples:traitPlan.selected.map(x=>traitPlan.rows.find(e=>e.id===x.id).name+' #'+x.n+'（'+x.source+'）')},wording,baseVariant:traitContext.n3?'N3-v1':'N2-cn-v1',strongPersonaFidelity:beStrongPersonaFidelity(c,m),languageMode:'natural',layout,live,sharedOffline,locationPriority,languageMaterial:'',languageBase:'',traitPriority,budgetProfile,historyBudget:historySelection?.stats,recentStart:historySelection.recentStart,rawRecall:historySelection.older.map(r=>({start:r.start,end:r.end})),clock,persona:personaBlock,roleSource:{roleId:c.id,maskId:m.id,roleName:c.name??'',persona:personaBlock,language:rawLanguage,identityMaterial,worldBookCount:worldBook.count??0,worldBefore:worldBook.before??'',worldAfter:worldBook.after??''},relationship:'',memory:selectedMemory.map(e=>({id:window.__beMemorySummary.summaryId(e),start:e.start,end:e.end,text:e.text}))}}}
+ return {messages:styleLabAppend(messages,beLiveVoiceRules(Boolean(c.outputLanguage?.trim()&&!/^(中文|简体中文|汉语|zh(-cn)?)$/i.test(c.outputLanguage.trim()))||beHasForeignLetters(msg)||beHasForeignLetters(traitTexts.at(-1)),wording)+(traitContext.n3?'\n'+(inputs?.wordingCue??window.__onlineN3.wordingPatternCue(window.__onlineN3.readWording(localStorage),c.id,m.id,history)):beVoiceEndingCue(history))+(beReactionSticker(unansweredBubbles(history))?'\n若想单独回发对方最后这张表情包，reply 只填 [表情包]。也可自行选择其他回应。':'')+(c.outputLanguage?.trim()?'\n【角色输出语言】正式 reply 的自然聊天原文使用 '+c.outputLanguage.trim()+'；原文不要混入中文译文，心声及未说出口的话也使用该语言（人设明确要求其他语言时从其规定）。保留原有 JSON、换行与功能标记。':'')),prior,relSnap,replyCoverage:{optional,userBubbles:prior.filter(r=>r.role==='user').map(r=>bubbleGroups.get(r)),relationshipScopeIncluded:window.__beCognitive?.CognitiveCore?.hasRelationshipScope?.(languageBase)===true,sharingEnabled:traitPlan.rows.some(e=>e.id==='natural-life-sharing'),renderedPresetChars:languageBase.length,inspectNames:traitPlan.rows.map(e=>e.name),presetStats:{full:traitPlan.fullChars,sent:traitPlan.chars,samples:traitPlan.selected.map(x=>traitPlan.rows.find(e=>e.id===x.id).name+' #'+x.n+'（'+x.source+'）')},wording,baseVariant:traitContext.n3?'N3-v1':'N2-cn-v1',strongPersonaFidelity:beStrongPersonaFidelity(c,m),languageMode:'natural',layout,live,sharedOffline,locationPriority,languageMaterial:'',languageBase:'',traitPriority,budgetProfile,historyBudget:historySelection?.stats,recentStart:historySelection.recentStart,rawRecall:historySelection.older,clock,persona:personaBlock,roleSource:{roleId:c.id,maskId:m.id,roleName:c.name??'',persona:personaBlock,language:rawLanguage,identityMaterial,worldBookCount:worldBook.count??0,worldBefore:worldBook.before??'',worldAfter:worldBook.after??''},relationship:'',memory:selectedMemory.map(e=>({id:window.__beMemorySummary.summaryId(e),start:e.start,end:e.end,text:e.text}))}}}
 
 // One completed round includes all consecutive user bubbles and one assistant reply.
 function completedRoundStarts(history){
@@ -1450,7 +1450,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.970',
+      '导航栏位置检测 · V0.10.1.971',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -5832,7 +5832,7 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null,expand=false
   const basePrompt=beOfflineBuildPrompt(c,m,thread,{reroll,wordingState,lengthReference:expected,chapterId:expected?.id,chapterTime:expected?.time,captureCognition:v=>{cognitiveContext=v},captureQualityEvidence:v=>{qualityEvidence=v}}),commitCognition=!!cognitiveContext;
   const modelPreset=beCognitivePreset(c),writingPreset=api.resolveOfflinePreset(db.offlinePresets,thread.presetId);
   const prompt=expand?api.offlineExpansionPrompt(basePrompt,expected,thread.range):basePrompt;
-  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.970',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
+  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.971',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
   beOfflineRememberPrompt(key,prompt,traceLabel);
   const metrics={},raw=await request(modelPreset,prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,effort:beThinkingSettings('offline',c).effort,silent:true,offlineOutputLimit:thread.outputLimit,offlineMaxWords:thread.range.max,taskScope:'offline-longform:'+key});
   const result=api.offlineLocalResult(raw,thread.range,metrics.finishReason,{commitCognition});
@@ -5926,7 +5926,7 @@ function beCognitiveMaterialBoundary(rows,cutoff=Infinity,strict=true){
 }
 function beCognitiveMaterials(c,m,index,when,replay=false){
  const scope=beCognitiveScope(c,m),historical=Number.isInteger(index),candidate=when??(historical?historyFor(c,m)[index]?.time:undefined),stamp=candidate instanceof Date?candidate.getTime():typeof candidate==='number'?candidate:Date.parse(candidate),cutoff=Number.isFinite(stamp)?stamp:historical||replay?-Infinity:Infinity;
- const summaries=beCognitiveMemory(scope,index).filter(row=>{if(!historical&&!replay)return true;const occurrence=Date.parse(row.occurredAt),edited=Date.parse(row.editedAt);return (!Number.isFinite(occurrence)||occurrence<=cutoff)&&(!Number.isFinite(edited)||edited<=cutoff)});
+ const summaries=beCognitiveMemory(scope,index).filter(row=>{if(!historical&&!replay)return true;const occurrence=Date.parse(row.occurredAt),edited=Date.parse(row.editedAt);return (!Number.isFinite(occurrence)||(replay?occurrence<cutoff:occurrence<=cutoff))&&(!Number.isFinite(edited)||(replay?edited<cutoff:edited<=cutoff))});
  // Live requests retain untimed legacy material; historical requests require a known occurrence.
  const strictBoundary=historical||replay;
  const shared=beAppExperienceView(c,m,cutoff,strictBoundary).memory;
@@ -6384,10 +6384,24 @@ async function beCognitiveChat(c,m,messages,msg,when,index,p,number,replyCoverag
  const initialBranch=core.view(chatHub,scope);if(!initialBranch.initialization&&!initialBranch.history.some(r=>r.applied!==false&&!r.invalidated&&!r.discarded))messages=styleLabAppend(messages,'【认知基线尚未提取】空的情绪、动机与关系数组表示尚未记录，不代表零好感或陌生。依据原始人设和有效世界书中明确属于当前对象的既有经历、主观情感和动机理解此刻；不要把首次线上消息当作首次相识。');
  const priorVoices=core.recentSubjectiveExperiences(history,when.toISOString());
  if(!core.view(chatHub,scope).enabled){const voices=core.focusChatContext({recentSubjectiveExperiences:priorVoices},msg).recentSubjectiveExperiences.filter(v=>v.pastInnerVoice||v.pastUnspokenWords);return {scope,messages:voices.length?styleLabAppend(messages,core.subjectiveContinuityRule+'\n【近期主观经历】\n'+JSON.stringify(voices)):messages,replyCoverage,unpack:raw=>({reply:raw,delta:null})};}
- const materials=beCognitiveMaterials(c,m,index,when);
+ const materials=beCognitiveMaterials(c,m,index,when,!!replyCoverage?.replay);
  if(initialAffection&&replyCoverage?.baseVariant==='N3-v1')delete materials.initialRelationship;
- if(Number.isInteger(replyCoverage?.recentStart))materials.memory=materials.memory.filter(r=>!Number.isInteger(r.start)||r.end<=replyCoverage.recentStart&&(r.pinned===true||r.userEdited===true||!(replyCoverage.rawRecall??[]).some(x=>x.start<r.end&&x.end>r.start)));
- const prepared=api.CognitiveCore.prepare(chatHub,scope,msg,when.toISOString(),index,{...materials,budgetProfile:replyCoverage?.budgetProfile,clock:replyCoverage?.clock,recallSituations:priorVoices,liveReply:true,protocolVariant:replyCoverage?.baseVariant});
+ const olderChat=replyCoverage?.rawRecall??[];
+ if(Number.isInteger(replyCoverage?.recentStart)){
+  const originalById=new Map(olderChat.flatMap(chunk=>chunk.messages??[]).filter(row=>row.id).map(row=>[row.id,row]));
+  materials.memory=materials.memory.filter(row=>{
+   if(!Number.isInteger(row.start))return true;
+   if(row.end>replyCoverage.recentStart)return false;
+   if(row.pinned||row.userEdited)return true;
+   const episode=history.slice(row.start,row.end);
+   return !episode.length||!episode.every(message=>{
+    const original=originalById.get(message.id);
+    return original?.role===message.role&&original.content===chatMessageModelContent(message);
+   });
+  });
+ }
+ const n3=replyCoverage?.baseVariant==='N3-v1';
+ const prepared=api.CognitiveCore.prepare(chatHub,scope,msg,when.toISOString(),index,{...materials,historicalReplay:n3&&!!replyCoverage.replay,olderChat,originalChat:n3?core.originalChatText(messages,olderChat):undefined,budgetProfile:replyCoverage?.budgetProfile,clock:replyCoverage?.clock,recallSituations:priorVoices,liveReply:true,protocolVariant:replyCoverage?.baseVariant});
  let decision=null;
  if(prepared){
   core.mergeRecentSubjectiveExperiences(prepared.context,priorVoices);
@@ -7779,7 +7793,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.970'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.971'});
 }
 function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}

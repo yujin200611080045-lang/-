@@ -526,14 +526,39 @@ export function mergeRecentSubjectiveExperiences(context,priorVoices){
  return context;
 }
 // Index only witnessed records from the scoped, already rewound branch.
-export function dayRecall(branch,when,clock,messages,query,ctx){
+// Historical generation uses a read-only projection. Later activities and
+// reflections can lack chat indices, so the chat rewind alone is insufficient.
+export function cognitionBefore(branch,when){
+ const cutoff=Date.parse(when);
+ const before=value=>Date.parse(value)<cutoff;
+ const events=branch.events.filter(event=>before(event.time));
+ const eventIds=new Set(events.map(event=>event.id));
+ const history=branch.history.filter(row=>eventIds.has(row.eventId));
+ const initialization=before(branch.initialization?.time)?branch.initialization:null;
+ const userCorrections=(branch.userCorrections??[]).filter(row=>before(row.time));
+ const relationshipSeed=before(branch.relationshipSeed?.time)?branch.relationshipSeed:null;
+ const projected={...branch,events,history,initialization,relationshipSeed,userCorrections};
+ return {...projected,state:rebuildCognitiveState(projected,history,initialization)};
+}
+export function originalChatText(messages,older=[]){
+ const texts={mask:new Set(),role:new Set()};
+ for(const row of [...messages,...older.flatMap(chunk=>chunk.messages??[])]){
+  const actor=row.role==='user'?'mask':row.role==='assistant'?'role':null;
+  if(actor&&typeof row.content==='string')texts[actor].add(row.content.trim());
+ }
+ return texts;
+}
+export function hasOriginalChatText(texts,actor,body){
+ return typeof body==='string'&&texts?.[actor]?.has(body.trim());
+}
+export function dayRecall(branch,when,clock,messages,query,ctx,older=[]){
  const local=clock?.roleLocal,now=Date.parse(when);
  if(!local?.zone||!local.date||!Number.isFinite(now))return [];
  const q=String(query??'').trim().slice(-180),back=/回来|到家|结束|搞定|完事|弄完|回来了|back home/i.test(q);
  const plan=/今天|早上|上午|中午|下午|晚上|一会|待会|等会|要去|打算|答应|约好|记得|医院|拔牙|拔智齿|面试|考试|复诊|去看|出门|等我/;
  const correction=/取消|不去了|不用了|改到|改成|改期|推迟|说错|其实没|没去|已经结束/;
  const exposed=new Set([...(ctx.recentSituations??[]),...(ctx.unresolved??[])].map(r=>r.id));
- const inputs=new Set(messages.filter(m=>m.role!=='system').flatMap(m=>String(m.content??'').split('\n').map(x=>x.trim())));
+ const inputs=originalChatText(messages,older);
  const candidate=new Map();
  for(let i=branch.events.length-1;i>=0;i--){
   const e=branch.events[i],t=Date.parse(e.time);
@@ -549,11 +574,10 @@ export function dayRecall(branch,when,clock,messages,query,ctx){
   if(!e||r.invalidated||r.discarded||r.applied===false||exposed.has(e.id))continue;
   if(e.source==='offline'&&(!r.offlineChapterId||!e.offlineChapterId))continue;
   const visible=e.observed.filter(o=>['mask','role'].includes(o.actor)&&o.text&&(e.source!=='offline'||['heard','seen','self'].includes(o.kind)));
-  if(e.source==='chat'&&visible.some(o=>o.actor==='role'&&inputs.has(o.text.trim())&&o.text.length>10)&&visible.every(o=>inputs.has(o.text.trim())))continue;
   let best=null;
   for(const o of visible){
    const body=o.text.trim();
-   if(!body||e.source==='chat'&&inputs.has(body)&&!correction.test(body))continue;
+   if(!body||e.source==='chat'&&hasOriginalChatText(inputs,o.actor,body))continue;
    let score=0,pos=-1;
    for(const term of terms){const at=body.indexOf(term);if(at<0)continue;if(pos<0)pos=at;score+=2;if(score>=8)break}
    const at=body.search(plan),fix=body.search(correction);
@@ -696,7 +720,7 @@ export function recallLiveBeliefs(rows,query,contextQuery='',max=5){
  });
 }
 export const CognitiveContextBuilder={
- build(branch,query,when,{persona,relationship,initialRelationship,memory=[],budgetProfile,clock,offlineElapsedMinutes,memoryIndexScope,recallSituations,liveReply=false,allowEcho=false,attentionCue=''}={}){
+ build(branch,query,when,{persona,relationship,initialRelationship,memory=[],budgetProfile,clock,offlineElapsedMinutes,memoryIndexScope,recallSituations,liveReply=false,allowEcho=false,attentionCue='',originalChat}={}){
   const {state}=branch;
   const initialSetting=text(initialRelationship,500),confirmed=state.relationshipSnapshot?.confirmed;
   const currentIdentity=confirmed;
@@ -716,7 +740,11 @@ export const CognitiveContextBuilder={
   const pool=[...memory,...archive,...state.memory.filter(r=>!archivedIds.has(r.eventId)&&!covered.has(r.eventId))].filter(row=>row.kind!=='unknown'&&text(row.text));
   const situations=recentSituations(branch,when,events);
   const cue=Array.isArray(recallSituations)?buildRecallCue(query,recallSituations.length?recallSituations:situations,state):'';
-  const recallPool=liveReply?projectRevisedMemory(pool,branch,when):pool;
+  const recallPool=liveReply?projectRevisedMemory(pool,branch,when).filter(row=>{
+   // Drop only literal copies. A first-person interpretation or player edit
+   // can still add information even when its supporting quote is visible.
+   return row.kind==='player-revision'||row.capture!=='turn'||row.quote?.trim()!==row.text.trim()||!hasOriginalChatText(originalChat,row.actor,row.text);
+  }):pool;
   const ranked=rankMemory(recallPool,branch,current,query,when,events,memoryIndexScope,[cue,liveReply?associativeRecall(query,pending,attentionCue):attentionCue].filter(Boolean).join('\n'));
   const budget=budgetProfile?.policy===1&&budgetProfiles[budgetProfile.tier]?{policy:1,tier:budgetProfile.tier,...budgetProfiles[budgetProfile.tier]}:contextBudget(query,situations);
   if(liveReply)prioritizeRecallDate(ranked,query,clock);
@@ -1896,7 +1924,7 @@ export const CognitiveCore={
  includesN2Rule(line){return line===bePersonaTimeRule},
  focusChatContext,onlineThinkingGuide,finalizeReplyLayout,replyLayoutStats,naturalReplyStyle,naturalBubblePrompt,splitNaturalBubbles,originalLanguageMaterial,roleIdentityMaterial,
  validRoleZone,deviceRoleZone,localRoleTime,roleClock,roleClockInstruction,
- contextBudget,budgetChatHistory,skipAdvisoryForChat,recentSubjectiveExperiences,mergeRecentSubjectiveExperiences,subjectiveContinuityRule,affectContinuityRule,
+ contextBudget,budgetChatHistory,originalChatText,skipAdvisoryForChat,recentSubjectiveExperiences,mergeRecentSubjectiveExperiences,subjectiveContinuityRule,affectContinuityRule,
  cognitiveReplyStyle,
  legacyRelationshipMaterial,
  recentBeforeInput,
@@ -1915,7 +1943,7 @@ export const CognitiveCore={
   const ctx=n2&&messages.length?referenceChatHistory(focused,messages):focused;
   const disclosure=n2&&coverage?.sharingEnabled!==false?prepared.disclosure?.(messages,query):'';
   const today=n2?prepared.dayRecall?.(messages,query,ctx)??[]:[];
-  const todayNote=today.length?'【今日经历节选】mask 是对方，role 是你。仅作回忆，计划不代表完成，按后续更正和最新消息理解。没有关联就略过，不必追问。\n'+JSON.stringify(today):'';
+  const todayNote=today.length?(n3?'[Earlier today] mask is the other person. role is you. Plans are not completed events. Follow later corrections and the latest messages.\n':'【今日经历节选】mask 是对方，role 是你。仅作回忆，计划不代表完成，按后续更正和最新消息理解。没有关联就略过，不必追问。\n')+JSON.stringify(today):'';
   const stateBlock=[n2?prepared.focus:'',disclosure,todayNote,marker+JSON.stringify(n2?replyState(ctx):ctx)].filter(Boolean).join('\n');
   let liveProtocol=native?'':prepared.instruction.slice(0,at);
   if(n2&&!n3){
@@ -2134,6 +2162,7 @@ export const CognitiveCore={
   let branch=StateStore.read(hub,scope);
   if(!branch.enabled)return null;
   if(Number.isInteger(index))branch=StateHistory.rewind(branch,index,when);
+  if(materials?.historicalReplay)branch=cognitionBefore(branch,when);
   // Filter stale initialization evidence before projecting this branch. Preserve the persisted history.
   if(branch.initialization&&materials?.settingSources){
    const valid=new Set(materials.settingSources.map(s=>JSON.stringify([s.type,s.text])));
@@ -2158,7 +2187,7 @@ export const CognitiveCore={
   if(!materials?.liveReply)context.influencePaths=recallInfluencePaths(branch,context,query,influenceCatalog(context));
   else context.liveReply=true;
   if(materials?.appAccess){if(!materials.initiative&&context.personalLife)delete context.personalLife.shares;finalizeLiveCognitionBudget(context);delete context.liveReply;return {context};}
-  const selected={context,focus:focus.prompt,dayRecall:privateChat?(messages,q,ctx)=>dayRecall(branch,when,materials.clock,messages,q,ctx):undefined,disclosure:privateChat?(messages,query)=>personalDisclosureCue(branch,messages,query,when):undefined};
+  const selected={context,focus:focus.prompt,dayRecall:privateChat?(messages,q,ctx)=>dayRecall(branch,when,materials.clock,messages,q,ctx,materials.olderChat):undefined,disclosure:privateChat?(messages,query)=>personalDisclosureCue(branch,messages,query,when):undefined};
   if(privateChat&&materials.protocolVariant==='N3-v1')return {...selected,protocolVariant:'N3-v1'};
   return {...selected,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n'+affectContinuityRule+'\n'+affectRegulationRule+'\n'+(context.clock?lifeTimeContinuityRule+'\n':'')+ (context.intervalAffectTrace?.length?intervalAffectRule+'\n':'')+(context.clock?anticipationRule+'\n':'')+(contactInterval(context.clock)?'当前消息间隔按时钟中的实际消息间隔理解；结合 recentSituations、unresolved、personalLife 与角色自身需求判断其意义，不能将未联系的时间直接等同等待或情绪变化。\n':'')+'他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束；动机强度并非行动优先级，未完成事项仅在当前相关时进入交流，不因存在就反复提醒或重启话题。\n'+contextNotes.map(([,note])=>note).join('')+'\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
  },
