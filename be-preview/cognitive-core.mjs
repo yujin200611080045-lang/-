@@ -1,5 +1,5 @@
 import {eventExperienceSource,readableExperienceSource} from './cognitive-experience-source.mjs?v=3';
-import {cognition as n3Protocol} from './online-n3.mjs?v=6';
+import {cognition as n3Protocol} from './online-n3.mjs?v=7';
 import {normalizeRoleSchedule} from './role-schedule.mjs?v=2';
 import {offstageTags,offstageQualities,validOffstageKind,offstageLifeUpdate,directorEntry,directorRecords,dueDirector,directorResolution} from './offstage-data.mjs?v=3';
 import {phoneSocialThreads,phoneSocialContext,livePhoneSocialContext,phoneSocialMessages,parsePhoneSocial} from './cognitive-phone-social.mjs?v=5';
@@ -2042,7 +2042,7 @@ export const CognitiveCore={
   const actions='在 cognition 中，实际落实且需追踪的意图可附 action_intentions:[{label,quote,intention}] 至多3项，沿用动机标签，逐字引正式回复。表达不等于满足。';
   const seedNetwork=prepared.context.networkSeedAllowed&&(!n2||!messages.some(row=>row.role==='assistant')&&!ctx.recentSituations?.length);
   const seedRule=seedNetwork?(n2?'仅首次可在 cognition.social_edges 写 [{from,to,type,label,action:"record",kind:"configured",actor:"setting",quote}]，本人用 self，其他人用原名。':'')+networkSeedRule+'\n':'';
-  const protocolBlock=n3?n3Protocol(ctx,query,{notice,seedRule,memoryRule,actions}):liveProtocol+notice+seedRule+(n2?memoryRule+actions+'\n':'认知数据块可选 memory_use:[{id,effect,channel,quote,reason}]，最多2条；仅记录本轮确实参考的 memory ID，effect 为 understanding/feeling/choice/expression（理解/感受/选择/表达），channel 为 reply/innerVoice，quote 必须逐字引用本轮正式回复或心声里与该影响对应的短句，reason 简短说明关联。没有可明确指出的影响就省略；不要为了记录而修改回复或心声，不因注入资料就标记使用。可选 action_intentions:[{label,quote,intention}]，仅当本轮真实回复明确实施了值得后续追踪的自身意图时填写（最多3条）；label 使用已有或本轮实际更新的动机维度，quote 逐字引用实际角色回复，intention 简述自身目的。普通闲聊无需填写，发出回复不代表目的已实现。不要为满足高分动机而在正常闲聊中追加行动建议；未表达的意愿可继续存在，不需要转成承诺、邀约或待办。若本人有实际需要、计划或原则与眼下相处发生冲突，先按人设决定是否表达、调整安排或暂缓；不要默认放弃自己的需要，也不要为证明主体性而强行提出要求。若已有安排落空，按真实经过与人物在意程度理解其影响；接受对方决定、调整自己的安排、表达失望与需求满足分别判断，不凭回复礼貌或提出新安排而自动消除原有需要。若真实回复已经实施自身意图，按上述字段记录；只有心里想过、没有实施则不填。\n');
+  const protocolBlock=n3?n3Protocol(ctx,query,{references:projection.stats.references.length>0,seedNetwork}):liveProtocol+notice+seedRule+(n2?memoryRule+actions+'\n':'认知数据块可选 memory_use:[{id,effect,channel,quote,reason}]，最多2条；仅记录本轮确实参考的 memory ID，effect 为 understanding/feeling/choice/expression（理解/感受/选择/表达），channel 为 reply/innerVoice，quote 必须逐字引用本轮正式回复或心声里与该影响对应的短句，reason 简短说明关联。没有可明确指出的影响就省略；不要为了记录而修改回复或心声，不因注入资料就标记使用。可选 action_intentions:[{label,quote,intention}]，仅当本轮真实回复明确实施了值得后续追踪的自身意图时填写（最多3条）；label 使用已有或本轮实际更新的动机维度，quote 逐字引用实际角色回复，intention 简述自身目的。普通闲聊无需填写，发出回复不代表目的已实现。不要为满足高分动机而在正常闲聊中追加行动建议；未表达的意愿可继续存在，不需要转成承诺、邀约或待办。若本人有实际需要、计划或原则与眼下相处发生冲突，先按人设决定是否表达、调整安排或暂缓；不要默认放弃自己的需要，也不要为证明主体性而强行提出要求。若已有安排落空，按真实经过与人物在意程度理解其影响；接受对方决定、调整自己的安排、表达失望与需求满足分别判断，不凭回复礼貌或提出新安排而自动消除原有需要。若真实回复已经实施自身意图，按上述字段记录；只有心里想过、没有实施则不填。\n');
   return {instruction:protocolBlock+stateBlock,protocolBlock,stateBlock,stats:{...projection.stats,dayRecallCount:today.length,baseVariant:coverage?.baseVariant??'unspecified',budget:prepared.context.contextBudget,history:coverage?.historyBudget}};
  },
  editableRecords(hub,scope,when=new Date().toISOString(),materials){return editableRecords(projectSettingEvidence(StateStore.read(hub,scope),materials?.settingSources,when),when)},

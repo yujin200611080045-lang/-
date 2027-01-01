@@ -119,7 +119,7 @@ test('personal names and actual quotations exempt only the matching occurrences'
 });
 test('repeated sentence patterns only influence the next prompt in their own domain',()=>{
  const rows=[{role:'assistant',innerVoice:'还是别急着追问'},{role:'assistant',innerVoice:'还是别催'}];
- assert.match(n3.wordingPatternCue({},'a','m',rows),/劝诫/);
+ assert.match(n3.wordingPatternCue({},'a','m',rows),/closing self-admonitions/);
  assert.equal(n3.wordingPatternCue({},'a','m',rows,'offline'),'');
  assert.equal(n3.wordingPatternCue({scopes:{'["a","m"]':{patterns:false}}},'a','m',rows),'');
  n3.validateWording({reply:'不是周三，而是周四'},n3.wordingFor({},'a','m'));
@@ -133,4 +133,12 @@ test('N3 default body uses English and preserves custom thinking switches',()=>{
  for(const [mode,expected] of [['off',''],['replace','自定义'],['append',n3.thinkingGuide+'\n\n自定义']]){
   assert.equal(run('online',{id:'a'},{shared:{mode,text:'自定义'}}).guide,expected);
  }
+});
+test('online wording rules share one list, retain literal exceptions and leave offline separate',()=>{
+ const rules={reply:['同一条','只限正文'],innerVoice:['同一条'],unspokenWords:['同一条'],exceptions:['原文"例外']};
+ const guide=outputGuide(rules);
+ assert.equal(guide.split('同一条').length,2);
+ assert.match(guide,/"reply":\["只限正文"\]/);
+ assert.ok(guide.includes(JSON.stringify(rules.exceptions)));
+ assert.match(n3.wordingInstruction({offline:['线下原文']}),/线下篇章：线下原文/);
 });

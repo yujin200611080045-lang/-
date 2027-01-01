@@ -225,7 +225,7 @@ for(const layout of ['single-v1','layered-v1'])for(const roll of [false,true])te
  assert.match(text,/前置原文[\s\S]*生日相识已有数月[\s\S]*专属示例[\s\S]*后置原文/);
  assert.doesNotMatch(text,/认知中枢实验|【即时变化】|作废回答/);
  assert.equal(text.split('【本轮认知上下文】').length,2);
- assert.equal(text.split('确有变化才附 cognition').length,2);
+ assert.equal(text.split('Include cognition only for changes').length,2);
  assert.equal(rows.at(-1).content,'【气泡序列】["一","二"]');
 });
 test('turn captures nested role, world book and guide options without sharing mutable references',()=>{
@@ -283,4 +283,22 @@ test('recover shifted translations only when unique and preserve supplied transl
  assert.equal(attach(['嗯','bingo！','bingo！']).zhTranslations.length,0);
  assert.equal(api.beTranslationSaved({},'bingo！！！',0),'答对了！');
  assert.equal(api.beTranslationSaved({},'bingo night',0),'');
+});
+test('N3 cognition includes only relevant schemas and preserves parser enums',()=>{
+ const plain=n3.cognition({},'嗯');
+ assert.doesNotMatch(plain,/memory_use|action_intentions|social_edges|Ref fields|event_update|relationship_confirmation|previousOutcome|\p{Script=Han}/u);
+ for(const [ctx,q,flags,expected] of [
+  [{memory:[{}]},'嗯',{},'memory_use'],
+  [{motivation:[{}]},'嗯',{},'action_intentions'],
+  [{unresolved:[{}]},'嗯',{},'event_update'],
+  [{personalLife:{plans:[{}]}},'嗯',{},'previousOutcome'],
+  [{},'我们交往吧',{},'relationship_confirmation'],
+  [{},'嗯',{references:true},'Ref fields'],
+  [{},'嗯',{seedNetwork:true},'social_edges']
+ ]){
+  const protocol=n3.cognition(ctx,q,flags);
+  assert.equal(protocol.split(expected).length,2);
+  assert.equal(protocol.trim().split('\n').length,2);
+ }
+ assert.match(n3.cognition({},'恋人'),/普通朋友\/亲近的朋友\/恋人\/伴侣\/家人\/已分开/);
 });

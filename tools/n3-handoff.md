@@ -143,3 +143,6 @@ Cognitive recall rechecks incoming source scope and timestamps at context assemb
 ## V991 · N3 stage 5, online body
 User moved stage 5 ahead of unfinished stages 2–4. MRPrompt (arXiv 2603.19313) informs card priority, evidence boundaries and situated expression. Clark & Brennan (1991) motivates shared context. Sacks, Schegloff & Jefferson (1974) motivates yielding at a relevant transition. These are design adaptations, not tested claims of model improvement.
 N3 owns English identity, core presets, default thinking and output guidance. Preserve audit labels, original examples, overrides and N2. No puzzle detector. Remaining: conditional protocol text, sticker and trait instructions, preset preview parity, budget comparison of complete requests. No model calls in tests.
+
+## V992 · N3 stage 5, conditional cognition
+N3 renders its own English cognition schemas from state and evidence flags. Preserve conditional loading and exact relationship enum values. English online style reminders, sticker echo and output language options retain raw user data. Offline wording untouched. No sampling or model call added.

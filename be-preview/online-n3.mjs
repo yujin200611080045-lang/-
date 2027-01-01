@@ -21,17 +21,19 @@ export function preset(entry,sticker){
  if(sticker&&entry.id==='compatibility')return entry.content;
  return rules[entry.id]??entry.content;
 }
-export function cognition(ctx,q,extras){
- const lines=['确有变化才附 cognition，仅写变化项。感受用本人私下原话 relationship_feeling。明显变化用 emotion_delta 或 motivation_delta 数组 [{label,delta,reason}]，沿用已有维度，幅度≤30。新生活经历用 life_update.personalEvent。明示偏好或边界用 explicit_signals:[{kind,quote}]，kind 为 preference/boundary/relationship/uncertainty。'];
+export function cognition(ctx,q,{references,seedNetwork}={}){
+ const lines=['Include cognition only for changes. Use relationship_feeling for a private feeling in your own words, life_update.personalEvent for a new experience, explicit_signals:[{kind,quote}] for explicit preference/boundary/relationship/uncertainty. Significant emotion_delta or motivation_delta: [{label,delta,reason}], existing labels, |delta| <= 30.'];
  if(ctx.unresolved?.length||/约|明天|后天|下周|等我|回来|改期|取消|答应|几点|到时|tomorrow|plan|later/i.test(q))
- lines.push('未决约定写 event_update:{closed:false,anticipation:{dueInMinutes,actor,quote}}，actor 为 mask 或 role。时间未知省略 anticipation。解决旧事填 resolveEventId。到点不代表履行。');
+ lines.push('Pending: event_update:{closed:false,anticipation:{dueInMinutes,actor,quote}}. Actor: mask or role. Omit anticipation if time unknown. Use resolveEventId for resolved events. Due does not mean done.');
  if(/关系|喜欢|交往|表白|分手|恋|在一起|朋友|对象|伴侣|结婚|家人|复合|同意|愿意|love|date|together/i.test(q))
- lines.push('双方明确变更关系才写 relationship_confirmation:{stage,maskQuote,roleQuote}，逐字引双方当轮原话。stage 选普通朋友/亲近的朋友/恋人/伴侣/家人/已分开。');
+ lines.push('Only for an explicit mutual change: relationship_confirmation:{stage,maskQuote,roleQuote}. Quote both sides verbatim this turn. stage: 普通朋友/亲近的朋友/恋人/伴侣/家人/已分开.');
  if(ctx.personalLife?.activity||ctx.personalLife?.plans?.length||/生活|今天|最近|在干|在忙|打算|计划|分享|身体|朋友|what.*doing/i.test(q))
- lines.push('life_update 可含 activity:{action:start,name,expectedMinutes?} 或 {action:continue/pause/resume/complete/cancel,id}，切换附旧 id 和 previousOutcome；plans:[{action:create,text,dueInMinutes?}]；body；social:[{action:meet,name,context,encounter}]；share:{action:keep,topic,why} 或 {action:sent/defer/drop,id,quote?}。');
- if(ctx.memory?.length)lines.push(extras.memoryRule);
- if(ctx.motivation?.length)lines.push(extras.actions);
- return [...lines,extras.notice,extras.seedRule].filter(Boolean).join('\n')+'\n';
+ lines.push('life_update options: activity:{action:start,name,expectedMinutes?} or {action:continue/pause/resume/complete/cancel,id} (switch: include old id and previousOutcome), plans:[{action:create,text,dueInMinutes?}], body, social:[{action:meet,name,context,encounter}], share:{action:keep,topic,why} or {action:sent/defer/drop,id,quote?}.');
+ if(ctx.memory?.length)lines.push('memory_use:[{id,effect,channel,quote,reason}] for up to 2 memories that shaped this turn. Use supplied IDs, effect understanding/feeling/choice/expression, channel reply/innerVoice, exact channel quote and brief link.');
+ if(ctx.motivation?.length)lines.push('action_intentions:[{label,quote,intention}] for up to 3 motives acted on and worth tracking. Use existing labels and verbatim reply quotes. Expression alone does not fulfill a motive.');
+ if(references)lines.push('Ref fields point to existing evidence in this request. Count it once.');
+ if(seedNetwork)lines.push('Initial social_edges:[{from,to,type,label,action:"record",kind:"configured",actor:"setting",quote}] (max 8). Use self and original names. Quote only explicit existing ties verbatim from the card or active lore. Exclude the chat partner, placeholders, examples, wishes, hypothetical, future or uncertain ties. These are background, not new events. Require fresh evidence for updates.');
+ return lines.join('\n')+'\n';
 }
 export function assemble(base,coverage,state,features){
  const history=base.filter(x=>x.role!=='system');
@@ -90,9 +92,9 @@ export function wordingFor(state,roleId,maskId,domain='online'){
 }
 
 const sentencePatterns=[
- {label:'强行用否定转折概括感受',test:/不是[^。！？；\n]{1,26}[，,]而是/u},
- {label:'反复用身体反应代替具体感受',test:/(?:心口|心脏|心尖|耳尖)[^。！？\n]{0,10}(?:一颤|发烫|漏跳|一紧|一软)/u},
- {label:'用自我劝诫收尾',test:/(?:还是别|不能|得忍|不要再)[^。！？\n]{0,18}(?:太急|吓到|催|打扰|越界|追问)/u}
+ {online:'forced negative contrasts',label:'强行用否定转折概括感受',test:/不是[^。！？；\n]{1,26}[，,]而是/u},
+ {online:'stock physical reactions',label:'反复用身体反应代替具体感受',test:/(?:心口|心脏|心尖|耳尖)[^。！？\n]{0,10}(?:一颤|发烫|漏跳|一紧|一软)/u},
+ {online:'closing self-admonitions',label:'用自我劝诫收尾',test:/(?:还是别|不能|得忍|不要再)[^。！？\n]{0,18}(?:太急|吓到|催|打扰|越界|追问)/u}
 ];
 export function wordingPatternCue(state,roleId,maskId,history,domain='online'){
  const local=scopedWording(state,roleId,maskId);
@@ -101,7 +103,8 @@ export function wordingPatternCue(state,roleId,maskId,history,domain='online'){
  const labels=sentencePatterns.filter(({test})=>recent.filter(r=>{
   const text=domain==='offline'?String(r.content??''):[r.content,r.innerVoice,r.unspokenWords].filter(Boolean).join('\n');
   return test.test(withoutExceptions(text,strings(local.exceptions)));
- }).length>=2).map(x=>x.label);
+ }).length>=2).map(x=>domain==='online'?x.online:x.label);
+ if(domain==='online')return labels.length?'Recurring patterns: '+labels.join(', ')+'. Keep genuine character habits. Avoid restaging the same reaction in other words.':'';
  return labels.length?'【表达习惯提醒】最近几次反复出现'+labels.join('、')+'。顺着当下实际在意的事写，允许保留符合原设的习惯，不靠换同义词重复同一个过程。':'';
 }
 
@@ -114,6 +117,11 @@ export function wordingInstruction(rules){
  const groups=Object.entries(rules).filter(([field,phrases])=>field!=='exceptions'&&phrases.length);
  if(!groups.length)return '';
  const common=groups.length===3?groups[0][1].filter(p=>groups.every(([,items])=>items.includes(p))):[];
+ if(!Object.hasOwn(rules,'offline')){
+  const limits=Object.fromEntries(groups.map(([key,items])=>[key,items.filter(p=>!common.includes(p))]).filter(([,items])=>items.length));
+  if(common.length)limits.all=common;
+  return '\nAvoid these exact phrases in the specified fields except direct quotes from the other person: '+JSON.stringify(limits)+(rules.exceptions?.length?' Exempt verbatim: '+JSON.stringify(rules.exceptions):'');
+ }
  const lines=common.length?['全部：'+common.join('、')]:[];
  for(const [field,phrases] of groups){
   const own=phrases.filter(p=>!common.includes(p));

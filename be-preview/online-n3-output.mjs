@@ -1,5 +1,5 @@
 import {adaptOnlineActions} from './online-n3-actions.mjs?v=1';
-import {distinctUnspoken,validateWording,wordingInstruction} from './online-n3.mjs?v=6';
+import {distinctUnspoken,validateWording,wordingInstruction} from './online-n3.mjs?v=7';
 
 export function outputGuide(rules){
  return [
