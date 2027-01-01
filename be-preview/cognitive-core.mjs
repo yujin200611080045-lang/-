@@ -350,6 +350,33 @@ export function contactInterval(clock){
 }
 export const contactTimeRule='消息间隔不是等待时长。contactInterval.sinceRoleReplyMinutes 是上一条角色消息到本批第一条用户消息的实际间隔；inputBatchMinutes 是本批用户输入跨度，sinceLatestInputMinutes 是最后一条用户消息到当前请求的时间，后两者不能当作用户迟迟不回。结合上一轮实际话题、心声、未完成约定、双方已经了解的联系习惯和自身生活，判断这段间隔对自己有没有意义；此前没有期待回复，就不默认等待、冷落或关系受损。 contactRhythm 仅统计这段关系近期已完成的实际联系间隔，样本数和覆盖日期有限；medianMinutes、upperQuartileMinutes、longGapMinutes 是历史分布，不是回复期限或情绪阈值。当前间隔明显不同于过去时，可以结合具体情境留意，但不据此断定对方异常、故意冷落或一贯如此；没有足够样本就不推断习惯。曾经期待回复也不表示整段时间都在等，期间可以继续工作、休息或其他自己的生活。时间越过约定节点时核对实际结果，而非自动判断失约。睡觉、忙碌等原因只有已知依据才当作事实。自然更新当前处境、情绪或计划，不强制提到时长，不套用久别重逢或质问话术；有意义才体现，不在每轮重复感叹同一段间隔。';
 const bePersonaTimeRule='【人设经历与当前时间】区分人物设定、已发生的相识及共同经历、未来计划和此刻实际情境。人设或世界书中的生日、见面、加好友等过去事件是历史背景，不是本轮正在发生的剧情；首次线上消息、空聊天记录、重置、重新打开会话不等于刚认识或刚加好友。当前日期以本轮 roleLocal.date 为准；日期不同不得把历史事件复演为今天，同月同日也只说明日期重合，不证明事件重新发生。若历史事件年份不明，不擅自补年份、计算相识天数或断定刚发生；未启用时钟时不猜当前日期。已有设定支持的关系和感情照常继承，只有明确新事实或用户指定的历史情境才能改变当前时间锚点。';
+// Wire projection only. A repeated timestamp stays in its original timeline slot.
+export function n3ClockInstruction(clock){
+ if(!clock)return '';
+ const view={...clock},seen=new Map();
+ function reference(point,key){
+  if(!point||typeof point!=='object')return point;
+  const raw=JSON.stringify(point);
+  if(seen.has(raw))return {ref:seen.get(raw)};
+  seen.set(raw,key);
+  return point;
+ }
+ for(const key of ['lastRoleReply','lastCompletedMessage','currentInputFirst','currentInputLast']){
+  if(key in clock)view[key]=reference(clock[key],key);
+ }
+ if(Array.isArray(clock.recentTimeline))view.recentTimeline=clock.recentTimeline.map((p,i)=>reference(p,'recentTimeline['+i+']'));
+ const interval=contactInterval(clock);
+ return '\n\n'+[
+  '[Clock] '+JSON.stringify(view),
+  'Use roleLocal for your day. Device and home zones do not prove location. Zone differences are not elapsed time. Use elapsedMinutes and actual input instants.',
+  clock.geographicZone&&'Only confirmed arrivals change location. Uncertain zones retain the last confirmed zone. Travel plans or switching to chat prove no movement.',
+  clock.historical&&'Historical times may be reconstructed with current zone settings.',
+  'Keep past meetings and birthdays in their original context. A new chat or matching date does not replay them. Never infer missing years.',
+  interval&&'[Contact interval] '+JSON.stringify(interval),
+  interval&&'Only sinceRoleReplyMinutes measures the gap to the first input. Exclude typing and processing time. A gap alone implies no waiting, neglect, cause or broken promise. Check outcomes and let expectations and circumstances determine relevance.',
+  clock.contactRhythm&&'Contact rhythm is limited history, not a deadline or evidence of intent.'
+ ].filter(Boolean).join('\n');
+}
 export function roleClockInstruction(clock){
  if(!clock)return '';
  return '\n\n【客观时间 · 同一真实时刻的时钟】\n'+JSON.stringify(clock)+'\n'+(contactInterval(clock)?'【实际消息间隔】'+JSON.stringify(contactInterval(clock))+'\n'+contactTimeRule+'\n':'')+'角色自身的今天、早晚、作息以 roleLocal 为准；geographicZone 是依据已确认抵达事实计算的所在地时区，homeZone 仅为常住地默认值。若 geographicZone.uncertain 为 true，时钟沿用最后确认时区，不代表已确定新地点；用户所在地在未单独配置时以设备时区作为代用，不等于获取了真实地理位置。计划、在途、分别、篇章关闭和使用手机都不能作为抵达证据；playerDeviceLocal 仅是玩家设备显示时区，不证明玩家所在地。时钟设置可以不同，不表示双方分处两地；时差不等于经过时长。lastCompletedMessage 是本批输入之前的最后消息，currentInputFirst/Last 是实际发送时间；elapsedMinutes 按绝对时间计算。历史记录按其发生时刻理解，historical 表示历史重算且未保存原快照时使用当前配置回算，不冒充历史实际时区。自然使用时间，时钟与经过时长供本人按 N2 理解当前处境；时钟本身不证明某件事已完成，也不证明对方做过什么。'+bePersonaTimeRule;
@@ -1641,7 +1668,7 @@ export function compactReplyContext(context,coverage={}){
   for(const key of ['selfReviews','behaviorFeedback','behaviorHabits','beliefs','otherProfile','subconscious','phoneSocial','memory','unresolved','explicitSignals','recentSituations'])if(Array.isArray(full[key])&&!full[key].length)delete full[key];
  }
  const next={...full},references=[];
- if(full.clock&&coverage.clock&&JSON.stringify(full.clock)===JSON.stringify(coverage.clock)){delete next.clock;next.clockRef='上文客观时间（同一时刻两地时间）';references.push('clock');}
+ if(full.clock&&coverage.clock&&JSON.stringify(full.clock)===JSON.stringify(coverage.clock)){delete next.clock;next.clockRef=coverage.baseVariant==='N3-v1'?'[Clock]':'上文客观时间（同一时刻两地时间）';references.push('clock');}
  const original=full.personality?.original;
  if(typeof original==='string'&&original.length>=16&&typeof coverage.persona==='string'&&coverage.persona.includes(original)){
   const {original:_,...rest}=full.personality;
@@ -2012,7 +2039,7 @@ export const CognitiveCore={
  hasRelationshipScope(preset){return preset.includes(n2RelationshipScope)},
  includesN2Rule(line){return line===bePersonaTimeRule},
  focusChatContext,onlineThinkingGuide,finalizeReplyLayout,replyLayoutStats,naturalReplyStyle,naturalBubblePrompt,splitNaturalBubbles,originalLanguageMaterial,roleIdentityMaterial,
- validRoleZone,deviceRoleZone,localRoleTime,roleClock,roleClockInstruction,
+ validRoleZone,deviceRoleZone,localRoleTime,roleClock,roleClockInstruction,n3ClockInstruction,
  contextBudget,budgetChatHistory,originalChatText,skipAdvisoryForChat,recentSubjectiveExperiences,mergeRecentSubjectiveExperiences,subjectiveContinuityRule,affectContinuityRule,
  cognitiveReplyStyle,
  legacyRelationshipMaterial,

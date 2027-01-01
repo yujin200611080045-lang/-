@@ -149,3 +149,7 @@ N3 renders its own English cognition schemas from state and evidence flags. Pres
 
 ## V993 · N3 stage 5, example scope and preview
 Shared trait cores between N3 preset preview and requests. Preview shows conditional sticker text separately and identifies optional examples. N3 samples share a single English scope note, removed with samples under budget. Default thought guide handles context, innerVoice handles immediate private wording without compulsory unresolved endings. Sticker cue adds to capability rules. Existing cards, examples, user overrides and N2 remain intact. Preview is not a captured request.
+
+## V994 · N3 stage 5, wire size
+N3-only clock projection preserves source snapshots and references exact repeated timeline points. English time, initialization, search and attachment cues. N2 retains its prior time renderer.
+Synthetic fixture with short card, one example and three messages. V993 -> V994 message content only (js-tiktoken 1.0.21 o200k_base): default 2457 -> 1346, clock off 985 -> 820, sticker 2520 -> 1409, two traits 2922 -> 1811, search available 2624 -> 1376. Not provider accounting. To repeat current measurement with js-tiktoken available to Node: N3_COUNT_TOKENS=1 node --test --test-name-pattern='ordinary synthetic' tools/n3-request.test.mjs. No live model calls.

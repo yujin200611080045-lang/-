@@ -302,3 +302,61 @@ test('N3 cognition includes only relevant schemas and preserves parser enums',()
  }
  assert.match(n3.cognition({},'恋人'),/普通朋友\/亲近的朋友\/恋人\/伴侣\/家人\/已分开/);
 });
+import {outputGuide} from '../be-preview/online-n3-output.mjs';
+async function sampleRequest(options){
+ const f=fixture('single-v1','好',false),{ctx,cog}=f;
+ const {clock=true,sticker=false,traits=false,search=false}=options;
+ const msg=sticker?'[表情包：吃饭]':traits?'早餐吃什么，做饭好吃吗':'我刚到家';
+ const history=[{role:'user',content:'到家告诉你',time:past},{role:'assistant',content:'好',time:past},{role:'user',content:msg,time:target}];
+ const persona='林乔在书店上班，和对方已相识两年。',c={id:'a',name:'林乔',timeEnabled:clock},m={id:'m',onlinePresetSwitches:{a:traits?{'husband-like':true,'insecure-self':true}:{}}};
+ const empty=()=>'',none=()=>[],scope=()=>cog.scope;
+ const env={db:{cognitiveHub:{}},window:{__onlineN3:{...n3,outputGuide},__beCognitive:cognition,__beDesktop:{orderedWorldBookEntries:none,worldBookContext:()=>({before:'',after:''})},__beMemorySummary:{hybridHistory:()=>({recent:history.map(({role,content})=>({role,content})),recentStart:0,older:[],summaries:[]})}},
+ beCognitiveScope:scope,historyFor:()=>history,beInitialRelationshipPrompt:empty,beCognitiveMaterials:()=>({persona,memory:[]}),beAuditProtocols:ctx.beAuditProtocols,
+ localStorage:{getItem:()=>null},naturalExperimentId:()=>'N3',beSharedOfflineRows:none,memoryWindow:none,publicChatIdentity:empty,bePersonaPeerIdentity:empty,beHistoryBeforePending:()=>history.slice(0,-1),chatMessageModelContent:r=>r.content,relationSnapshot:empty,chatPersonaContext:()=>persona,pair:empty,languageOriginal:()=>'“嗯，到了。”',unansweredBubbles:()=>history.slice(-1),beOnlineExperienceContext:empty,beCreativeMemory:none,memoryContext:empty,beHasForeignLetters:()=>false,beReactionSticker:()=>false};
+ const run=runInNewContext([section('const onlinePresetEntries=','async function beToggleStrongPersonaFidelity'),section('function beLiveVoiceRules(','function chatVoiceInstructions('),section('function buildChatInput(','// One completed round'),section('async function beCognitiveChat(','function beUserBubbleTransport('),...['timeContext','styleLabAppend'].map(name=>src.split('\n').find(l=>l.startsWith('function '+name+'('))),'({buildChatInput,beCognitiveChat})'].join('\n'),env);
+ const time=new Date(target),snapshot=cognition.roleClock({when:target,roleZone:'Asia/Shanghai',deviceZone:'UTC',history});
+ const {messages,replyCoverage}=run.buildChatInput(c,m,msg,time,history,snapshot);
+ const prepared=await run.beCognitiveChat(c,m,messages,msg,time,undefined,{},1,replyCoverage);
+ Object.assign(cog,prepared,{unpack:reply=>({reply})});
+ ctx.beThinkingSettings=()=>({guide:n3.thinkingGuide});
+ ctx.beAlbumOffer=empty;ctx.beSearchAvailable=()=>search;
+ ctx.beSearchRoleRule=runInNewContext(section('function beSearchRoleRule(','function beSearchIntentHint(')+';beSearchRoleRule',ctx);
+ await f.go();assert.equal(f.sent.length,1);
+ return f.sent[0];
+}
+test('ordinary synthetic requests preserve order and gate N3 clock, stickers and search',async()=>{
+ // Optional developer-only tokenizer. The app and normal test suite have no tokenizer dependency.
+ const enc=process.env.N3_COUNT_TOKENS==='1'?(await import('js-tiktoken')).getEncoding('o200k_base'):null;
+ for(const options of [{},{clock:false},{sticker:true},{traits:true},{search:true}]){
+  const rows=await sampleRequest(options);
+  const text=rows[0].content;
+  if(enc)console.log('N3 message content tokens',options,rows.reduce((n,row)=>n+enc.encode(row.content,[],[]).length,0));
+  assert.deepEqual(Array.from(rows,r=>r.role),['system','user','assistant','user']);
+  assert.equal(text.split('林乔在书店上班').length,2);
+  assert.equal(text.includes('[Clock] {'),options.clock!==false);
+  assert.equal(text.includes('[Contact interval]'),options.clock!==false);
+  assert.equal(text.includes(n3.stickerGuide),!!options.sticker);
+  assert.equal(text.includes('webSearchQuery'),!!options.search);
+  assert.equal(text.includes('Style references illustrate'),!!options.traits);
+  assert.doesNotMatch(text,/消息间隔不是等待时长|【真实附件协议】|【联网限制】/);
+ }
+});
+test('N3 clock projection resolves repeated events without changing snapshots or batch timing',()=>{
+ const history=[{role:'assistant',time:past},{role:'user',time:'2026-12-01T10:50:00Z'},{role:'user',time:'2026-12-01T10:55:00Z'}];
+ const clock=cognition.roleClock({when:target,roleZone:'Asia/Shanghai',deviceZone:'America/New_York',history,historical:true});
+ clock.geographicZone={uncertain:true,homeZone:'Asia/Shanghai'};
+ const original=structuredClone(clock);
+ const text=cognition.n3ClockInstruction(clock);
+ const view=JSON.parse(text.split('[Clock] ')[1].split('\n')[0]);
+ assert.deepEqual(clock,original);
+ assert.deepEqual(view.geographicZone,clock.geographicZone);
+ assert.deepEqual(view.recentTimeline.map(p=>p.ref?view[p.ref]:p),clock.recentTimeline);
+ assert.deepEqual(view.lastRoleReply,clock.lastCompletedMessage);
+ assert.equal(view.lastCompletedMessage.ref,'lastRoleReply');
+ assert.match(text,/"sinceRoleReplyMinutes":50,"inputBatchMinutes":5,"sinceLatestInputMinutes":5/);
+ assert.match(text,/Historical times/);
+ assert.match(text,/Uncertain zones/);
+ assert.equal(cognition.n3ClockInstruction(null),'');
+ assert.doesNotMatch(cognition.n3ClockInstruction(cognition.roleClock({when:target})),/Contact interval/);
+ assert.match(cognition.roleClockInstruction(clock),/消息间隔不是等待时长/);
+});
