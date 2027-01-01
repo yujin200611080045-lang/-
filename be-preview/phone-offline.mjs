@@ -86,8 +86,8 @@ function recordedTime(row,cutoff){
  return '原记录于 '+row.time+'（非剧情时间）';
 }
 // Materialize a scoped view of existing app records. Never persist copies in chat history.
-const appNames={call:'语音通话',group:'群聊',couple:'情侣空间分享',meal:'餐桌分享',pet:'宠物照料',film:'共同片单',plant:'共同盆栽',kitchen:'共同厨房',game:'五子棋',creative:'造物',homestead:'家园',commission:'已揭晓委托',moment:'角色朋友圈','mask-moment':'对方朋友圈','anonymous-qa':'公开匿名问答'};
-const appEvidenceKinds={call:'recorded-conversation',group:'recorded-conversation',moment:'published-post','mask-moment':'published-post','anonymous-qa':'published-answer'};
+const appNames={call:'语音通话',group:'群聊',couple:'情侣空间分享','voice-note':'语音留言',meal:'餐桌分享',pet:'宠物照料',film:'共同片单',plant:'共同盆栽',kitchen:'共同厨房',game:'五子棋',creative:'造物',homestead:'家园',commission:'已揭晓委托',moment:'角色朋友圈','mask-moment':'对方朋友圈','anonymous-qa':'公开匿名问答'};
+const appEvidenceKinds={call:'recorded-conversation',group:'recorded-conversation','voice-note':'published-voice-note',moment:'published-post','mask-moment':'published-post','anonymous-qa':'published-answer'};
 export function experienceLabel(source){return Object.hasOwn(appNames,source)?appNames[source]:''}
 function sharedKind(id){
  if(id.startsWith('couple-meal:'))return 'meal';
@@ -96,6 +96,7 @@ function sharedKind(id){
  if(id.startsWith('shared-plant:'))return 'plant';
  if(/^couple-(cook|home-meal|dining):/.test(id))return 'kitchen';
  if(id.startsWith('couple-post:'))return 'couple';
+ if(id.startsWith('couple-voice-note:'))return 'voice-note';
  return '';
 }
 export function callExperienceRows(history,roleId,maskId,cutoff=Infinity,{historical=false,query=''}={}){
@@ -238,6 +239,8 @@ export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=fals
   if(source==='pet'&&r.basis==='情侣空间宠物档案'){
    const text='双方在情侣空间领养了宠物。';
    add(historical?{...r,text}:r,source,text);
+  }else if(source==='voice-note'){
+   add(r,source,r.text,id.slice('couple-voice-note:'.length));
   }else add(r,source);
  }
  for(const r of games)if(r?.id?.startsWith('gomoku:'))add(r,'game');
@@ -303,7 +306,7 @@ function freshSharedApp(snapshot,after){
  for(const row of snapshot.apps??[]){
   const t=experienceStamp(row);
   if(!(t>start&&t<=end)||!row.knownText?.trim()||!experienceLabel(row.source))continue;
-  if(['commission','group','moment','mask-moment','anonymous-qa'].includes(row.source)||row.source==='creative'&&!row.id.startsWith('creative-feedback:')||row.knownText==='双方在情侣空间领养了宠物。')continue;
+  if(['commission','group','voice-note','moment','mask-moment','anonymous-qa'].includes(row.source)||row.source==='creative'&&!row.id.startsWith('creative-feedback:')||row.knownText==='双方在情侣空间领养了宠物。')continue;
   if(!best||t>experienceStamp(best))best=row;
  }
  return best;

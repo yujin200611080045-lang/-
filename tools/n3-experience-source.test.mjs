@@ -2,6 +2,43 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventStore} from '../be-preview/cognitive-core.mjs';
 import {appExperienceView,callExperienceRows,experienceTimelineSnapshot,timelineContextWindow} from '../be-preview/phone-offline.mjs';
+import {memoryMaterials,putPost,roleContext} from '../be-preview/phone-couple-space.mjs';
+
+test('couple voicemail and edited captions respect the original record and replay cutoff',()=>{
+ const opened='2026-12-30T09:00:00Z',published='2026-12-30T10:00:00Z',edited='2026-12-30T12:00:00Z';
+ const scope={roleId:'r',maskId:'m',branchId:'couple'};
+ const original={status:'active',openedAt:opened,voiceNotes:[
+  {id:'one',actor:'assistant',time:published,content:'把蓝鲸画册放在门口',audio:'private-payload'},
+  {id:'future',actor:'assistant',time:edited,content:'稍后留言'},
+  {id:'draft',actor:'assistant',content:'无时间留言'},
+  {id:'wrong',actor:'user',time:published,content:'非角色留言'},
+ ]};
+ const initial=putPost(original,{id:'photo',actor:'assistant',caption:'画册的原文',time:published}).space;
+ const photoOnly={...initial,posts:initial.posts.map(x=>({...x,photo:'private-image-payload',updatedAt:edited}))};
+ const updated=putPost(photoOnly,{recordId:'photo',actor:'assistant',caption:'画册的新配文',time:edited}).space;
+ const read=(s,cutoff,active=true)=>appExperienceView({...scope,active,historical:true,cutoff:Date.parse(cutoff),space:memoryMaterials(s)});
+ const early=read(updated,published);
+ assert.deepEqual(early.shared.map(row=>row.id),['couple-voice-note:one']);
+ assert.equal(early.memory[0].kind,'reported');
+ assert.equal(early.shared[0].provenance.id,'one');
+ assert.equal(early.shared[0].provenance.evidenceKind,'published-voice-note');
+ assert.match(read(photoOnly,published).shared.find(row=>row.source==='couple').text,/画册的原文/);
+ assert.doesNotMatch(JSON.stringify(early),/稍后留言|无时间留言|非角色留言|private-payload|private-image-payload|画册的新配文/);
+ const late=read(updated,edited);
+ const caption=late.shared.find(row=>row.source==='couple');
+ assert.match(caption.text,/画册的新配文/);
+ assert.equal(caption.provenance.occurredAt,published);
+ assert.equal(caption.provenance.recordedAt,edited);
+ assert.equal(read(updated,edited,false).shared.length,0);
+ assert.equal(read({...updated,voiceNotes:[]},edited).shared.some(row=>row.source==='voice-note'),false);
+ const snapshot=experienceTimelineSnapshot({},[],{scope,cutoff:Date.parse(published),sharedRecords:early.shared});
+ const {text}=timelineContextWindow(snapshot,'语音说的蓝鲸画册',{openingAfter:Date.parse(opened)});
+ assert.match(text,/此前语音留言.*蓝鲸画册/s);
+ assert.doesNotMatch(text,/若原话题已结束/);
+ const room=JSON.parse(roleContext(updated));
+ assert.equal(room.recentVoiceNotes.length,2);
+ assert.doesNotMatch(JSON.stringify(room.recentDaily),/把蓝鲸画册放在门口/);
+});
 
 test('group recall keeps dated messages from the active mask and actual members',()=>{
  const time='2026-12-31T10:00:00Z',cutoff=Date.parse(time);

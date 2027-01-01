@@ -125,3 +125,9 @@ Project published posts from the active mask's saved feed, with a distinct sourc
 Use saved group transcripts for members of that group under the same mask. Keep original speaker attribution, the group source, and the message time. The first-person participant in a projection depends on the active role. Filter out future rows, nonmember authors, and hidden, silent or truncated rows. Quote group speech as reported evidence rather than verified facts or proof of reading. A group message is eligible for relevant recall without becoming an automatic shared-activity opener.
 
 New messages have stable IDs; older append-only transcripts are read by group and message position without rewriting storage. Pending writes expose only the previously saved transcript, and failure rolls back the unsaved message. This adapter uses the existing group generation calls and adds no additional model request.
+
+## V989 · N3 2.0 stage 3.1, couple voicemail and photo captions
+
+The active couple space exposes saved role voicemail through the shared experience source, using the original text and note ID. It is recorded speech available for relevant recall, with no listening assumption, automatic topic opener, or extra model call. Room context keeps its existing recent voicemail field and avoids listing those notes again as daily posts.
+
+Daily photo posts preserve publication time and the current caption version time. Historical recall excludes a revised caption before it became available. Adding the photo itself does not hide a caption already recorded. Existing posts without a separate caption timestamp use their saved update time for recall, without inventing or overwriting prior caption versions.
