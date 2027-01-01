@@ -9,7 +9,7 @@ import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
 import {buildPersonaIndex,personaApplicability,personaSituationEvidence} from './cognitive-persona-index.mjs?v=7';
 import {CognitiveCore} from './cognitive-core.mjs?v=205';
-import {experienceLabel} from './phone-offline.mjs?v=73';
+import {experienceLabel} from './phone-offline.mjs?v=74';
 import {eventExperienceSource,experienceSourceKey} from './cognitive-experience-source.mjs?v=2';
 import {developmentLabels,developmentStages,developmentNeedsReview,developmentVerificationSummary} from './cognitive-self-development.mjs?v=4';
 

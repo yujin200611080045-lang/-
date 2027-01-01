@@ -3,6 +3,34 @@ import assert from 'node:assert/strict';
 import {EventStore} from '../be-preview/cognitive-core.mjs';
 import {appExperienceView,callExperienceRows,experienceTimelineSnapshot,timelineContextWindow} from '../be-preview/phone-offline.mjs';
 
+test('group recall keeps dated messages from the active mask and actual members',()=>{
+ const time='2026-12-31T10:00:00Z',cutoff=Date.parse(time);
+ const group={id:'reading',mid:'m',name:'读书会',members:['r','friend'],messages:[
+  {role:'user',time,content:'蓝鲸这本书借到了'},
+  {role:'assistant',cid:'r',time,content:'我周五带蓝鲸来'},
+  {id:'named',role:'assistant',cid:'friend',time,content:'蓝鲸书封面很漂亮'},
+  {id:'named',role:'assistant',cid:'friend',time,content:'重复的内容'},
+  {role:'assistant',cid:'stranger',time,content:'外人内容'},
+  {role:'assistant',cid:'r',time,content:'隐藏的内容',chatHidden:true},
+  {role:'assistant',cid:'r',time:'2026-12-31T11:00:00Z',content:'以后才有的消息'},
+ ]};
+ const scope={roleId:'r',maskId:'m',branchId:'branch'};
+ const view=appExperienceView({...scope,cutoff,historical:true,groupSpeakerName:()=> '小周',groupChats:[group,{...group,id:'outside',members:['friend']},{...group,id:'different-mask',mid:'different'}]});
+ assert.equal(view.shared.length,3);
+ assert.equal(new Set(view.shared.map(row=>row.provenance.id)).size,3);
+ assert.equal(view.memory.every(row=>row.kind==='reported'),true);
+ assert.doesNotMatch(JSON.stringify(view.shared),/外人|隐藏|以后才有|重复的内容|outside|different-mask/);
+ assert.deepEqual(view.shared.map(row=>row.text),[
+  '群聊「读书会」中，对方说：蓝鲸这本书借到了',
+  '群聊「读书会」中，我说：我周五带蓝鲸来',
+  '群聊「读书会」中，小周说：蓝鲸书封面很漂亮',
+ ]);
+ const snapshot=experienceTimelineSnapshot({},[],{scope,cutoff,sharedRecords:view.shared});
+ const {text}=timelineContextWindow(snapshot,'你们在读书会说的蓝鲸',{openingAfter:cutoff-60000});
+ assert.match(text,/此前群聊/);
+ assert.doesNotMatch(text,/若原话题已结束/);
+});
+
 const ended='2026-12-31T10:00:00Z';
 const summarized='2026-12-31T10:30:00Z';
 const between=Date.parse('2026-12-31T10:15:00Z');

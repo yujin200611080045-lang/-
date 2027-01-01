@@ -86,8 +86,8 @@ function recordedTime(row,cutoff){
  return '原记录于 '+row.time+'（非剧情时间）';
 }
 // Materialize a scoped view of existing app records. Never persist copies in chat history.
-const appNames={call:'语音通话',couple:'情侣空间分享',meal:'餐桌分享',pet:'宠物照料',film:'共同片单',plant:'共同盆栽',kitchen:'共同厨房',game:'五子棋',creative:'造物',homestead:'家园',commission:'已揭晓委托',moment:'角色朋友圈','mask-moment':'对方朋友圈','anonymous-qa':'公开匿名问答'};
-const appEvidenceKinds={call:'recorded-conversation',moment:'published-post','mask-moment':'published-post','anonymous-qa':'published-answer'};
+const appNames={call:'语音通话',group:'群聊',couple:'情侣空间分享',meal:'餐桌分享',pet:'宠物照料',film:'共同片单',plant:'共同盆栽',kitchen:'共同厨房',game:'五子棋',creative:'造物',homestead:'家园',commission:'已揭晓委托',moment:'角色朋友圈','mask-moment':'对方朋友圈','anonymous-qa':'公开匿名问答'};
+const appEvidenceKinds={call:'recorded-conversation',group:'recorded-conversation',moment:'published-post','mask-moment':'published-post','anonymous-qa':'published-answer'};
 export function experienceLabel(source){return Object.hasOwn(appNames,source)?appNames[source]:''}
 function sharedKind(id){
  if(id.startsWith('couple-meal:'))return 'meal';
@@ -184,7 +184,33 @@ function publishedQuestionRows(questions,owner,cutoff){
  }
  return rows;
 }
-export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=false,active=false,space=[],games=[],works=[],commissions=[],home=[],calls=[],roleMoments=[],maskMoments=[],roleQuestions=[],maskQuestions=[],branchId,query=''}={}){
+function groupChatRows(groups,{roleId,maskId},cutoff,speakerName){
+ const rows=[];
+ for(const group of groups){
+  if(group?.mid!==maskId||typeof group.id!=='string'||!group.id||!Array.isArray(group.members)||!group.members.includes(roleId))continue;
+  const members=new Set(group.members);
+  const name=typeof group.name==='string'&&group.name.trim()?group.name.trim().slice(0,80):'群聊';
+  const names=new Map();
+  for(const [index,message] of (Array.isArray(group.messages)?group.messages:[]).entries()){
+   if(!message||message.chatHidden||message.action==='silent'||message.truncated||typeof message.content!=='string'||!message.content.trim()||!(Date.parse(message.time)<=cutoff))continue;
+   let speaker;
+   if(message.role==='user')speaker='对方';
+   else if(message.role==='assistant'&&members.has(message.cid)){
+    if(!names.has(message.cid))names.set(message.cid,message.cid===roleId?'我':speakerName(message.cid)||'群成员');
+    speaker=names.get(message.cid);
+   }else continue;
+   // Older group messages have no IDs. The transcript is append-only.
+   const sourceId=JSON.stringify([group.id,typeof message.id==='string'&&message.id?message.id:index]);
+   rows.push({
+    id:'group:'+sourceId,time:message.time,kind:'reported',
+    text:'群聊「'+name+'」中，'+speaker+'说：'+memoryExcerpt(message.content.trim(),680),
+    basis:'群聊原话，仅证明发言已发送，不证明成员均已读或发言内容属实。',
+   });
+  }
+ }
+ return rows;
+}
+export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=false,active=false,space=[],games=[],works=[],commissions=[],home=[],calls=[],groupChats=[],groupSpeakerName=()=>'',roleMoments=[],maskMoments=[],roleQuestions=[],maskQuestions=[],branchId,query=''}={}){
  const memory=[],shared=[],seen=new Set();
  if(!roleId||!maskId)return {memory,shared};
  const end=Math.min(cutoff,Date.now());
@@ -222,6 +248,7 @@ export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=fals
   else if(r?.id?.startsWith('creative-draft:'))add(r,'');
  }
  for(const r of callExperienceRows(calls,roleId,maskId,end,{historical,query}))add(r,'call',r.text,r.id.slice(5));
+ for(const r of groupChatRows(groupChats,scope,end,groupSpeakerName))add(r,'group',r.text,r.id.slice('group:'.length));
  for(const r of roleMomentRows(roleMoments,end))add(r,'moment',r.text,r.id.slice('role-moment:'.length));
  for(const r of maskMomentRows(maskMoments,end))add(r,'mask-moment',r.text,r.id.slice('mask-moment:'.length));
  for(const [questions,owner] of [[roleQuestions,'role'],[maskQuestions,'mask']]){
@@ -276,7 +303,7 @@ function freshSharedApp(snapshot,after){
  for(const row of snapshot.apps??[]){
   const t=experienceStamp(row);
   if(!(t>start&&t<=end)||!row.knownText?.trim()||!experienceLabel(row.source))continue;
-  if(['commission','moment','mask-moment','anonymous-qa'].includes(row.source)||row.source==='creative'&&!row.id.startsWith('creative-feedback:')||row.knownText==='双方在情侣空间领养了宠物。')continue;
+  if(['commission','group','moment','mask-moment','anonymous-qa'].includes(row.source)||row.source==='creative'&&!row.id.startsWith('creative-feedback:')||row.knownText==='双方在情侣空间领养了宠物。')continue;
   if(!best||t>experienceStamp(best))best=row;
  }
  return best;

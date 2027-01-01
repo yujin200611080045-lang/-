@@ -1203,7 +1203,17 @@ function bePaintGroup(g,older=false){const page=shell.querySelector('.beGroupPag
  if(start&&!more){more=document.createElement('button');more.type='button';more.dataset.groupOlder='';more.textContent='查看更早消息';more.style.cssText='display:block;margin:8px auto;padding:10px 16px;background:transparent;color:inherit;font-size:13px';more.onclick=()=>bePaintGroup(g,true);messages.insertBefore(more,el)}
  if(!start)more?.remove();
  let last=0;const partsMarkup=g.messages.slice(start).map(x=>{const self=x.role==='user',c=self?mask():db.cards.find(c=>c.id===x.cid),dt=new Date(x.time),ms=dt.getTime(),stamp=Number.isFinite(ms)&&(!last||ms-last>1800000);if(Number.isFinite(ms))last=ms;const parts=self?[x.content]:splitBubbles(x.content);return (stamp?beStampMarkup(chatDayLabel(x.time)+' '+dt.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})): '')+'<div class="chatcluster '+(self?'self':'other')+'">'+(c?avatarMarkup(c,'avatar'):'')+'<div class="chatstack">'+(!self?'<small class="beGroupSpeaker">'+esc(c?.name||'成员')+'</small>':'')+parts.map(v=>'<div class="bubble"><span class="chatBubbleInk">'+esc(v)+'</span></div>').join('')+'</div></div>'});const changed=window.__bePatchChatRows(el,partsMarkup);window.__beChatImageSources.prune();if(changed)messages.scrollTop=older?oldTop+messages.scrollHeight-oldHeight:messages.scrollHeight;page.querySelector('[type=submit]').disabled=beGroupBusy.has(g.id);const status=page.querySelector('[data-status]'),label=beGroupErrors.get(g.id)||(beGroupBusy.has(g.id)?'正在输入…':'');if(status.textContent!==label)status.textContent=label;if(changed)activeChatContrast?.refresh()}
-async function beSendGroup(e,id){const g=beGroupData().find(x=>x.id===id),m=mask();if(!g)return;e.preventDefault();if(beGroupBusy.has(id))return;const taskBusy=experimentBusy();if(taskBusy)return alert('请等待：'+taskBusy);const input=e.currentTarget.elements.message,value=input.value.trim();if(!value)return;beGroupBusy.add(id);beGroupErrors.delete(id);input.value='';const p={...preset()},number=experimentNumber();g.messages.push({role:'user',content:value,time:new Date().toISOString()});bePaintGroup(g);try{await save();for(const cid of g.members){const c=db.cards.find(x=>x.id===cid);if(!c)continue;const raw=await request(p,[{role:'system',content:chatPersonaContext(c,m)+'\n你正在群聊「'+g.name+'」中，以自己身份发言。只根据群聊记录回复，不泄露私人聊天。可以选择不发言，输出 [SILENT]。只输出自己的发言。每个完整句子单独一行。'},{role:'user',content:JSON.stringify(g.messages.slice(-40).map(x=>({speaker:x.role==='user'?'用户':db.cards.find(c=>c.id===x.cid)?.name||'成员',content:x.content})))}],'chat',number,null,{promptRoute:'chat.group'});if(raw.trim()&&raw.trim()!=='[SILENT]'){g.messages.push({role:'assistant',cid,content:raw.trim(),time:new Date().toISOString()});await save();bePaintGroup(g)}}}catch(e){beGroupErrors.set(id,'回复失败：'+e.message)}finally{beGroupBusy.delete(id);bePaintGroup(g);beContactRefresh()}}
+const bePendingGroupWrites=new WeakMap();
+function beSavedGroupMessages(group){return bePendingGroupWrites.get(group)??group.messages}
+async function beSaveGroupMessage(group,message){
+ const previous=group.messages;
+ bePendingGroupWrites.set(group,previous);
+ group.messages=[...previous,{...message,id:uid()}];
+ try{await save()}
+ catch(error){group.messages=previous;throw error}
+ finally{bePendingGroupWrites.delete(group)}
+}
+async function beSendGroup(e,id){const g=beGroupData().find(x=>x.id===id),m=mask();if(!g)return;e.preventDefault();if(beGroupBusy.has(id))return;const taskBusy=experimentBusy();if(taskBusy)return alert('请等待：'+taskBusy);const input=e.currentTarget.elements.message,value=input.value.trim();if(!value)return;beGroupBusy.add(id);beGroupErrors.delete(id);input.value='';const p={...preset()},number=experimentNumber();try{const writing=beSaveGroupMessage(g,{role:'user',content:value,time:new Date().toISOString()});bePaintGroup(g);await writing;for(const cid of g.members){const c=db.cards.find(x=>x.id===cid);if(!c)continue;const raw=await request(p,[{role:'system',content:chatPersonaContext(c,m)+'\n你正在群聊「'+g.name+'」中，以自己身份发言。只根据群聊记录回复，不泄露私人聊天。可以选择不发言，输出 [SILENT]。只输出自己的发言。每个完整句子单独一行。'},{role:'user',content:JSON.stringify(g.messages.slice(-40).map(x=>({speaker:x.role==='user'?'用户':db.cards.find(c=>c.id===x.cid)?.name||'成员',content:x.content})))}],'chat',number,null,{promptRoute:'chat.group'});if(raw.trim()&&raw.trim()!=='[SILENT]'){await beSaveGroupMessage(g,{role:'assistant',cid,content:raw.trim(),time:new Date().toISOString()});bePaintGroup(g)}}}catch(e){beGroupErrors.set(id,'回复失败：'+e.message)}finally{beGroupBusy.delete(id);bePaintGroup(g);beContactRefresh()}}
 function socialRows(){const query=socialQuery.toLowerCase(),list=socialContacts().filter(x=>x.c.name.toLowerCase().includes(query));if(socialTab==='contacts')return beContactRows(list);if(socialTab==='messages')return beGroupData().filter(g=>g.messages.length&&g.name.toLowerCase().includes(query)).map(beGroupRow).join('')+list.filter(x=>x.last).sort((a,b)=>String(b.last.time||'').localeCompare(String(a.last.time||''))).map(socialRow).join('')||(query?'<div class="socialempty">没有匹配的消息</div>':'<div class="socialempty">暂无消息<br><button onclick="socialChoose(\'contacts\')">去联系人聊天</button></div>');return list.sort((a,b)=>a.c.name.localeCompare(b.c.name,'zh-CN')).map(socialRow).join('')+'<p class="socialcount">'+list.length+' 位联系人</p>'}
 
 let beRoleScope=null;
@@ -1450,7 +1460,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.987',
+      '导航栏位置检测 · V0.10.1.988',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -5005,6 +5015,8 @@ function beAppExperienceView(c,m,cutoff=Infinity,historical=false,brief=false,qu
  const at=Math.min(cutoff,Date.now()),home=db.cognitiveHub?.lifeProfiles?.[c.id]?.sharedExperiences;
  return api.appExperienceView({roleId:c.id,maskId:m.id,branchId:pair(c,m),cutoff:at,historical,active,query,
   calls:window.__beHistoryIndex?.all?.(db.history,c.id,m.id)??[],
+  groupChats:(db.groupChats??[]).filter(g=>g.mid===m.id&&g.members?.includes(c.id)).map(g=>({...g,messages:beSavedGroupMessages(g)})),
+  groupSpeakerName:id=>db.cards?.find(other=>other.id===id)?.name,
   roleMoments:beRoleProfileMoments(c,m),maskMoments:Array.isArray(m.moments)?m.moments:[],
   roleQuestions:beRoleProfileQuestions(c,m),maskQuestions:beAnonymousRows(m),
   space:active?[...(window.__beCoupleMeals?.mealMemoryMaterials(space.mealBook)??[]),...(window.__beCoupleSpace?.memoryMaterials(space)??[])]:[],
@@ -5834,7 +5846,7 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null,expand=false
   const basePrompt=beOfflineBuildPrompt(c,m,thread,{reroll,wordingState,lengthReference:expected,chapterId:expected?.id,chapterTime:expected?.time,captureCognition:v=>{cognitiveContext=v},captureQualityEvidence:v=>{qualityEvidence=v}}),commitCognition=!!cognitiveContext;
   const modelPreset=beCognitivePreset(c),writingPreset=api.resolveOfflinePreset(db.offlinePresets,thread.presetId);
   const prompt=expand?api.offlineExpansionPrompt(basePrompt,expected,thread.range):basePrompt;
-  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.987',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
+  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.988',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
   beOfflineRememberPrompt(key,prompt,traceLabel);
   const metrics={},raw=await request(modelPreset,prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,effort:beThinkingSettings('offline',c).effort,silent:true,offlineOutputLimit:thread.outputLimit,offlineMaxWords:thread.range.max,taskScope:'offline-longform:'+key});
   const result=api.offlineLocalResult(raw,thread.range,metrics.finishReason,{commitCognition});
@@ -7804,7 +7816,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.987'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.988'});
 }
 function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}

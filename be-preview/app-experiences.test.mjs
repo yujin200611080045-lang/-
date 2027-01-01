@@ -23,12 +23,14 @@ test('shared timeline has visible, dated, deduplicated app events only',()=>{
  assert.equal(api.appExperienceView({...data,active:false}).memory.filter(r=>r.id.startsWith('couple')).length,0);
  for(const diff of [{maskId:'z'},{roleId:'z'}])assert.equal(api.appExperienceView({...scope,...diff,home:[home]}).shared.length,0);
 });
-test('scoped read reflects deleted games, other roles and disabled spaces',()=>{
+test('scoped read reflects source changes and only saved group messages',async()=>{
  const pick=(a,b)=>legacy.slice(legacy.indexOf('function '+a+'('),legacy.indexOf('\n}',legacy.indexOf('function '+a+'('))+2);
  const game=legacy.split('\n').find(l=>l.startsWith('function beGomokuMemory('));
  const profile=legacy.split('\n').filter(l=>/^function (?:beRoleProfile(?:Data|Moments|Questions)|beAnonymousRows)\(/.test(l)).join('\n');
  const db={coupleSpaces:{ab:{status:'active',mealBook:[row('couple-meal:x')]}},cognitiveHub:{lifeProfiles:{a:{sharedExperiences:[home]}}}};
- const read=new Function('window','db','pair','beCreativeMemory',[game,profile,pick('beAppExperienceView'),'return beAppExperienceView'].join('\n'))({__beOffline:api,__beCoupleMeals:{mealMemoryMaterials:b=>b}},db,(c,m)=>c.id+m.id,()=>[]);
+ const groupWrites=legacy.slice(legacy.indexOf('const bePendingGroupWrites='),legacy.indexOf('async function beSendGroup('));
+ const {read,write}=new Function('window','db','pair','beCreativeMemory','save','uid',[game,profile,groupWrites,pick('beAppExperienceView'),'return {read:beAppExperienceView,write:beSaveGroupMessage}'].join('\n'))({__beOffline:api,__beCoupleMeals:{mealMemoryMaterials:b=>b}},db,(c,m)=>c.id+m.id,()=>[],()=>saving,()=> 'new');
+ let saving;
  const c={id:'a'},m={id:'b',gomokuGames:[{id:1,cid:'a',time},{id:2,cid:'x',time}]};
  assert.equal(read(c,m).shared.length,3);m.gomokuGames=[];db.coupleSpaces.ab.status='closed';
  assert.deepEqual(read(c,m).shared.map(r=>r.source),['homestead']);assert.equal(read(c,{id:'x'}).shared.length,0);
@@ -64,4 +66,23 @@ test('scoped read reflects deleted games, other roles and disabled spaces',()=>{
  delete db.anonymousQA.b;
  db.roleProfiles.ab.questions=[];
  assert.equal(read(c,m).shared.some(r=>r.source==='anonymous-qa'),false);
+ const group={id:'group',mid:m.id,name:'读书会',members:[c.id,'npc'],messages:[{role:'assistant',cid:'npc',content:'公开在群内的书单',time}]};
+ db.cards=[{id:'npc',name:'小周'}];
+ db.groupChats=[group,{...group,id:'outside',members:['npc']},{...group,id:'other-mask',mid:'x'}];
+ const visibleGroup=()=>read(c,m).shared.filter(r=>r.source==='group');
+ assert.equal(visibleGroup().length,1);
+ assert.match(visibleGroup()[0].text,/小周说：公开在群内的书单/);
+ const pending=Promise.withResolvers();
+ saving=pending.promise;
+ const failed=write(group,{role:'user',content:'尚未保存的消息',time});
+ assert.equal(visibleGroup().length,1);
+ pending.reject(new Error('save failed'));
+ await assert.rejects(failed,/save failed/);
+ assert.equal(group.messages.length,1);
+ saving=Promise.resolve();
+ await write(group,{role:'user',content:'保存成功的消息',time});
+ assert.equal(group.messages[1].id,'new');
+ assert.match(visibleGroup()[1].text,/对方说：保存成功的消息/);
+ db.groupChats=[];
+ assert.equal(visibleGroup().length,0);
 });

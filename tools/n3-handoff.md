@@ -119,3 +119,9 @@ Use the saved role-profile questions and the active mask's anonymous page as the
 ## V987 · N3 2.0 stage 3.1, active mask Moments
 
 Project published posts from the active mask's saved feed, with a distinct source namespace from role Moments. Preserve publication and edit cutoffs and excerpt text only; image payloads and draft/private details are not included. A published statement is available for relevant recall, not evidence that the role has read it or that described events have occurred. It cannot become a shared-activity opener. Removing a post removes its projection; there is no additional model call, event write or schema migration. Continue the remaining 3.1 source inventory before closing this stage.
+
+## V988 · N3 2.0 stage 3.1, group conversations
+
+Use saved group transcripts for members of that group under the same mask. Keep original speaker attribution, the group source, and the message time. The first-person participant in a projection depends on the active role. Filter out future rows, nonmember authors, and hidden, silent or truncated rows. Quote group speech as reported evidence rather than verified facts or proof of reading. A group message is eligible for relevant recall without becoming an automatic shared-activity opener.
+
+New messages have stable IDs; older append-only transcripts are read by group and message position without rewriting storage. Pending writes expose only the previously saved transcript, and failure rolls back the unsaved message. This adapter uses the existing group generation calls and adds no additional model request.

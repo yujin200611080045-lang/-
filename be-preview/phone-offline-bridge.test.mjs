@@ -9,6 +9,7 @@ const source=[
  ['function beCreativeMemory(', 'function beCreativeChatGate('],
  ['function beRoleProfileData(', 'const beMomentDay='],
  ['function beAnonymousRows(', 'function beAnonymousPrompt('],
+ ['const bePendingGroupWrites=', 'async function beSendGroup('],
  ['let beOfflineSelection=', 'let beCognitiveSelection;']
 ].map(([from,to])=>{
  const start=html.indexOf(from),end=html.indexOf(to,start);
