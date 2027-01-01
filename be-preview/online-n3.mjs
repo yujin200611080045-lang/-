@@ -42,7 +42,9 @@ export function preset(entry,sticker){
  return entry.id==='compatibility'?compatibility:'';
 }
 export function cognition(ctx,q,{references,seedNetwork}={}){
- const lines=['Include cognition only for changes worth keeping. Playful premises stay in the exchange. Optional updates: relationship_feeling (your words), life_update.personalEvent (new experience), explicit_signals:[{kind,quote}] (stated preference, boundary, relationship or uncertainty), emotion_delta or motivation_delta:[{label,delta,reason}] (significant change to existing labels, |delta| <= 30).'];
+ const lines=['Include cognition only for changes worth keeping. Playful premises stay in the exchange. Optional updates: relationship_feeling (your words), life_update.personalEvent (new experience), explicit_signals:[{kind,quote}] (stated preference, boundary, relationship or uncertainty), motivation_delta:[{label,delta,reason}] (significant change to existing labels, |delta| <= 30).',
+  'When the character has a clear immediate emotion grounded in this exchange, record its onset or meaningful change in the same reply JSON under cognition.emotion_delta:[{label,delta,reason}]. Reuse a matching label. If no matching label exists, name the actual emotion and use a positive delta from zero for its first record. Use a nonzero integer delta from -30 to 30 and briefly state what in the exchange caused it. If there is no clear onset or meaningful change, omit emotion_delta. Keep this record separate from reply and innerVoice.'
+ ];
  if(ctx.unresolved?.length||/约|明天|后天|下周|等我|回来|改期|取消|答应|几点|到时|tomorrow|plan|later/i.test(q))
  lines.push('Pending: event_update:{closed:false,anticipation:{dueInMinutes,actor,quote}}. Actor: mask or role. Omit anticipation if time unknown. Use resolveEventId for resolved events. Due does not mean done.');
  if(/关系|喜欢|交往|表白|分手|恋|在一起|朋友|对象|伴侣|结婚|家人|复合|同意|愿意|love|date|together/i.test(q))
