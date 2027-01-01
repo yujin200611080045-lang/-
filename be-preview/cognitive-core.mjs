@@ -11,6 +11,7 @@ import {emptyLife,normalizeLifeUpdate,evolveLife,lifeContext,lifePrompt} from '.
 import {dimensionRegistry,normalizeDimensions,resolveDimension} from './cognitive-dimensions.mjs?v=1';
 import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
 import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
+import {buildPersonaIndex} from './cognitive-persona-index.mjs?v=1';
 import {sourceUnit,roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=12';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
 import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey,normalizeMemoryUses,verifyMemoryUses} from './cognitive-memory.mjs?v=18';
@@ -1349,25 +1350,22 @@ const sceneFamilies=[
 const sceneMatches=value=>sceneFamilies.filter(group=>group.some(term=>value.includes(term)));
 function personaFocus(persona,query,score){
  const groups=sceneMatches(query);
- const guarded=/示例|例句|假设|如果|假如|除非|一旦|以后|之后|阶段|热恋|婚后|恋爱|交往|好感|确认关系|告白后|表白后|暧昧|初识|未来|台词|前提|仅当|只有|触发|例如|再三|在一起后|恋人|示范|example|when\b|if\b/iu;
  const candidates=[];
- let restricted=false;
- for(const raw of String(persona??'').split(/\n/u)){
-  const line=raw.trim();
-  if(!line)continue;
-  if(/^(?:#{1,6}\s|【[^】]+】$|\[[^\]]+\]$)|[：:]$/u.test(line)){
-   restricted=guarded.test(line);
-   continue;
-  }
-  if(restricted||guarded.test(line)||line.length<6||line.length>140)continue;
+ for(const row of buildPersonaIndex({persona}).entries){
+  const line=row.text;
+  if(!['description','stable'].includes(row.kind)||line.length<6||line.length>140)continue;
   const lexical=score(line);
   const scene=groups.some(group=>group.some(word=>line.includes(word)));
   if(!lexical&&!scene)continue;
   const weight=lexical*3+Number(scene)*2+Number(/习惯|往往|更愿意|通常|在意|偏爱|总会|倾向|不擅长/u.test(line));
   candidates.push({line,weight});
  }
- const best=candidates.sort((a,b)=>b.weight-a.weight)[0];
- return best?sourceUnit(String(persona),best.line):'';
+ candidates.sort((a,b)=>b.weight-a.weight);
+ for(const candidate of candidates.slice(0,6)){
+  const exact=sourceUnit(persona,candidate.line);
+  if(exact)return exact;
+ }
+ return '';
 }
 export function associativeRecall(query,pending,attention){
  const q=String(query??'').replace(/^【引用消息】[\s\S]*?\n【回复】/u,'').trim().slice(-500);

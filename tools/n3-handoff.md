@@ -69,3 +69,6 @@ Restore the V971 cognition modules and data flow after V972 targeted the wrong f
 
 ## V974 · N3 2.0 stage 1 validation
 Apply current source validation to hub views and editing, replay and reflection. Validate world-book title and exact content on new dedicated-book sources, retain legacy matching by source type and content. Reject completed reflection when settings changed while it was in flight. Preserve full bounded initialization statements under context compression and reject excerpts under nested or adjacent conditions. Historical records stay intact. 62 deterministic tests. Stage 2 still owns structured links between persona traits and their conditions.
+
+## V975 · N3 2.0 stage 2, original persona index
+Add a searchable source index under Cognitive Hub → Self. Index the role card, independent language examples and permanent enabled role books. Keep original offsets, line numbers, nested headings and explicit conditions. Categories follow the wording and organization of each card. Contradictions remain in the source. The existing turn recall picks only standalone, eligible quotes; no new model call or enduring record is generated. 65 deterministic tests. Next stage-2 work is evidence-based applicability and distinguishing original descriptions from learned or current state in the runtime data model.
