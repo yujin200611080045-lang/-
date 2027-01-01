@@ -271,7 +271,7 @@ test('topic changes preserve identical instructions and unmodified chat history'
  const rows=build('我只能回答是、不是、无关');
  assert.equal(rows[1].content,build('今天去吃汤面了')[1].content);
  assert.equal(rows[1].content,build('海龟汤')[1].content);
- assert.match(rows[1].content,/Honor current agreements/);
+ assert.match(rows[1].content,/Say what the character wants/);
  assert.equal(rows[2].content,'我只能回答是、不是、无关');
  assert.equal(rows.at(-1).content,'枪是真枪吗');
  assert.doesNotMatch(build('今天去吃汤面了')[1].content,/海龟汤/);
@@ -355,7 +355,7 @@ test('ordinary synthetic requests preserve order and gate N3 clock, stickers and
   assert.equal(text.includes('[Contact interval]'),options.clock!==false);
   assert.equal(text.includes(n3.stickerGuide),!!options.sticker);
   assert.equal(text.includes('webSearchQuery'),!!options.search);
-  assert.equal(text.includes('Style references illustrate'),!!options.traits&&options.language==='');
+  assert.equal(text.includes('Style references illustrate'),false);
   assert.doesNotMatch(text,/消息间隔不是等待时长|【真实附件协议】|【联网限制】/);
  }
 });
@@ -497,12 +497,10 @@ test('N3 final request gives author examples precedence across card, supplement 
   const [system]=await sampleRequest({traits:true,language:'',...source});
   assert.equal(system.content.split(quote).length,2);
   assert.doesNotMatch(system.content,/Style reference|蟹黄汤包/);
-  assert.match(system.content,/Where affection is established/);
-  assert.match(system.content,/In areas of established vulnerability/);
+  assert.doesNotMatch(system.content,/Where affection is established|In areas of established vulnerability/);
  }
  const [thin]=await sampleRequest({traits:true,language:'',cardExtra:'\n喜欢看书。'.repeat(250)});
- assert.match(thin.content,/Style reference/);
- assert.match(thin.content,/蟹黄汤包/);
+ assert.doesNotMatch(thin.content,/Style reference|蟹黄汤包/);
 });
 
 test('N3 sends resolved author language without changing the source example',async()=>{
@@ -512,8 +510,8 @@ test('N3 sends resolved author language without changing the source example',asy
 });
 test('N3 turn guidance ships once and permits choices for real decisions',async()=>{
  const rows=await sampleRequest({});
- assert.equal(rows[0].content.split('End a casual turn when the thought is complete.').length,2);
- assert.match(rows[0].content,/Offer a choice only when a real decision or clarification calls for it/);
+ assert.equal(rows[0].content.split('Stop when you’ve said what you wanted to say.').length,2);
+ assert.match(rows[0].content,/If the user is checking whether something is true/);
 });
 
 test('worldbook depth is applied to retained wire messages after bubble grouping and counts toward the cap',async()=>{
@@ -538,7 +536,7 @@ test('worldbook depth is applied to retained wire messages after bubble grouping
 test('an author example is located in the original request without replaying its wording',async()=>{
  const original='## 对话示例\n用户：刚到家了吗\n林乔：门口等着呢';
  const rows=await sampleRequest({language:original});
- assert.match(rows[0].content,/Author dialogue reference: original language supplement, line 2/);
+ assert.doesNotMatch(rows[0].content,/Author dialogue reference/);
  assert.equal(rows[0].content.split('门口等着呢').length,2);
  const sources=[{label:'card',text:'## 错误示范\n用户：刚到家了吗\n角色：机器回答'}];
  assert.equal(n3.authorExampleCue(sources,'我刚到家','林乔'),'');
@@ -569,26 +567,12 @@ test('P5-03 preserve scoped originals without spotlighting the wrong relationshi
   assert.doesNotMatch(rows[0].content,/Author dialogue reference/);
  }
 });
-test('P5 voice and turn guidance reach the ordinary request once without prescribed length',async()=>{
- const [system]=await sampleRequest({});
- for(const cue of ['Trust them to follow what you both know','Ask out of genuine interest or need','Past replies give context, not a script','Break lines where you would tap send','What matters to you here?'])
-  assert.equal(system.content.split(cue).length,2,cue);
- assert.doesNotMatch(system.content,/What caught your attention|Answer what caught|【情绪浓度强化】/);
-});
-
-test('P5 Chinese ellipsis is optional, preserves authored register and keeps ambiguous actors explicit',async()=>{
- for(const language of ['说话一贯正式，使用完整句和句号。','刚到。','Speak English in full sentences.','']){
-  const rows=await sampleRequest({language});
-  const system=rows.filter(r=>r.role==='system').map(r=>r.content).join('\n');
-  if(language)assert.ok(system.includes(language));
-  for(const cue of ['Trust them to follow what you both know','In Chinese, if it fits your voice','omit a clear subject or object','answer with a fragment, or add a detail afterward','Name who did what when unclear'])
-   assert.equal(system.split(cue).length,2,cue);
-  assert.doesNotMatch(system,/Leave shared details implicit|always omit|never use punctuation/i);
- }
-});
-test('P5 first-turn wording covers mechanical denial, intentional disclosure and private endings',async()=>{
- const [system]=await sampleRequest({});
- for(const cue of ['Never mechanically repeat or negate their wording','Share a feeling only when you want them to know it','Never append advice to yourself'])
-  assert.equal(system.content.split(cue).length,2);
- assert.doesNotMatch(system.content,/A word, an echo/);
+test('new N3 language blocks appear once and legacy blocks are absent',async()=>{
+ const rows=await sampleRequest({language:'角色只用完整句。',traits:true});
+ const text=rows[0].content;
+ for(const cue of ['Follow the author’s speech settings','Mention a detail only when','do not repeat any word','Say what the character wants to say now'])
+  assert.equal(text.split(cue).length,2,cue);
+ assert.ok(text.indexOf('Follow the author’s speech settings')<text.indexOf('【完整角色人设】'));
+ assert.match(text,/角色只用完整句/);
+ assert.doesNotMatch(text,/Trust them to follow|Author dialogue reference|Style reference|Avoid these exact phrases|Never append advice to yourself/);
 });

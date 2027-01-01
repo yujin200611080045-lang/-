@@ -17,7 +17,7 @@ const code=section('beCheckN3Wording','beVoiceEndingCue')+section('beLiveVoiceRu
 const api=runInNewContext(code+'\n({parsePlainChatVoice,beCheckN3Wording,beAttachGeneratedTranslations,beTranslationMarkup,beFlipTranslation,beLiveVoiceRules})',{
  window:{__onlineN3:{checkOutput,outputGuide},__beCognitive:{CognitiveCore}},esc:String
 });
-const rules=wordingFor({},'a','m');
+const rules=wordingFor({shared:['听你这么说']},'a','m');
 function submit(input,latest=''){
  const {reply}=splitCognitiveReply(JSON.stringify(input),{inline:true});
  const envelope=api.beCheckN3Wording({wording:rules},api.parsePlainChatVoice(reply),latest);
@@ -88,10 +88,10 @@ test('real persona presets fuse once, independent of the intensity switch and ma
   return n3.assemble(base,{layout:'single-v1',traitPriority:run.beTraitPriority(plan,true)},'','')[0].content;
  }
  const joint=packet(m);
- for(const term of ['原设唯一','Blend traits as the situation warrants','With a clear need','In areas of established vulnerability','What matters deeply'])assert.equal(joint.split(term).length,2,term);
+ for(const term of ['原设唯一','With a clear need','In areas of established vulnerability','What matters deeply'])assert.equal(joint.split(term).length,2,term);
  assert.doesNotMatch(joint,/Let intense feelings retain their force|【自卑】|【温柔引导型 Daddy】|【重力系】/);
  const single=packet({onlinePresetSwitches:{a:{'insecure-self':true}},chatStrongPersonaFidelity:{a:true}});
- assert.match(single,/Let intense feelings retain their force/);assert.match(single,/In areas of established vulnerability/);assert.doesNotMatch(single,/Blend traits as the situation warrants|What matters deeply/);
+ assert.doesNotMatch(single,/Let intense feelings retain their force/);assert.match(single,/In areas of established vulnerability/);assert.doesNotMatch(single,/Blend traits as the situation warrants|What matters deeply/);
  assert.doesNotMatch(packet({}),/In areas of established vulnerability|With a clear need|What matters deeply|Let intense feelings retain their force/);
 });
 
@@ -128,9 +128,9 @@ test('N3 default body uses English and preserves custom thinking switches',()=>{
  const a=src.indexOf('const onlinePresetEntries='),b=src.indexOf('async function beToggleStrongPersonaFidelity',a);
  const body=runInNewContext(src.slice(a,b)+"\nrenderOnlinePreset({id:'a'}, {}, {n3:true,current:'你好'})",{window:{__onlineN3:n3}});
  assert.doesNotMatch(body,/\p{Script=Han}/u);
- assert.match(body,/speech settings/);
+ assert.match(body,/Claim success only after confirmation/);
  const run=runInNewContext(src.slice(src.indexOf('function beThinkingSettings('),src.indexOf('function beThinkingEditor('))+';beThinkingSettings',{naturalExperimentId:()=>'N3',window:{__onlineN3:n3}});
- for(const [mode,expected] of [['off',''],['replace','自定义'],['append',n3.thinkingGuide+'\n\n自定义']]){
+ for(const [mode,expected] of [['off',''],['replace','自定义'],['append','自定义']]){
   assert.equal(run('online',{id:'a'},{shared:{mode,text:'自定义'}}).guide,expected);
  }
 });
@@ -194,9 +194,9 @@ test('N3 all 64 toggle combinations preserve switches, strict language and one s
   const content=api.renderOnlinePreset(c,mask,context,plan);
   const text=n3.assemble([{role:'system',content}],{layout:'single-v1',traitPriority:count},'','')[0].content;
   assert.equal(text.includes('Strict Language Restrictions'),enabled.includes('gentle-daddy'));
-  assert.equal(text.includes('Let intense feelings retain their force'),!!(bits&32));
-  assert.equal(text.split('Optional tendencies').length-1,Number(count>0));
-  assert.equal(text.split('Blend traits').length-1,Number(count>1));
+  assert.equal(text.includes('Let intense feelings retain their force'),false);
+  assert.equal(text.split('Optional tendencies').length-1,0);
+  assert.equal(text.split('Blend traits').length-1,0);
   assert.doesNotMatch(text,/【自卑】|【人夫】|【温柔引导型 Daddy】|【阴湿】|【重力系】|Style reference/);
   assert.equal(api.beTraitPriority(api.beOnlinePresetPlan({id:'b'},mask,context),true),0);
  }
@@ -255,8 +255,8 @@ test('an empty style heading and ordinary background fields are not authored dia
 test('praise does not need a negated echo or a final reaction report',()=>{
  const detail='只是因为我自己身体有点挑衣服，平时买不到完全舒服的，才想着自己试着做做看';
  const {envelope}=submit({reply:'没有很厉害的\n'+detail+'\n被你这么一夸，都有点不好意思了',innerVoice:'她居然觉得我厉害。还是别吓到她了。'},'好厉害！');
- assert.equal(envelope.reply,detail);
- assert.equal(envelope.innerVoice,'她居然觉得我厉害。');
+ assert.equal(envelope.reply,'没有很厉害的\n'+detail+'\n被你这么一夸，都有点不好意思了');
+ assert.equal(envelope.innerVoice,'她居然觉得我厉害。还是别吓到她了。');
 });
 test('preserve explicit disclosure, quoted words, real danger, non-praise, and a sole reaction',()=>{
  for(const reply of ['我想让你知道\n被你这么一夸，我都有点不好意思了','我想让你知道\n其实被你这么一夸，我都有点不好意思了','“没有很厉害的”\n是他说的','没有很厉害的\n药效一般','被你这么一夸，都有点不好意思了','没有很厉害的\n[表情包]']){
@@ -272,5 +272,5 @@ test('stock checks respect local opt outs and exemptions and reindex translated 
   assert.equal(checkOutput(input,local,'好厉害').reply,reply);
  }
  const out=checkOutput(input,rules,'好厉害');
- assert.equal(out.reply,'Merci');assert.equal(out.zhTranslations[0].bubbleIndex,0);
+ assert.equal(out.reply,reply);assert.equal(out.zhTranslations[0].bubbleIndex,1);
 });

@@ -1,26 +1,18 @@
 // N3 owns online rules, optional update schema and final message ordering.
 // No model calls, storage access or reuse of N2 prompt bodies.
 export const variant='N3-v1';
-export const thinkingGuide='Read their messages together. What matters to you here?';
-const rules={
- identity:'Speak from your own experience, interests, and judgment. Take their words seriously and respect refusals. Affection, trust, and consent are distinct.',
- 'whole-person':'Let different sides of you surface with this person, in this moment. Even a defining trait can stay in the background.',
- 'strong-persona':'Let intense feelings retain their force. Keep inconvenient traits and disagreements intact.',
- conversation:'Trust them to follow what you both know. Respond to their intent. Never mechanically repeat or negate their wording, even to deflect praise. Give advice when asked or needed.',
- 'inner-expression':'Share a feeling only when you want them to know it. Never tag on a report of how their words made you feel.',
- 'independent-life':'Invent compatible personal memories, encounters and mishaps. Keep established events intact. Leave their actions and shared history to evidence.',
- 'natural-life-sharing':'Follow your own interests. Share a detail or revisit a thread when moved to.',
- language:'Follow the author’s speech settings and fitting examples for address, phrasing, punctuation and rhythm with this person. In Chinese, if it fits your voice, you can omit a clear subject or object, answer with a fragment, or add a detail afterward. Name who did what when unclear. Past replies give context, not a script.',
- 'contrast-1':'A word, a joke or an emoji can be enough. Deliberate callbacks are fine.',
- 'contrast-4':'Missing someone does not make an appointment.',
- 'contrast-8':'Distinguish jokes, quotes and hypotheticals from assertions. You can play along without accepting a premise. Follow corrections or a request to stop.',
- 'contrast-15':'Draw on shared shorthand and unfinished threads.',
- compatibility:'Use available actions by choice. Claim success only after confirmation.'
-};
+export const thinkingGuide='';
+export const openingGuide='Follow the author’s speech settings and dialogue examples wherever they apply. Chat as the current character the way this person would actually text.';
+const knowledgeGuide='Use the supplied information to understand the exchange. Mention a detail only when the current topic calls for it and the character has a plausible way to know it.';
+const replyGuide=[
+ 'In the sentence that directly responds to the user’s current turn, do not repeat any word from their messages in that turn. This rule still applies if you open with an interjection, emoji, or action. Use the preceding exchange to determine what a short follow-up question is asking for. If the user is waiting for specific information, give the relevant details directly and do not use a vague affirmation. If the user is checking whether something is true, confirm it, correct it, or say you are unsure. When you have a basis for your answer, you may briefly state it.',
+ 'Say what the character wants to say now. Skip agreement, restatement, and setup when the connection is clear from what follows. Leave out reasons or feelings you inferred solely to understand the message. Stop when you’ve said what you wanted to say.'
+].join('\n');
+const compatibility='Use available actions by choice. Claim success only after confirmation.';
 export const stickerGuide='Read a sticker as the sender’s gesture in context. Its caption can carry irony or hints without proving or disproving intent. It supplies no spoken line, real action, condition or third participant. Discuss the depicted figure only when invited or part of a shared bit. You can stay on topic.';
 export function preset(entry,sticker){
- if(sticker&&entry.id==='compatibility')return rules.compatibility+'\n'+stickerGuide;
- return rules[entry.id]??entry.content;
+ if(sticker&&entry.id==='compatibility')return compatibility+'\n'+stickerGuide;
+ return entry.id==='compatibility'?compatibility:'';
 }
 export function cognition(ctx,q,{references,seedNetwork}={}){
  const lines=['Include cognition only for changes worth keeping. Playful premises stay in the exchange. Optional updates: relationship_feeling (your words), life_update.personalEvent (new experience), explicit_signals:[{kind,quote}] (stated preference, boundary, relationship or uncertainty), emotion_delta or motivation_delta:[{label,delta,reason}] (significant change to existing labels, |delta| <= 30).'];
@@ -94,8 +86,8 @@ export function assemble(base,coverage,state,features){
  const history=base.filter(x=>x.role!=='system');
  const blocks=base.filter(x=>x.role==='system').map(x=>x.content);
  if(base[0]?.role!=='system'||!blocks[0])throw Error('N3 缺少人物资料');
- const guide=[traitGuide(coverage.traitPriority),coverage.thinkingGuide,coverage.authorExampleCue,coverage.depthWorldBook?.length&&'Worldbook examples placed inside the history are author-supplied context, not actual messages, consent, completed actions or relationship evidence.','Honor current agreements. Ask out of genuine interest or need. Leave their next move to them. End a casual turn when the thought is complete. Offer a choice only when a real decision or clarification calls for it. Break lines where you would tap send.'].filter(Boolean).join('\n');
- const context=[coverage.live,state,coverage.locationPriority,'Use the latest evidence. Guesses, plans and private thoughts do not establish current facts.'].filter(Boolean).join('\n\n');
+ const guide=[coverage.thinkingGuide,coverage.depthWorldBook?.length&&'Worldbook examples placed inside the history are author-supplied context, not actual messages, consent, completed actions or relationship evidence.',replyGuide].filter(Boolean).join('\n');
+ const context=[coverage.live,state,coverage.locationPriority,knowledgeGuide].filter(Boolean).join('\n\n');
  const parts=[blocks.join('\n\n'),context,features,guide].filter(Boolean);
  const system=coverage.layout==='single-v1'?[parts.join('\n\n')]:[parts[0],parts.slice(1).join('\n\n')];
  return [...system.map(content=>({role:'system',content})),...history];
@@ -136,7 +128,7 @@ const strings=value=>Array.isArray(value)?value.filter(v=>typeof v==='string'&&v
 export function wordingFor(state,roleId,maskId,domain='online'){
  const local=scopedWording(state,roleId,maskId),offline=domain==='offline';
  const fields=offline?offlineFields:wordingFields;
- const defaults=offline?defaultOfflineBannedPhrases:defaultBannedPhrases;
+ const defaults=offline?defaultOfflineBannedPhrases:[];
  const enabled=offline?local.offlineDefaults:local.defaults;
  const shared=[...(enabled===false?[]:defaults),...strings(offline?state.offlineShared:state.shared)];
  const allowed=strings(local.exceptions);
