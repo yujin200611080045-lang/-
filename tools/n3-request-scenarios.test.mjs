@@ -68,3 +68,17 @@ test('multiline quoted history cannot trigger read timing or appointment recall'
  const explicit=request([],'【引用消息】那天见面。\n后来下雨。\n【回复】说好的城南书店见面还去吗？',{unresolved:plans});
  assert.match(explicit.at(-1).content,/未决事项的原话.*城南书店/);
 });
+
+test('a current follow-up can use a quote to identify one unresolved appointment',()=>{
+ const latest='【引用消息】周末去城南书店见面\n【回复】那还去吗？';
+ const rows=request([],latest,{unresolved:plans});
+ assert.match(rows.at(-1).content,/未决事项的原话.*城南书店/);
+ assert.doesNotMatch(rows.at(-1).content,/湖畔餐厅/);
+ const redirected=request([],'【引用消息】周末去城南书店见面\n【回复】湖畔餐厅还去吗？',{unresolved:plans});
+ assert.match(redirected.at(-1).content,/未决事项的原话.*湖畔餐厅/);
+ assert.doesNotMatch(redirected.at(-1).content,/城南书店/);
+ const ambiguous=request([],'那还去吗？',{unresolved:plans});
+ assert.doesNotMatch(ambiguous.at(-1).content,/未决事项的原话/);
+ const unrelated=request([],'【引用消息】这周末去海边\n【回复】那还去吗？',{unresolved:[plans[0]]});
+ assert.doesNotMatch(unrelated.at(-1).content,/未决事项的原话/);
+});

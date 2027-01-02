@@ -85,20 +85,23 @@ function nearbyCalendarFacts(date,day,spoken,space){
   return [{distance:Math.abs(index-1),text:'按角色所在时区，这批消息发送于 '+date+'，'+relations[index]+title+'。'}];
  }).sort((a,b)=>a.distance-b.distance).map(row=>row.text);
 }
-function pendingTimeFacts(spoken,unresolved){
+function pendingTimeFacts(spoken,unresolved,quotedText){
  if(!/约|说好|改期|几点|时间|安排|计划|来得及|迟到|还去|还见|还等|还做/u.test(spoken))return [];
  const pending=(Array.isArray(unresolved)?unresolved:[]).flatMap(row=>{
   const expected=row?.anticipation,quote=String(expected?.quote??'').trim().slice(0,180);
   if(!quote||!Number.isFinite(Date.parse(expected.dueAt))||!Number.isFinite(expected.minutesUntilExpected))return [];
   return [{expected,quote}];
  });
- const topical=pending.filter(({quote})=>(quote.toLowerCase().match(/[\p{Script=Han}]{4,}|[a-z]{5,}/gu)??[]).some(word=>{
-  if(/^[a-z]+$/u.test(word))return spoken.includes(word);
-  return Array.from({length:word.length-3},(_,i)=>word.slice(i,i+4)).some(part=>spoken.includes(part));
- }));
+ const matchesTopic=({quote},value)=>(quote.toLowerCase().match(/[\p{Script=Han}]{4,}|[a-z]{5,}/gu)??[]).some(word=>{
+  if(/^[a-z]+$/u.test(word))return value.includes(word);
+  return Array.from({length:word.length-3},(_,i)=>word.slice(i,i+4)).some(part=>value.includes(part));
+ });
+ const topical=pending.filter(row=>matchesTopic(row,spoken));
+ const quoted=quotedText?pending.filter(row=>matchesTopic(row,quotedText)):[];
  const close=pending.filter(({expected})=>Math.abs(expected.minutesUntilExpected)<=3*1440);
  const reference=/约好|约定|说好|改期|还去|还见|还等/u.test(spoken);
- const candidates=topical.length?topical:reference&&close.length===1?close:[];
+ const candidates=topical.length?topical:quotedText?quoted:reference&&close.length===1?close:[];
+ if(candidates.length!==1)return [];
  return candidates.slice(0,1).map(({expected,quote})=>'未决事项的原话：'+JSON.stringify(quote)+'。'+
   (expected.minutesUntilExpected>0?'距预计时间约 '+expected.minutesUntilExpected+' 分钟。':'预计时间已到，实际结果未确认。'));
 }
@@ -108,9 +111,11 @@ function timeFactsForTurn(clock,latest,calendar,unresolved){
  if(!date||firstDate!==date||!/^\d{4}-\d{2}-\d{2}$/u.test(date))return [];
  const day=Date.parse(date+'T00:00:00Z');
  if(!Number.isFinite(day)||new Date(day).toISOString().slice(0,10)!==date)return [];
- const spoken=String(latest??'').replace(/【引用消息】[\s\S]*?\n【回复】/gu,'').trim().toLowerCase();
+ const input=String(latest??'');
+ const quotes=[...input.matchAll(/【引用消息】([\s\S]*?)\n【回复】/gu)];
+ const spoken=input.replace(/【引用消息】[\s\S]*?\n【回复】/gu,'').trim().toLowerCase();
  if(!spoken)return [];
- return [...new Set([...pendingTimeFacts(spoken,unresolved),...nearbyCalendarFacts(date,day,spoken,calendar)])].slice(0,2);
+ return [...new Set([...pendingTimeFacts(spoken,unresolved,quotes.map(match=>match[1]).join('\n').toLowerCase()),...nearbyCalendarFacts(date,day,spoken,calendar)])].slice(0,2);
 }
 export function replyTailForTurn(clock,latest,{calendar,unresolved,readTiming,authorExampleCue}={}){
  const facts=timeFactsForTurn(clock,latest,calendar,unresolved);
