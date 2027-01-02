@@ -48,6 +48,19 @@ const replySelfCheck=`【输出前自检】
 输出前自检哪些话是无意义的状态解读，哪些话主谓宾过于完整导致句子过于书面化，哪些话冗杂无用还可以再压缩。能用一个字表达的就不要用两个字。
 输出前把本轮气泡连起来读。后一句如果只是换个说法重复前一句已经传达的意思或态度，就删掉。`;
 export const replyTail='【生成前提醒】\n接住对方刚说的话。用你平时给这个人发消息的口吻，说你此刻想说的。说到位就停。\n\n以下自检只针对正文 reply。最终只返回约定的输出字段。\n'+replySelfCheck;
+export function replyTailForTurn(clock,latest){
+ // Attribute the greeting to the input date, not to the time the model starts.
+ const firstDate=clock?.currentInputFirst?.roleLocal?.date;
+ const inputDate=clock?.currentInputLast?.roleLocal?.date??firstDate;
+ if(!inputDate||firstDate!==inputDate)return replyTail;
+ const match=/^\d{4}-(12-31|01-01|01-02)$/.exec(inputDate);
+ if(!match)return replyTail;
+ const spoken=String(latest??'').replace(/【引用消息】[^\n]*\n【回复】/gu,'');
+ const greeting=/^\s*(?:祝(?:你|您)?\s*)?(?:新年快乐|元旦快乐|happy new year)[\s!！。~～\p{Extended_Pictographic}\uFE0F]*$/iu;
+ if(!spoken.split('\n').some(line=>greeting.test(line)))return replyTail;
+ const relation={'12-31':'次日是公历元旦','01-01':'当天是公历元旦','01-02':'前一日是公历元旦'}[match[1]];
+ return '【本轮相关日期】按角色所在时区，这批消息发送于 '+inputDate+'，'+relation+'。\n\n'+replyTail;
+}
 const compatibility='Use available actions by choice. Claim success only after confirmation.';
 export const stickerGuide='Read a sticker as the sender’s gesture in context. Its caption can carry irony or hints without proving or disproving intent. It supplies no spoken line, real action, condition or third participant. Discuss the depicted figure only when invited or part of a shared bit. You can stay on topic.';
 export function preset(entry,sticker){

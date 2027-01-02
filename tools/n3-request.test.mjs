@@ -32,6 +32,22 @@ for(const layout of ['single-v1','layered-v1'])for(const roll of [true,false])te
  assert.match(system,/原设.*今日.*功能.*原引导相册.*原引导\n/s);
  assert.doesNotMatch(system,/变更/);
 });
+test('New Year greeting gets calendar facts in the final N3 block only when relevant',async()=>{
+ const f=fixture('single-v1','好',false);
+ const point={roleLocal:{date:'2027-01-02'}};
+ f.cog.replyCoverage.clock={currentInputFirst:point,currentInputLast:point,roleLocal:{date:'2027-01-03'}};
+ f.cog.messages.at(-1).content='新年快乐！';
+ f.cog.replyCoverage.userBubbles=[['前文'],['新年快乐！']];
+ await f.go({},undefined,[],'新年快乐！');
+ const rows=f.sent[0],tail=rows.at(-1);
+ assert.equal(tail.role,'system');
+ assert.match(tail.content,/2027-01-02.*前一日是公历元旦/);
+ assert.ok(tail.content.endsWith(n3.replyTail));
+ assert.ok(rows.slice(0,-1).every(row=>!row.content.includes('【本轮相关日期】')));
+ assert.equal(n3.replyTailForTurn(f.cog.replyCoverage.clock,'【引用消息】角色：新年快乐！\n【回复】🥺'),n3.replyTail);
+ assert.equal(n3.replyTailForTurn(null,'新年快乐'),n3.replyTail);
+ assert.equal(n3.replyTailForTurn(f.cog.replyCoverage.clock,'刚到家'),n3.replyTail);
+});
 for(const mode of ['假','截断','searchFail'])test(mode,async()=>{
  const f=fixture('single-v1',mode,false);await assert.rejects(f.go,/没有真实搜索记录|截断|联网失败/);assert.equal(f.sent.length,1);
 });
