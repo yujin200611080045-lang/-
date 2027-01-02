@@ -2112,7 +2112,12 @@ export const CognitiveCore={
   const todayNote=today.length?(n3?'[Earlier today] mask is the other person. role is you. Plans are not completed events. Follow later corrections and the latest messages.\n':'【今日经历节选】mask 是对方，role 是你。仅作回忆，计划不代表完成，按后续更正和最新消息理解。没有关联就略过，不必追问。\n')+JSON.stringify(today):'';
   const wireState=n2?replyState(ctx):ctx;
   if(n3&&coverage.clockContext)delete wireState.clock;
-  const stateBlock=[n2?prepared.focus:'',disclosure,todayNote,marker+JSON.stringify(wireState)].filter(Boolean).join('\n');
+  const readSeconds=n3?coverage.readTiming?.elapsedSeconds:undefined;
+  if(Number.isSafeInteger(readSeconds)&&readSeconds>=0){
+   wireState.contactObservation={previousMessageSeen:true,minutesFromReadToReply:Math.floor(readSeconds/60)};
+  }
+  const contactNote=wireState.contactObservation?'[Cognition only] contactObservation describes the completed read-to-reply interval. Consider it for appraisal or emotion changes only if this character had a reason to expect a response, or the timing matters given their established habits or an outstanding commitment. Timing alone gives no evidence of intent, mood or neglect. Do not quote this measurement in dialogue.':'';
+  const stateBlock=[n2?prepared.focus:'',disclosure,todayNote,contactNote,marker+JSON.stringify(wireState)].filter(Boolean).join('\n');
   let liveProtocol=native?'':prepared.instruction.slice(0,at);
   if(n2&&!n3){
    liveProtocol=[liveN2Schema,ctx.clock&&lifeTimeContinuityRule,ctx.intervalAffectTrace?.length&&'未联系时长不等于等待或情绪变化。',...contextNotes.filter(([present])=>present(ctx)).map(([,note])=>note)].filter(Boolean).join('\n')+'\n';
