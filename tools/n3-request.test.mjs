@@ -368,7 +368,7 @@ function phoneFixture(options={}){
 async function sampleRequest(options){
  const f=fixture('single-v1','好',false),{ctx,cog}=f;
  const {clock=true,sticker=false,traits=false,search=false}=options;
- const msg=sticker?'[表情包：吃饭]':traits?'早餐吃什么，做饭好吃吗':'我刚到家';
+ const msg=options.message??(sticker?'[表情包：吃饭]':traits?'早餐吃什么，做饭好吃吗':'我刚到家');
  const history=[{role:'user',content:'到家告诉你',time:past},{role:'assistant',content:'好',time:past},{role:'user',content:msg,time:target}];
  const persona='林乔在书店上班，和对方已相识两年。'+(options.cardExtra??''),c={id:'a',name:'林乔',timeEnabled:clock,prompt:persona},m={id:'m',onlinePresetSwitches:{a:traits?{'husband-like':true,'insecure-self':true}:{}}};
  const empty=()=>'',none=()=>[],scope=()=>cog.scope;
@@ -590,11 +590,15 @@ test('worldbook depth is applied to retained wire messages after bubble grouping
  assert.equal(f.sent.length,0);
 });
 
-test('an author example is located in the original request without replaying its wording',async()=>{
+test('only a matching author example is repeated between the focus guide and voice reminder',async()=>{
  const original='## 对话示例\n用户：刚到家了吗\n林乔：门口等着呢';
  const rows=await sampleRequest({language:original});
  assert.doesNotMatch(rows[0].content,/Author dialogue reference/);
  assert.equal(rows[0].content.split('门口等着呢').length,2);
+ assert.doesNotMatch(rows.at(-1).content,/本轮口吻参考/);
+ const matching=await sampleRequest({language:original,message:'刚到家了吗'});
+ const tail=matching.at(-1).content;
+ assert.match(tail,/本轮接话重点[\s\S]*本轮口吻参考[\s\S]*用户：刚到家了吗\n林乔：门口等着呢[\s\S]*生成前提醒[\s\S]*输出前自检/);
  const sources=[{label:'card',text:'## 错误示范\n用户：刚到家了吗\n角色：机器回答'}];
  assert.equal(n3.authorExampleCue(sources,'我刚到家','林乔'),'');
  assert.equal(n3.authorExampleCue([{label:'card',text:original}],'【引用消息】刚到家了吗\n【回复】嗯','林乔'),'');
@@ -619,9 +623,9 @@ test('P5-03 competing author examples never win by order or cross-source priorit
 test('P5-03 preserve scoped originals without spotlighting the wrong relationship',async()=>{
  const a='## 对话示例（恋人）\n用户：刚到家了吗\n林乔：想我啦',b='## 对话示例（同事）\n用户：刚到家了吗\n林乔：到了，谢谢';
  for(const language of [a+'\n'+b,b+'\n'+a,a,'## 恋人\n### 对话示例\n用户：刚到家了吗\n林乔：想我啦']){
-  const rows=await sampleRequest({language,cardExtra:'\n现在是同事。'});
+  const rows=await sampleRequest({language,message:'刚到家了吗',cardExtra:'\n现在是同事。'});
   assert.ok(rows[0].content.includes(language));
-  assert.doesNotMatch(rows[0].content,/Author dialogue reference/);
+  assert.doesNotMatch(rows.at(-1).content,/本轮口吻参考/);
  }
 });
 test('new N3 language blocks appear once and legacy blocks are absent',async()=>{
