@@ -51,7 +51,16 @@ for(const [key,patch] of Object.entries({
  missing:{reply:'OK'},mismatch:{reply:'OK',zhTranslations:[{source:'NO',text:'不'}]},
  duplicate:{reply:'Hi\nHi',zhTranslations:[{source:'Hi',text:'嗨'}]},unchanged:{reply:'今天 meeting',zhTranslations:[{source:'今天 meeting',text:'今天 meeting'}]},
  private:{innerVoice:'Oui'},unsaid:{unspokenWords:'No'},empty:{innerVoice:'Hi',innerVoiceZh:'…'}
-}))test('reject invalid translation '+key,()=>assert.throws(()=>submit({...base,...patch}),/译文/));
+}))}))test('preserve the original with invalid translation '+key,()=>{
+ const {message,envelope}=submit({...base,...patch});
+ assert.equal(envelope.reply,patch.reply??base.reply);
+ assert.equal(message.innerVoiceZh,'');
+ assert.equal(message.unspokenWordsZh,'');
+ assert.equal(message.zhTranslations.length,key==='duplicate'?1:0);
+});
+test('missing public reply remains a failed turn',()=>{
+ assert.throws(()=>checkOutput({innerVoice:'好吧'},rules,''),/缺少正文/);
+});
 test('remove duplicate unspoken and translation together, even beside a marker',()=>{
  for(const unspokenWords of ['好吧！','晚安。']){
   const {envelope}=submit({...base,reply:'晚安 [VOICE_CALL]',unspokenWords,unspokenWordsZh:'重复'});

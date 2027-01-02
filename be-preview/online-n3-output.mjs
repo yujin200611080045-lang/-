@@ -14,10 +14,10 @@ const placeholder=/^(?:null|undefined|\[?占位符?\]?|\{\{innerVoice\}\})$/i;
 function fail(field){
  throw Error(field+'，本轮未发送，请手动重试');
 }
-function translation(source,value,label){
+function translation(source,value){
  if(!foreign(source))return '';
  const text=typeof value==='string'?value.trim():'';
- if(!/\p{Script=Han}/u.test(text)||text===source.trim()||placeholder.test(text))fail(label+'缺少有效中文译文');
+ if(!/\p{Script=Han}/u.test(text)||text===source.trim()||placeholder.test(text))return '';
  return text;
 }
 
@@ -31,8 +31,8 @@ export function checkOutput(envelope,rules,latest,clean=x=>x){
  const checked=distinctUnspoken({...envelope,innerVoice:voice,reply:visible});
  validateWording(checked,rules,latest);
  const unsaid=checked.unspokenWords?.trim()||'';
- const innerVoiceZh=translation(voice,checked.innerVoiceZh,'心声');
- const unspokenWordsZh=translation(unsaid,checked.unspokenWordsZh,'未发送原话');
+ const innerVoiceZh=translation(voice,checked.innerVoiceZh);
+ const unspokenWordsZh=translation(unsaid,checked.unspokenWordsZh);
  const parts=visible.split(/\r\n?|\n/).map(s=>s.trim()).filter(Boolean);
  const pending=new Map();
  for(const row of Array.isArray(checked.zhTranslations)?checked.zhTranslations:[]){
@@ -44,8 +44,8 @@ export function checkOutput(envelope,rules,latest,clean=x=>x){
  const zhTranslations=[];
  for(const [index,source] of parts.entries()){
   if(!foreign(source)||/^\[表情包(?:[：:][^\n]*)?\]$/.test(source))continue;
-  const text=translation(source,pending.get(source)?.shift(),'第 '+(index+1)+' 个气泡');
-  zhTranslations.push({source,text,bubbleIndex:index});
+  const text=translation(source,pending.get(source)?.shift());
+  if(text)zhTranslations.push({source,text,bubbleIndex:index});
  }
  const out={...checked,reply:envelope.reply,zhTranslations};
  delete out.innerVoiceZh;delete out.unspokenWordsZh;

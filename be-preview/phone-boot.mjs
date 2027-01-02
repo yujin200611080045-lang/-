@@ -1,4 +1,4 @@
-import {checkOutput,outputGuide} from "./online-n3-output.mjs?v=35";
+import {checkOutput,outputGuide} from "./online-n3-output.mjs?v=36";
 import {fitRequest,protectedText} from "./online-n3-budget.mjs?v=4";
 import * as onlineN3 from './online-n3.mjs?v=42';
 import {createX} from './phone-x.mjs?v=4';
@@ -505,7 +505,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=1041',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=1042',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);
