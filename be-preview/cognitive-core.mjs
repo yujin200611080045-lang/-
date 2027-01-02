@@ -1695,7 +1695,8 @@ export function referenceChatHistory(ctx,messages){
    if(row.source==='offline'||row.silent||!row.replyId||!row[body])return row;
    const matches=t=>t.role===row[body]&&(!row[input]||t.user===row[input]);
    const i=turns.findIndex(matches);
-   if(i<0||i!==turns.findLastIndex(matches))return row;
+   // Earlier exchanges can be removed by the request budget after projection.
+   if(i<0||i!==turns.length-1||i!==turns.findLastIndex(matches))return row;
    const copy={...row,chatRef:'聊天历史倒数第'+(turns.length-i)+'条角色消息'+(row[input]?(turns[i].inputCount>1?'及其前面连续的用户消息':'及其上一条用户消息'):'')};
    delete copy[body];delete copy[input];
    return copy;
@@ -2106,7 +2107,8 @@ export const CognitiveCore={
   const notice=projection.stats.references.length?'上文 Ref 字段指向同一请求中已提供的资料，不是新增证据；按对应来源理解，不重复计分。\n':'';
   const n3=coverage?.baseVariant==='N3-v1',n2=n3||coverage?.baseVariant==='N2-cn-v1';
   const focused=n2?focusChatContext(projection.context,query,{filterOfflineDetails:n3}):projection.context;
-  const ctx=n2&&messages.length?referenceChatHistory(focused,messages):focused;
+  const depthChangesRoles=n3&&coverage.depthWorldBook?.some(row=>row.role!=='system');
+  const ctx=n2&&messages.length&&!depthChangesRoles?referenceChatHistory(focused,messages):focused;
   const disclosure=n2&&coverage?.sharingEnabled!==false?prepared.disclosure?.(messages,query):'';
   const today=n2?prepared.dayRecall?.(messages,query,ctx)??[]:[];
   const todayNote=today.length?(n3?'[Earlier today] mask is the other person. role is you. Plans are not completed events. Follow later corrections and the latest messages.\n':'【今日经历节选】mask 是对方，role 是你。仅作回忆，计划不代表完成，按后续更正和最新消息理解。没有关联就略过，不必追问。\n')+JSON.stringify(today):'';
