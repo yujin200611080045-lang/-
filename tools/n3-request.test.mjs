@@ -370,7 +370,7 @@ async function sampleRequest(options){
  const {clock=true,sticker=false,traits=false,search=false}=options;
  const msg=options.message??(sticker?'[表情包：吃饭]':traits?'早餐吃什么，做饭好吃吗':'我刚到家');
  const history=[{role:'user',content:'到家告诉你',time:past},{role:'assistant',content:'好',time:past},{role:'user',content:msg,time:target}];
- const persona='林乔在书店上班，和对方已相识两年。'+(options.cardExtra??''),c={id:'a',name:'林乔',timeEnabled:clock,prompt:persona},m={id:'m',onlinePresetSwitches:{a:traits?{'husband-like':true,'insecure-self':true}:{}}};
+ const persona='林乔在书店上班，和对方已相识两年。'+(options.cardExtra??''),c={id:'a',name:'林乔',timeEnabled:clock,prompt:persona},m={id:'m',onlineReplyBubbleModes:options.savedBubbleMode?{a:options.savedBubbleMode}:undefined,onlinePresetSwitches:{a:traits?{'husband-like':true,'insecure-self':true}:{}}};
  const empty=()=>'',none=()=>[],scope=()=>cog.scope;
  const env={db:{cognitiveHub:{}},window:{__onlineN3:{...n3,outputGuide},__beCognitive:cognition,__beDesktop:{orderedWorldBookEntries:none,worldBookContext:()=>({before:options.before??'',after:options.after??''})},__beMemorySummary:{hybridHistory:()=>({recent:history.map(({role,content})=>({role,content})),recentStart:0,older:[],summaries:[]})}},
  beCognitiveScope:scope,historyFor:()=>history,beInitialRelationshipPrompt:empty,beCognitiveMaterials:()=>({persona,memory:[]}),beAuditProtocols:ctx.beAuditProtocols,
@@ -383,7 +383,7 @@ async function sampleRequest(options){
   env.beSharedOfflineRows=()=>offline.offlineExperienceArchive(thread);
   env.beExperienceSnapshot=(_c,_m,t,opts)=>offline.experienceTimelineSnapshot(t,opts.onlineHistory,{cutoff:opts.cutoff});
  }
- const run=runInNewContext([options.visit?section('function beCurrentVisitState(','function beOfflineSharedMemory('):'',section('const onlinePresetEntries=','async function beToggleStrongPersonaFidelity'),section('function beLiveVoiceRules(','function chatVoiceInstructions('),section('const beReplyBubbleOptions=','// One completed round'),section('async function beCognitiveChat(','function beUserBubbleTransport('),...['timeContext','styleLabAppend'].map(name=>src.split('\n').find(l=>l.startsWith('function '+name+'('))),'({buildChatInput,beCognitiveChat})'].join('\n'),env);
+ const run=runInNewContext([options.visit?section('function beCurrentVisitState(','function beOfflineSharedMemory('):'',section('const onlinePresetEntries=','async function beToggleStrongPersonaFidelity'),section('function beLiveVoiceRules(','function chatVoiceInstructions('),section('function buildChatInput(','// One completed round'),section('async function beCognitiveChat(','function beUserBubbleTransport('),...['timeContext','styleLabAppend'].map(name=>src.split('\n').find(l=>l.startsWith('function '+name+'('))),'({buildChatInput,beCognitiveChat})'].join('\n'),env);
  const time=new Date(target),snapshot=cognition.roleClock({when:target,roleZone:'Asia/Shanghai',deviceZone:'UTC',history});
  const {messages,replyCoverage}=run.buildChatInput(c,m,msg,time,history,snapshot);
  const base=runInNewContext(src.split('\n').find(l=>l.startsWith('function styleLabAppend('))+';styleLabAppend')(messages,phoneFixture(options)(c,m));
@@ -638,4 +638,14 @@ test('new N3 language blocks appear once and legacy blocks are absent',async()=>
  assert.ok(text.indexOf('Follow the author’s speech settings')<text.indexOf('【完整角色人设】'));
  assert.match(text,/角色只用完整句/);
  assert.doesNotMatch(text,/Trust them to follow|Author dialogue reference|Style reference|Avoid these exact phrases|Never append advice to yourself/);
+});
+
+test('online requests keep bubble splitting and ignore retired count preferences',async()=>{
+ for(const savedBubbleMode of ['four','six','unlimited']){
+  const rows=await sampleRequest({savedBubbleMode});
+  assert.match(rows[0].content,/正文每个非空行是一条气泡/);
+  assert.doesNotMatch(rows[0].content,/每轮回复条数|1–4 条气泡|1–6 条气泡/);
+ }
+ const bubbles=Array.from({length:8},(_,i)=>'消息 '+(i+1));
+ assert.deepEqual(cognition.splitNaturalBubbles(bubbles.join('\n')),bubbles);
 });
