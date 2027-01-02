@@ -424,6 +424,9 @@ test('N3 clock projection resolves repeated events without changing snapshots or
  const text=cognition.n3ClockInstruction(clock);
  const view=JSON.parse(text.split('[Clock] ')[1].split('\n')[0]);
  assert.deepEqual(clock,original);
+ assert.equal(Object.hasOwn(view,'playerDeviceLocal'),false);
+ assert.equal(Object.hasOwn(view,'differentCalendarDay'),false);
+ assert.deepEqual(view.roleLocal,clock.roleLocal);
  assert.deepEqual(view.geographicZone,clock.geographicZone);
  assert.deepEqual(view.recentTimeline.map(p=>p.ref?view[p.ref]:p),clock.recentTimeline);
  assert.deepEqual(view.lastRoleReply,clock.lastCompletedMessage);

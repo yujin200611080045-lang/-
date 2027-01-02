@@ -364,6 +364,9 @@ const bePersonaTimeRule='【人设经历与当前时间】区分人物设定、�
 export function n3ClockInstruction(clock){
  if(!clock)return '';
  const view={...clock},seen=new Map();
+ // Device time is app metadata, not something the character learned in chat.
+ delete view.playerDeviceLocal;
+ delete view.differentCalendarDay;
  function reference(point,key){
   if(!point||typeof point!=='object')return point;
   const raw=JSON.stringify(point);
