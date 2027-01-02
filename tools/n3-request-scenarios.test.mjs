@@ -82,3 +82,12 @@ test('a current follow-up can use a quote to identify one unresolved appointment
  const unrelated=request([],'【引用消息】这周末去海边\n【回复】那还去吗？',{unresolved:[plans[0]]});
  assert.doesNotMatch(unrelated.at(-1).content,/未决事项的原话/);
 });
+
+test('ordinary sightings and unrelated questions do not reveal read receipts',()=>{
+ for(const latest of ['我刚才看到一只猫','你有没有看到流星？','你几点看到电影结尾的？']){
+  assert.doesNotMatch(request([],latest,{readTiming}).at(-1).content,/openedChatAt/);
+ }
+ for(const latest of ['我几点看到你那条的？','我几点已读的？','我看到消息后多久才回的？','我什么时候看到的？']){
+  assert.match(request([],latest,{readTiming}).at(-1).content,/openedChatAt/);
+ }
+});

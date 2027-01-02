@@ -120,7 +120,14 @@ function timeFactsForTurn(clock,latest,calendar,unresolved){
 export function replyTailForTurn(clock,latest,{calendar,unresolved,readTiming,authorExampleCue}={}){
  const facts=timeFactsForTurn(clock,latest,calendar,unresolved);
  const currentText=String(latest??'').replace(/【引用消息】[\s\S]*?\n【回复】/gu,'');
- const needsReadTiming=/(?:何时|什么时候|几点|多久|刚才|刚刚|已经|是不是|有没有|有没|没|才|已读).{0,8}(?:看到|看见|读到|已读)|(?:看到|看见|读到|已读).{0,8}(?:了吗|多久|几点|什么时候|才回|没回|不回)/u.test(currentText);
+ const needsReadTiming=currentText.split(/[。！？!?；\n]/u).some(clause=>{
+  const hasQuestion=/(?:几点|何时|什么时候|多久|多长时间|是不是|有没有|了吗|了没|没回|才回)/u.test(clause);
+  if(!hasQuestion)return false;
+  if(/已读/u.test(clause))return true;
+  const hasReadVerb=/(?:看到|看见|读到|看完|打开|点开|看了)/u.test(clause);
+  if(hasReadVerb&&/(?:消息|聊天|会话|你那条|我那条|上一条)/u.test(clause))return true;
+  return /^(?:我|你)?(?:何时|什么时候|几点)(?:才|刚)?(?:看到|看见|读到)(?:的|了)?[啊呀呢吗么\s]*$/u.test(clause.trim());
+ });
  return [
   facts.length?'【本轮相关日期】\n'+facts.join('\n'):'',
   readTiming&&needsReadTiming?'【本轮已读时间】\n已确认的时间记录（UTC）：'+JSON.stringify(readTiming)+'。openedChatAt 是用户首次打开会话并看到上一条角色消息的时间，userSentReplyAt 是用户实际发送本批第一条消息的时间。间隔只说明过去多久，不能据此判断用户的心情或原因。':'',
