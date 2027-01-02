@@ -49,10 +49,11 @@ test('direct sticker input preserves original text and uses no separate vision c
  await guarded({...p,n3InputChars:5000},cog,1,null,trace,rows.slice(0,2),'原文字');
  assert.equal(sent.length,1);assert.equal(sent[0].kind,'chat');
  assert.equal(calls.length,1,'sticker must not add a separate vision request');
- const [system,user]=sent[0].messages;
+ const [system,user,tail]=sent[0].messages;
+ assert.equal(tail.role,'system');assert.equal(tail.content,n3.replyTail);
  assert.equal(user.content[0].text,'原文字');
  assert.equal(user.content[2].image_url.url,rows[1].sticker.src);
- assert.equal(trace.promptLayout.budget.sentChars,system.content.length+user.content[0].text.length+user.content[1].text.length);
+ assert.equal(trace.promptLayout.budget.sentChars,system.content.length+user.content[0].text.length+user.content[1].text.length+tail.content.length);
 });
 
 
