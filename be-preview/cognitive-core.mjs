@@ -2022,7 +2022,7 @@ function voiceForRecall(value){
  return value.split(/(?<=[。！？\n])/u).map(part=>{const match=/(?:好感|初识|暧昧|热恋|暗恋|追求|恋爱|友达|相识)(?:期|阶段)[…，、：:。 \t]*(?:我|现在|还|就){0,3}(?:得|必须|应该|不能|不该|要|别|需)(?:表现|忍|克制|收敛|太|让|保持|注意|急|慢|控制|吓|黏|遵守|主动)/u.exec(part);if(!match||/[“「『]/u.test(part))return part;return part.slice(0,match.index).replace(/(?:不过|但是|现在|毕竟|还在|处于|因为|可是|只是|[，、 ])+$/u,'');}).join('').trim();
 }
 // Select evidence only on the outgoing copy. Keep full events for reflection and edits.
-export function focusChatContext(ctx,query){
+export function focusChatContext(ctx,query,{filterOfflineDetails=false}={}){
  const q=String(query??'').trim();
  if(!q)return ctx;
  const out={...ctx};
@@ -2038,7 +2038,7 @@ export function focusChatContext(ctx,query){
  for(const key of keys){
   if(!Array.isArray(ctx[key]))continue;
   out[key]=ctx[key].map(row=>{
-   if(recall||keep.has(row)||pending.has(row.id)||row.source==='offline')return row;
+   if(recall||keep.has(row)||pending.has(row.id)||(!filterOfflineDetails&&row.source==='offline'))return row;
    const copy={...row};
    for(const name of ['pastInnerVoice','pastUnspokenWords','voiceProvenance','interpretation','interpretationProvenance','uncertainty','finalAppraisal','revision'])delete copy[name];
    return copy;
@@ -2105,7 +2105,7 @@ export const CognitiveCore={
   if(at<0)return {instruction:prepared.instruction,stats:null};
   const notice=projection.stats.references.length?'上文 Ref 字段指向同一请求中已提供的资料，不是新增证据；按对应来源理解，不重复计分。\n':'';
   const n3=coverage?.baseVariant==='N3-v1',n2=n3||coverage?.baseVariant==='N2-cn-v1';
-  const focused=n2?focusChatContext(projection.context,query):projection.context;
+  const focused=n2?focusChatContext(projection.context,query,{filterOfflineDetails:n3}):projection.context;
   const ctx=n2&&messages.length?referenceChatHistory(focused,messages):focused;
   const disclosure=n2&&coverage?.sharingEnabled!==false?prepared.disclosure?.(messages,query):'';
   const today=n2?prepared.dayRecall?.(messages,query,ctx)??[]:[];
