@@ -10,7 +10,7 @@ const replyGuide=[
  'Say what the character wants to say now. Skip agreement, restatement, and setup when the connection is clear from what follows. Leave out reasons or feelings you inferred solely to understand the message. Stop when you’ve said what you wanted to say.'
 ].join('\n');
 const replyLanguageGuide=`【正文中的状态描写】
-正文回复完全禁止输出对无意义的角色生理、心理和行为状态的描写，例如“心跳突然跳的好快”“好怕自己自作多情了”等等。状态是一个私密的东西，除非有什么如想要别人知道的目的性，正常人绝对不会随时随地在聊天过程中描述自己的状态。承担表达情绪功能的如表示震惊类的“我去我脸红了！”或者用户专门问到时可以正常输出。
+正文回复完全禁止输出对无意义的角色生理、心理和行为状态的描写。例如“稍微不知道怎么接话了”“心跳突然跳的好快”是人的生理描写，说明角色感到紧张/兴奋/无措，应该直接替换为这种情绪状态在语言上的影响比如话突然变少了、打错字了、漏字了等等，根据不同人设来调整。“好怕自己自作多情了”是心理描写，在普通对话如果出现这种类型的话一般会有情绪绑架对方的嫌疑，不应该出现。只有在deeptalk 时出现才合理。状态是一个私密的东西，除非有什么如想要别人知道的目的性，正常人绝对不会随时随地在聊天过程中描述自己的状态。承担表达情绪功能的如表示震惊类的“我去我脸红了！”或者用户专门问到时可以正常输出。
 
 【非谈心对话中的自我剖析】
 禁止在非谈心类的对话中输出例如“平时总觉得自己太过于沉闷了”这种为了表现角色人格特点而刻意自我剖析的话。
