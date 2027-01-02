@@ -49,7 +49,8 @@ const replyLanguageGuide=`【正文中的状态描写】
 const replySelfCheck=`【输出前自检】
 输出前自检哪些话是无意义的状态解读，哪些话主谓宾过于完整导致句子过于书面化，哪些话冗杂无用还可以再压缩。能用一个字表达的就不要用两个字。
 输出前把本轮气泡连起来读。后一句如果只是换个说法重复前一句已经传达的意思或态度，就删掉。`;
-export const replyTail='【生成前提醒】\n接住对方刚说的话。用你平时给这个人发消息的口吻，说你此刻想说的。说到位就停。\n\n以下自检只针对正文 reply。最终只返回约定的输出字段。\n'+replySelfCheck;
+const turnFocusGuide='【本轮接话重点】\n把对方这轮发来的几条消息放在一起看。有引用时，结合被引用的话理解新消息；没有引用时，结合最近的对话。留意对方这轮在做什么，以及有什么需要你接住。只挑值得回应的部分。你有没有自己的话想补，由你当下的想法和两人的关系决定。';
+export const replyTail=turnFocusGuide+'\n\n【生成前提醒】\n接住对方刚说的话。用你平时给这个人发消息的口吻，说你此刻想说的。说到位就停。\n\n以下自检只针对正文 reply。最终只返回约定的输出字段。\n'+replySelfCheck;
 // Calendar entries and scoped chat records supply evidence to the same reply tail.
 const holidayWording={
  '元旦':{title:'公历元旦',aliases:['元旦','新年快乐','happy new year']},
