@@ -1250,10 +1250,32 @@ function beClickChatTranslation(event,hi,bi){
 }
 function beTranslationMemo(c,m,entry,parts){if(!entry.zhTranslations?.length)return '';return JSON.stringify(parts.map((source,bi)=>[beTranslationSaved(entry,source,bi),beTranslationVisible(c,m,entry,source,bi)]))}
 
+const beChatBubbleProgress=new WeakMap();
+function beVisibleChatMessageParts(entry){
+ const parts=chatMessageParts(entry);
+ return parts.slice(0,beChatBubbleProgress.get(entry)??parts.length);
+}
+function bePaceChatReply(message,key){
+ const parts=chatMessageParts(message);
+ const active=()=>!document.hidden&&view==='chat'&&pair()===key;
+ if(parts.length<2||!active())return;
+ let count=1;
+ beChatBubbleProgress.set(message,count);
+ const advance=()=>{
+  const length=Array.from(parts[count]).length;
+  setTimeout(()=>{
+   count++;
+   if(count>=parts.length||!active())beChatBubbleProgress.delete(message);
+   else{beChatBubbleProgress.set(message,count);advance();}
+   if(active())beRefreshPrivateChat(key);
+  },Math.min(1500,280+length*45));
+ };
+ advance();
+}
 function normalChatRowParts(c,m){
  const page=$('chatRows');
  if(page!==beChatMemoPage){beChatRowMemo.clear();beChatMemoPage=page;window.__beChatRows.resetChatFormats()}
- return window.__beChatRows.renderChatRows(c,m,{beChatTheme,socialVisibleHistory,beChatWindowStart,avatarMarkup,beStampAppearance,beCreativeChatGate,beCreativeAttachmentMarkup,beCallIcon,esc,chatMessageParts,chatStickerImage,chatGiftFor,beStampMarkup,chatGiftMarkup,chatQuoteLine,chatMessageAttributes,beTranslationMarkup,coupleCardMarkup,beChatRowMemo,beTranslationMemo,images:window.__beChatImageSources});
+ return window.__beChatRows.renderChatRows(c,m,{beChatTheme,socialVisibleHistory,beChatWindowStart,avatarMarkup,beStampAppearance,beCreativeChatGate,beCreativeAttachmentMarkup,beCallIcon,esc,chatMessageParts:beVisibleChatMessageParts,chatStickerImage,chatGiftFor,beStampMarkup,chatGiftMarkup,chatQuoteLine,chatMessageAttributes,beTranslationMarkup,coupleCardMarkup,beChatRowMemo,beTranslationMemo,images:window.__beChatImageSources});
 }
 
 
@@ -1554,7 +1576,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.1017',
+      '导航栏位置检测 · V0.10.1.1018',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -5942,7 +5964,7 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null,expand=false
   const basePrompt=beOfflineBuildPrompt(c,m,thread,{reroll,wordingState,lengthReference:expected,chapterId:expected?.id,chapterTime:expected?.time,captureCognition:v=>{cognitiveContext=v},captureQualityEvidence:v=>{qualityEvidence=v}}),commitCognition=!!cognitiveContext;
   const modelPreset=beCognitivePreset(c),writingPreset=api.resolveOfflinePreset(db.offlinePresets,thread.presetId);
   const prompt=expand?api.offlineExpansionPrompt(basePrompt,expected,thread.range):basePrompt;
-  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.1017',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
+  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.1018',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
   beOfflineRememberPrompt(key,prompt,traceLabel);
   const metrics={},raw=await request(modelPreset,prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,effort:beThinkingSettings('offline',c).effort,silent:true,offlineOutputLimit:thread.outputLimit,offlineMaxWords:thread.range.max,taskScope:'offline-longform:'+key});
   const result=api.offlineLocalResult(raw,thread.range,metrics.finishReason,{commitCognition});
@@ -7970,7 +7992,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.1017'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.1018'});
 }
 function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
@@ -9192,5 +9214,5 @@ async function sendMessage({background=false}={}){const busy=experimentBusy({all
  const normal=!coupleResult.meta&&!coupleResult.mealShare&&!coupleResult.spaceAction&&oldRoleProfiles===db.roleProfiles&&oldAnonymous===db.anonymousQA&&oldCouple===db.coupleSpaces&&oldAvatar===avatarOwner?.avatar;
  saveAt=performance.now();
  if(normal&&window.__bePersistChatAppend)await window.__bePersistChatAppend(db,message,{scope:key,number,oldHub,nextHub:db.cognitiveHub,usage:db.usage[number]??[],archive:a,personalEvents:ev,counter:db.experimentCounter});else await save();committed=true;if(envelope?.creativeIntent&&beRoleCreativeEnabled(c))creativeJob={cid:c.id,mid:m.id,intent:envelope.creativeIntent,sourceId:message.id};
- }catch(e){if(avatarOwner){if(oldAvatar===undefined)delete avatarOwner.avatar;else avatarOwner.avatar=oldAvatar;}if(oldRoleProfiles===undefined)delete db.roleProfiles;else db.roleProfiles=oldRoleProfiles;if(oldAnonymous===undefined)delete db.anonymousQA;else db.anonymousQA=oldAnonymous;if(oldCouple===undefined)delete db.coupleSpaces;else db.coupleSpaces=oldCouple;if(oldHub===undefined)delete db.cognitiveHub;else db.cognitiveHub=oldHub;const failedIndex=db.history.indexOf(message);if(failedIndex>=0)db.history.splice(failedIndex,1);window.__beHistoryIndex.invalidate();throw e}});const perf={waitSaveMs:Math.round(inputsAt-startedAt),prepareMs:Math.round(assembledAt-inputsAt),modelQueueMs:metrics.modelQueueMs,requestSetupMs:metrics.requestSetupMs,apiMs:metrics.apiMs,supplementMs:Math.round(parsedAt-modelAt),commitMs:Math.round(saveAt-parsedAt),saveMs:Math.round(performance.now()-saveAt),totalMs:Math.round(performance.now()-startedAt),inputTokens:metrics.inputTokens??null,phoneAction:metrics.phoneAction??null,apiCalls:beInspectTotal(metrics)+(cog.context?.behaviorDecision?.apiCalls??0)+(metrics.cognitiveRecovery?.apiCalls??0)};beChatPerfByScope.set(key,perf);if(message.action==='speak'&&(document.hidden||view!=='chat'||pair()!==pair(c,m)))void window.__beRoleMessages?.notifyChatReply(message,c.name,chatMessageParts(message));if(callWanted&&!beCall)beIncomingCall(c,m,p,number);}catch(e){if(cog?.context&&!committed)await beLogCognitiveFailure(cog.scope,'聊天',metrics,e,{context:cog.context,raw:result?.raw,messageIds:queued.map(row=>row.id)},turn);if(!committed)try{await beChatMutation(()=>save())}catch(saveError){console.error('聊天失败后的调用日志保存失败',saveError)}beChatStatuses.set(key,'回复失败，可再次点击回复');if(!document.hidden&&view==='chat'&&pair()===key)alert('回复失败，已发送的消息仍然保留：'+e.message)}finally{beChatJobs.delete(key);beRefreshPrivateChat(key);updateChatControls();window.__beModelTasks.wake();window.__beRoleMessages?.wake();if(committed&&mealPhotoJob)void coupleFinishChatMealPhoto(mealPhotoJob);if(committed&&coupleActivity)coupleNotify(coupleActivity.scopeKey,coupleActivity.eventId);if(committed&&spacePhotoJob)void coupleCompleteActionPhoto(spacePhotoJob.scopeKey,spacePhotoJob.roleId,spacePhotoJob.job);if(committed&&creativeJob)void beCreativeFromChat(creativeJob.cid,creativeJob.mid,creativeJob.intent,creativeJob.sourceId)}}
+ }catch(e){if(avatarOwner){if(oldAvatar===undefined)delete avatarOwner.avatar;else avatarOwner.avatar=oldAvatar;}if(oldRoleProfiles===undefined)delete db.roleProfiles;else db.roleProfiles=oldRoleProfiles;if(oldAnonymous===undefined)delete db.anonymousQA;else db.anonymousQA=oldAnonymous;if(oldCouple===undefined)delete db.coupleSpaces;else db.coupleSpaces=oldCouple;if(oldHub===undefined)delete db.cognitiveHub;else db.cognitiveHub=oldHub;const failedIndex=db.history.indexOf(message);if(failedIndex>=0)db.history.splice(failedIndex,1);window.__beHistoryIndex.invalidate();throw e}});const perf={waitSaveMs:Math.round(inputsAt-startedAt),prepareMs:Math.round(assembledAt-inputsAt),modelQueueMs:metrics.modelQueueMs,requestSetupMs:metrics.requestSetupMs,apiMs:metrics.apiMs,supplementMs:Math.round(parsedAt-modelAt),commitMs:Math.round(saveAt-parsedAt),saveMs:Math.round(performance.now()-saveAt),totalMs:Math.round(performance.now()-startedAt),inputTokens:metrics.inputTokens??null,phoneAction:metrics.phoneAction??null,apiCalls:beInspectTotal(metrics)+(cog.context?.behaviorDecision?.apiCalls??0)+(metrics.cognitiveRecovery?.apiCalls??0)};beChatPerfByScope.set(key,perf);bePaceChatReply(message,key);if(message.action==='speak'&&(document.hidden||view!=='chat'||pair()!==pair(c,m)))void window.__beRoleMessages?.notifyChatReply(message,c.name,chatMessageParts(message));if(callWanted&&!beCall)beIncomingCall(c,m,p,number);}catch(e){if(cog?.context&&!committed)await beLogCognitiveFailure(cog.scope,'聊天',metrics,e,{context:cog.context,raw:result?.raw,messageIds:queued.map(row=>row.id)},turn);if(!committed)try{await beChatMutation(()=>save())}catch(saveError){console.error('聊天失败后的调用日志保存失败',saveError)}beChatStatuses.set(key,'回复失败，可再次点击回复');if(!document.hidden&&view==='chat'&&pair()===key)alert('回复失败，已发送的消息仍然保留：'+e.message)}finally{beChatJobs.delete(key);beRefreshPrivateChat(key);updateChatControls();window.__beModelTasks.wake();window.__beRoleMessages?.wake();if(committed&&mealPhotoJob)void coupleFinishChatMealPhoto(mealPhotoJob);if(committed&&coupleActivity)coupleNotify(coupleActivity.scopeKey,coupleActivity.eventId);if(committed&&spacePhotoJob)void coupleCompleteActionPhoto(spacePhotoJob.scopeKey,spacePhotoJob.roleId,spacePhotoJob.job);if(committed&&creativeJob)void beCreativeFromChat(creativeJob.cid,creativeJob.mid,creativeJob.intent,creativeJob.sourceId)}}
 document.addEventListener('touchmove',e=>{if(shell.style.display==='block'&&!e.target.closest?.('.beDesktop'))e.stopImmediatePropagation()},{capture:true,passive:true});

@@ -171,6 +171,7 @@ export function renderChatRows(
           x.role,
           x.content,
           x.bubbleFormat,
+          parts.length,
           x.quote?.speaker,
           x.quote?.text,
           x.role === 'assistant' ? beTranslationMemo(c, m, x, parts) : '',
