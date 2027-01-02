@@ -4,6 +4,7 @@ import * as onlineN3 from './online-n3.mjs?v=34';
 import {createX} from './phone-x.mjs?v=4';
 import * as healthApp from './phone-health.mjs?v=3';
 import * as chatRows from './phone-chat-rows.mjs?v=6';
+import * as chatReceipts from './phone-chat-receipts.mjs?v=1';
 import * as stickerLibrary from './phone-sticker-library.mjs?v=1';
 import {installPageTrace} from './phone-page-lifecycle.mjs?v=2';
 import * as promptRegistry from './phone-prompt-registry.mjs?v=1';
@@ -70,6 +71,7 @@ window.__beModelTasks=createModelTasks({visible:()=>!document.hidden,backgroundR
 document.addEventListener('visibilitychange',()=>{if(document.hidden)window.__beModelTasks.cancelAutomatic('页面已进入后台',true,{legacyOnly:true});else window.__beModelTasks.wake()});
 window.__beImageValid=createImageValidator();
 window.__beChatRows=chatRows;
+window.__beChatReceipts=chatReceipts;
 window.__bePatchChatRows=patchChatRows;
 window.__beCreateChatRowMemo=createChatRowMemo;
 window.__beChatImageSources=createChatImageSources();
@@ -93,7 +95,7 @@ window.__beLoadVideoSettings=lazyApp(()=>import('./phone-video-settings.mjs?v=12
 window.__beLoadPetUI=lazyApp(()=>import('./phone-couple-pet-ui.mjs?v=26'),m=>window.__beCouplePets.mountPets=m.mountPets);
 window.__beLoadCognitiveHub=lazyApp(()=>import('./cognitive-hub.mjs?v=158'),m=>window.__beCognitive.mountCognitiveHub=m.mountCognitiveHub);
 window.__beLoadProfilePage=lazyApp(()=>import('./phone-profile-page.mjs?v=1'),m=>window.__beMountProfilePage=m.mountProfilePage);
-window.__beLoadChatSettings=lazyApp(()=>import('./phone-chat-settings-page.mjs?v=2'),m=>window.__beMountChatSettings=m.mountChatSettings);
+window.__beLoadChatSettings=lazyApp(()=>import('./phone-chat-settings-page.mjs?v=3'),m=>window.__beMountChatSettings=m.mountChatSettings);
 window.__beLoadSettingsPage=lazyApp(()=>import('./phone-settings-page.mjs?v=1'),m=>window.__beMountSettingsPage=m.mountSettingsPage);
 window.__beLoadMealWall=lazyApp(()=>import('./phone-meal-wall.mjs?v=1'),m=>window.__beMountMealWall=m.mountMealWall.bind(null,coupleMeals.mealWallServices()));
 window.__beLoadWorkshop=lazyApp(()=>import('./phone-creative.mjs?v=29'),m=>window.__beWorkshop=m);
@@ -503,7 +505,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=1028',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=1029',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);
