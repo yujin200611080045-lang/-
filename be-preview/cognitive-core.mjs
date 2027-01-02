@@ -1,5 +1,5 @@
 import {eventExperienceSource,readableExperienceSource} from './cognitive-experience-source.mjs?v=3';
-import {cognition as n3Protocol} from './online-n3.mjs?v=37';
+import {cognition as n3Protocol} from './online-n3.mjs?v=38';
 import {normalizeRoleSchedule} from './role-schedule.mjs?v=2';
 import {offstageTags,offstageQualities,validOffstageKind,offstageLifeUpdate,directorEntry,directorRecords,dueDirector,directorResolution} from './offstage-data.mjs?v=3';
 import {phoneSocialThreads,phoneSocialContext,livePhoneSocialContext,phoneSocialMessages,parsePhoneSocial} from './cognitive-phone-social.mjs?v=5';
@@ -2104,7 +2104,9 @@ export const CognitiveCore={
   const disclosure=n2&&coverage?.sharingEnabled!==false?prepared.disclosure?.(messages,query):'';
   const today=n2?prepared.dayRecall?.(messages,query,ctx)??[]:[];
   const todayNote=today.length?(n3?'[Earlier today] mask is the other person. role is you. Plans are not completed events. Follow later corrections and the latest messages.\n':'【今日经历节选】mask 是对方，role 是你。仅作回忆，计划不代表完成，按后续更正和最新消息理解。没有关联就略过，不必追问。\n')+JSON.stringify(today):'';
-  const stateBlock=[n2?prepared.focus:'',disclosure,todayNote,marker+JSON.stringify(n2?replyState(ctx):ctx)].filter(Boolean).join('\n');
+  const wireState=n2?replyState(ctx):ctx;
+  if(n3&&coverage.clockContext)delete wireState.clock;
+  const stateBlock=[n2?prepared.focus:'',disclosure,todayNote,marker+JSON.stringify(wireState)].filter(Boolean).join('\n');
   let liveProtocol=native?'':prepared.instruction.slice(0,at);
   if(n2&&!n3){
    liveProtocol=[liveN2Schema,ctx.clock&&lifeTimeContinuityRule,ctx.intervalAffectTrace?.length&&'未联系时长不等于等待或情绪变化。',...contextNotes.filter(([present])=>present(ctx)).map(([,note])=>note)].filter(Boolean).join('\n')+'\n';

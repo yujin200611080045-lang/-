@@ -34,7 +34,7 @@ export function fitRequest(messages,coverage,limit,replyTail){
  const initial=sum(messages)+depthChars+tailChars,history=sum(groups.flat()),system=initial-history;
  const variable=profile?profile.historyChars+profile.contextChars+profile.summaryChars:0;
  // Reserve the actual fixed prompt. Share the existing soft allocations across dynamic blocks.
- const fixed=Math.max(identity,system-(coverage.live?.length||0)-(coverage.stateChars||0)-(coverage.featureChars||0));
+ const fixed=Math.max(identity,system-(coverage.live?.length||0)-(coverage.clockContext?.length||0)-(coverage.stateChars||0)-(coverage.featureChars||0));
  const target=variable>0?Math.min(hard||Infinity,fixed+variable):hard||initial;
  let used=initial,examples=0,summaries=0,dropped=0;
  const shrink=(before,after,offset)=>{

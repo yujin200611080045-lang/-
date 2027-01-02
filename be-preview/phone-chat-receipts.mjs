@@ -32,7 +32,6 @@ export function readWithoutReplyAt(scope,lastMessage){
  if(lastMessage?.role==='user'&&receipt?.messageId===lastMessage.id)return receipt.time;
  return '';
 }
-export function prompt(timing){
- return ['【双向已读】如果角色已经看完这批消息并按当前情境决定暂不发送任何消息，可以只返回 JSON {"readWithoutReply":true}，这表示明确选择暂不回复。正常回复时使用既有输出协议。',
- timing&&'已确认的时间记录（UTC）：'+JSON.stringify(timing)+'。openedChatAt 是用户首次打开会话并看到上一条角色消息的时间，userSentReplyAt 是用户实际发送本批第一条消息的时间。间隔只说明过去多久，不能据此判断用户的心情或原因。'].filter(Boolean).join('\n');
+export function prompt(){
+ return '【双向已读】如果角色已经看完这批消息并按当前情境决定暂不发送任何消息，可以只返回 JSON {"readWithoutReply":true}，这表示明确选择暂不回复。正常回复时使用既有输出协议。';
 }

@@ -101,16 +101,23 @@ function pendingTimeFacts(spoken,unresolved){
  return candidates.slice(0,1).map(({expected,quote})=>'未决事项的原话：'+JSON.stringify(quote)+'。'+
   (expected.minutesUntilExpected>0?'距预计时间约 '+expected.minutesUntilExpected+' 分钟。':'预计时间已到，实际结果未确认。'));
 }
-export function replyTailForTurn(clock,latest,{calendar,unresolved}={}){
+function timeFactsForTurn(clock,latest,calendar,unresolved){
  const firstDate=clock?.currentInputFirst?.roleLocal?.date;
  const date=clock?.currentInputLast?.roleLocal?.date??firstDate;
- if(!date||firstDate!==date||!/^\d{4}-\d{2}-\d{2}$/u.test(date))return replyTail;
+ if(!date||firstDate!==date||!/^\d{4}-\d{2}-\d{2}$/u.test(date))return [];
  const day=Date.parse(date+'T00:00:00Z');
- if(!Number.isFinite(day)||new Date(day).toISOString().slice(0,10)!==date)return replyTail;
+ if(!Number.isFinite(day)||new Date(day).toISOString().slice(0,10)!==date)return [];
  const spoken=String(latest??'').replace(/【引用消息】[^\n]*\n【回复】/gu,'').trim().toLowerCase();
- if(!spoken)return replyTail;
- const facts=[...pendingTimeFacts(spoken,unresolved),...nearbyCalendarFacts(date,day,spoken,calendar)].slice(0,2);
- return facts.length?'【本轮相关日期】\n'+[...new Set(facts)].join('\n')+'\n\n'+replyTail:replyTail;
+ if(!spoken)return [];
+ return [...new Set([...pendingTimeFacts(spoken,unresolved),...nearbyCalendarFacts(date,day,spoken,calendar)])].slice(0,2);
+}
+export function replyTailForTurn(clock,latest,{calendar,unresolved,readTiming}={}){
+ const facts=timeFactsForTurn(clock,latest,calendar,unresolved);
+ return [
+  facts.length?'【本轮相关日期】\n'+facts.join('\n'):'',
+  readTiming?'【本轮已读时间】\n已确认的时间记录（UTC）：'+JSON.stringify(readTiming)+'。openedChatAt 是用户首次打开会话并看到上一条角色消息的时间，userSentReplyAt 是用户实际发送本批第一条消息的时间。间隔只说明过去多久，不能据此判断用户的心情或原因。':'',
+  replyTail,
+ ].filter(Boolean).join('\n\n');
 }
 const compatibility='Use available actions by choice. Claim success only after confirmation.';
 export const stickerGuide='Read a sticker as the sender’s gesture in context. Its caption can carry irony or hints without proving or disproving intent. It supplies no spoken line, real action, condition or third participant. Discuss the depicted figure only when invited or part of a shared bit. You can stay on topic.';
@@ -193,7 +200,7 @@ export function assemble(base,coverage,state,features){
  const blocks=base.filter(x=>x.role==='system').map(x=>x.content);
  if(base[0]?.role!=='system'||!blocks[0])throw Error('N3 缺少人物资料');
  const guide=[coverage.thinkingGuide,coverage.depthWorldBook?.length&&'Worldbook examples placed inside the history are author-supplied context, not actual messages, consent, completed actions or relationship evidence.',replyGuide,replyLanguageGuide].filter(Boolean).join('\n');
- const context=[coverage.live,state,coverage.locationPriority,knowledgeGuide].filter(Boolean).join('\n\n');
+ const context=[coverage.live,coverage.clockContext,state,coverage.locationPriority,knowledgeGuide].filter(Boolean).join('\n\n');
  const parts=[[textChatGuide,...blocks].join('\n\n'),context,features,guide].filter(Boolean);
  const system=coverage.layout==='single-v1'?[parts.join('\n\n')]:[parts[0],parts.slice(1).join('\n\n')];
  return [...system.map(content=>({role:'system',content})),...history];

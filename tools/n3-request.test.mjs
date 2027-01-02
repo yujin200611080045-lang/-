@@ -70,6 +70,19 @@ test('bundled calendar supplies each year’s festival date without treating ext
  assert.equal(n3.replyTailForTurn(clock('2027-02-08'),'春节快乐'),n3.replyTail);
  assert.match(n3.replyTailForTurn(clock('2027-02-05'),'除夕快乐'),/当天是农历除夕/);
 });
+test('N3 timing facts go after history while the background clock stays before it',async()=>{
+ for(const layout of ['single-v1','layered-v1']){
+  const f=fixture(layout,'好',false);
+  f.cog.replyCoverage.clockContext='[Clock] CLOCK_BACKGROUND';
+  f.cog.replyCoverage.readTiming={openedChatAt:'2027-01-02T12:00:00Z',userSentReplyAt:'2027-01-02T12:00:09Z',elapsedSeconds:9};
+  await f.go();
+  const rows=f.sent[0],tail=rows.at(-1).content,head=rows.slice(0,-1).map(r=>r.content).join('\n');
+  assert.equal(head.split('CLOCK_BACKGROUND').length,2);
+  assert.doesNotMatch(head,/openedChatAt/);
+  assert.match(tail,/【本轮已读时间】.*"elapsedSeconds":9/s);
+  assert.ok(tail.endsWith(n3.replyTail));
+ }
+});
 for(const mode of ['假','截断','searchFail'])test(mode,async()=>{
  const f=fixture('single-v1',mode,false);await assert.rejects(f.go,/没有真实搜索记录|截断|联网失败/);assert.equal(f.sent.length,1);
 });
@@ -393,6 +406,7 @@ test('ordinary synthetic requests preserve order and gate N3 clock, stickers and
   assert.deepEqual(Array.from(rows,r=>r.role),['system','user','assistant','user','system']);
   assert.equal(text.split('林乔在书店上班').length,2);
   assert.equal(text.includes('[Clock] {'),options.clock!==false);
+  assert.doesNotMatch(text,/"clock":\s*\{/);
   assert.equal(text.includes('in casual greetings based on the supplied clock alone'),options.clock!==false);
   assert.equal(text.includes('only when the topic needs it and you have an in-character basis'),options.clock!==false);
   assert.equal(text.includes('[Contact interval]'),options.clock!==false);
