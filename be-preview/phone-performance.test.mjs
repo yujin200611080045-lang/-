@@ -77,6 +77,6 @@ test('scoped normal chat defers only its usage log snapshots',async()=>{
   if(fail)await assert.rejects(result,/network/);else assert.equal(await result,'reply');
   assert.equal(saves,expected);assert.equal(calls,1);assert.equal(logs.length,1);assert.equal(logs[0].status,fail?'failed':'ok');
  }
- assert.match(html,/replyCoverage\.deferUsageSave=true;cog=await beCognitiveChat/);
+ assert.match(html,/replyCoverage\.deferUsageSave=true;[\s\S]{0,700}cog=await beCognitiveChat\(c,m,/);
  assert.match(html,/if\(!committed\)try\{await beChatMutation\(\(\)=>save\(\)\)/);
 });
