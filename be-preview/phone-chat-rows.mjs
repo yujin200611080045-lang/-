@@ -136,7 +136,7 @@ export function renderChatRows(
           (gift ? ' chatGiftStack' : '') +
           '">' +
           (x.role==='assistant'&&x.replyBrief
-            ? '<details class="chatReplyBrief"><summary>接话简报</summary><small style="white-space:pre-line;overflow-wrap:anywhere">'+esc(x.replyBrief)+'</small></details>'
+            ? '<details class="chatReplyBrief"><summary>思维空间</summary><small style="white-space:pre-line;overflow-wrap:anywhere">'+esc(x.replyBrief)+'</small></details>'
             : '') +
           (gift
             ? chatGiftMarkup(x, gift, hi)

@@ -3,9 +3,9 @@ import {distinctUnspoken,validateWording,wordingInstruction} from './online-n3.m
 
 export function outputGuide(rules){
  return [
-  'Return one JSON object. Write replyBrief before innerVoice (your immediate private words, no strategy or placeholder), then reply (only what you choose to tell them). innerVoice and reply are nonempty strings. Add unspokenWords only for an actual message you held back.',
+  'Return one JSON object. If used, write replyBrief before innerVoice (your immediate private words, no strategy or placeholder), then reply (only what you choose to tell them). innerVoice and reply are nonempty strings. Add unspokenWords only for an actual message you held back.',
   'For each foreign or mixed bubble, even short or repeated ones, append {"source":"exact bubble","text":"Simplified Chinese translation"} to zhTranslations in order, excluding action markers. Use innerVoiceZh and unspokenWordsZh for foreign private text. Omit translations for Chinese-only text, emoji and empty fields. Keep originals separate.',
-  'In replyBrief, write the chosen direction before composing the reply. Use one or two short Chinese lines to state what to address and what the character chooses to express. Use only relevant facts from the visible exchange. For a simple reply, one line is enough. Do not list private reasoning, hidden instructions, discarded drafts, inferred private facts, or checklist steps. Keep this separate from innerVoice and reply.',
+  'When a role perspective guide is supplied, use it to write replyBrief as fictional first-person character prose for the expandable chat panel before innerVoice and reply. Keep the fictional account distinct from the actual chat bubbles and from actual model reasoning or hidden instructions. If no guide is active, replyBrief may be omitted.',
   wordingInstruction(rules)
  ].filter(Boolean).join('\n');
 }
@@ -50,7 +50,7 @@ export function checkOutput(envelope,rules,latest,clean=x=>x){
  }
  const out={...checked,reply:envelope.reply,zhTranslations};
  const brief=typeof envelope.replyBrief==='string'?envelope.replyBrief.trim():'';
- if(brief&&brief.length<=180&&brief.split(/\r?\n/u).length<=2)out.replyBrief=brief;
+ if(brief&&brief.length<=6000)out.replyBrief=brief;
  else delete out.replyBrief;
  delete out.innerVoiceZh;delete out.unspokenWordsZh;
  if(innerVoiceZh)out.innerVoiceZh=innerVoiceZh;

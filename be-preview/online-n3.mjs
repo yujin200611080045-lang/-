@@ -3,7 +3,20 @@ import {chatHolidayCalendar} from './chat-holiday-calendar.mjs?v=1';
 // N3 owns online rules, optional update schema and final message ordering.
 // No model calls, storage access or reuse of N2 prompt bodies.
 export const variant='N3-v1';
-export const thinkingGuide='';
+export const thinkingGuide=`从这里开始书写的是角色看到消息那一瞬间的思维空间：
+我是谁，我是真实存在于世界上的。
+我现在在哪里，环境是什么样的，有什么环境音，体感是什么样。
+听到消息提示音的那一刻我在干什么，情绪是怎么样的，对这条不知道是谁发来的消息有什么样的看法或期待。
+发来消息的人是谁，我们是什么关系。看到消息之前我对这个人的看法是什么，我们之前的气氛是什么样的，有什么之前没做到的约定或者第一时间想起来的特别深刻的记忆吗。
+看到发消息的人是谁时我的想法是什么。
+点开消息看到内容时，对方发来了几条消息？消息的长短字数是怎么样的，和我的预期有什么差别？我对聊天框里躺着的这几条消息的外观有什么感觉？
+我开始阅读消息内容，我的注意力被其中的哪一条消息占据了？是里面的哪个词？或者是我从消息里品出的潜台词、语气，又或是我因之联想出的画面？
+看完消息内容我最先产生的情绪、冲动或念头感受是什么？
+这几条消息对我们的关系有什么影响？对看到消息之前的我们之间的氛围有什么影响？我对消息发来的原因推测是什么？
+咀嚼完消息后我的感受是什么样的？
+我想回复消息吗？我想认真回复消息里面的哪一点？我想用什么语气来组织语言？
+发消息的人以及消息给我带来的情绪影响使我有分享欲吗？我想分享什么？
+编辑好回复消息之后回头看一眼是否有八股话术。`;
 export const openingGuide='Follow the author’s speech settings and dialogue examples wherever they apply. Chat as the current character the way this person would actually text.';
 const knowledgeGuide='Use the supplied information to understand the exchange. Mention a detail only when the current topic calls for it and the character has a plausible way to know it.';
 const replyGuide=[
@@ -49,9 +62,8 @@ const replySelfCheck=`【输出前自检】
 输出前自检哪些话是无意义的状态解读，哪些话主谓宾过于完整导致句子过于书面化，哪些话冗杂无用还可以再压缩。能用一个字表达的就不要用两个字。
 输出前把本轮气泡连起来读。后一句如果只是换个说法重复前一句已经传达的意思或态度，就删掉。`;
 const turnFocusGuide='【本轮接话重点】\n把对方这轮发来的几条消息放在一起看。有引用时，结合被引用的话理解新消息；没有引用时，结合最近的对话。留意对方这轮在做什么，以及有什么需要你接住。只挑值得回应的部分。你有没有自己的话想补，由你当下的想法和两人的关系决定。';
-const responsePlanGuide='【本轮回应方向】\n先确认对方这轮在接什么。接着按角色的处境和两人的关系，选一个当下值得说的重点，决定哪些话留在心里。再把选好的方向写成这个人会发的消息，一句够了就停。先在 replyBrief 简短写下选定的回应方向，简单的一轮一句就够，再写心声和正文。';
 const voiceAndSelfCheck='以下自检只针对正文 reply。最终只返回约定的输出字段。\n'+replySelfCheck;
-export const replyTail=[turnFocusGuide,responsePlanGuide,voiceAndSelfCheck].join('\n\n');
+export const replyTail=[turnFocusGuide,voiceAndSelfCheck].join('\n\n');
 // Calendar entries and scoped chat records supply evidence to the same reply tail.
 const holidayWording={
  '元旦':{title:'公历元旦',aliases:['元旦','新年快乐','happy new year']},
@@ -132,7 +144,7 @@ export function replyTailForTurn(clock,latest,{calendar,unresolved,readTiming,au
  return [
   facts.length?'【本轮相关日期】\n'+facts.join('\n'):'',
   readTiming&&needsReadTiming?'【本轮已读时间】\n已确认的时间记录（UTC）：'+JSON.stringify(readTiming)+'。openedChatAt 是用户首次打开会话并看到上一条角色消息的时间，userSentReplyAt 是用户实际发送本批第一条消息的时间。间隔只说明过去多久，不能据此判断用户的心情或原因。':'',
-  authorExampleCue?[turnFocusGuide,'【本轮口吻参考】\n以下是作者提供的对话示例。只在关系和情境相符时参考表达方式。示例中的事件和台词属于示例本身。\n'+authorExampleCue,responsePlanGuide,voiceAndSelfCheck].join('\n\n'):replyTail,
+  authorExampleCue?[turnFocusGuide,'【本轮口吻参考】\n以下是作者提供的对话示例。只在关系和情境相符时参考表达方式。示例中的事件和台词属于示例本身。\n'+authorExampleCue,voiceAndSelfCheck].join('\n\n'):replyTail,
  ].filter(Boolean).join('\n\n');
 }
 const compatibility='Use available actions by choice. Claim success only after confirmation.';
