@@ -1,5 +1,5 @@
 import {eventExperienceSource,readableExperienceSource} from './cognitive-experience-source.mjs?v=3';
-import {cognition as n3Protocol} from './online-n3.mjs?v=38';
+import {cognition as n3Protocol,openingGuide} from './online-n3.mjs?v=41';
 import {normalizeRoleSchedule} from './role-schedule.mjs?v=2';
 import {offstageTags,offstageQualities,validOffstageKind,offstageLifeUpdate,directorEntry,directorRecords,dueDirector,directorResolution} from './offstage-data.mjs?v=3';
 import {phoneSocialThreads,phoneSocialContext,livePhoneSocialContext,phoneSocialMessages,parsePhoneSocial} from './cognitive-phone-social.mjs?v=5';
@@ -1968,7 +1968,9 @@ export const personaStageCheck="【本轮人设条件校验】生成 appraisal�
 export function roleIdentityMaterial({name='',persona='',examples='',worldBefore='',worldAfter='',purpose='chat',protocolVariant}={}){
  if(purpose==='online-chat'&&protocolVariant==='N3-v1'){
   return [
-   'You are '+name+'. The full character card and active world lore take precedence. Speak from what you can know.',
+   '你是'+name+'。你正在用手机和对方进行线上文字聊天，听不到对方的声音。',
+   'The full character card and active world lore take precedence. Speak from what you can know.',
+   openingGuide,
    'Apply relationship conditions only when established. Silence in the record does not reset a bond. Feelings and scores alone establish no agreement.',
    worldBefore&&'[World before]\n'+worldBefore,
    '【完整角色人设】\n'+persona,

@@ -633,6 +633,8 @@ test('new N3 language blocks appear once and legacy blocks are absent',async()=>
  const text=rows[0].content;
  for(const cue of ['Follow the author’s speech settings','Mention a detail only when','do not repeat any word','Reciprocal greetings and well-wishes, and deliberate echoes meant as a provocation, are exempt.','Say what the character wants to say now'])
   assert.equal(text.split(cue).length,2,cue);
+ assert.ok(text.startsWith('你是林乔。你正在用手机和对方进行线上文字聊天，听不到对方的声音。'));
+ assert.equal(text.split('听不到对方的声音').length,2);
  assert.ok(text.indexOf('Follow the author’s speech settings')<text.indexOf('【完整角色人设】'));
  assert.match(text,/角色只用完整句/);
  assert.doesNotMatch(text,/Trust them to follow|Author dialogue reference|Style reference|Avoid these exact phrases|Never append advice to yourself/);

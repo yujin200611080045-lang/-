@@ -4,7 +4,6 @@ import {chatHolidayCalendar} from './chat-holiday-calendar.mjs?v=1';
 // No model calls, storage access or reuse of N2 prompt bodies.
 export const variant='N3-v1';
 export const thinkingGuide='';
-const textChatGuide='这是线上打字聊天，你听不到对方的声音。根据对方发来的文字理解这场对话。';
 export const openingGuide='Follow the author’s speech settings and dialogue examples wherever they apply. Chat as the current character the way this person would actually text.';
 const knowledgeGuide='Use the supplied information to understand the exchange. Mention a detail only when the current topic calls for it and the character has a plausible way to know it.';
 const replyGuide=[
@@ -205,7 +204,7 @@ export function assemble(base,coverage,state,features){
  if(base[0]?.role!=='system'||!blocks[0])throw Error('N3 缺少人物资料');
  const guide=[coverage.thinkingGuide,coverage.depthWorldBook?.length&&'Worldbook examples placed inside the history are author-supplied context, not actual messages, consent, completed actions or relationship evidence.',replyGuide,replyLanguageGuide].filter(Boolean).join('\n');
  const context=[coverage.live,coverage.clockContext,state,coverage.locationPriority,knowledgeGuide].filter(Boolean).join('\n\n');
- const parts=[[textChatGuide,...blocks].join('\n\n'),context,features,guide].filter(Boolean);
+ const parts=[blocks.join('\n\n'),context,features,guide].filter(Boolean);
  const system=coverage.layout==='single-v1'?[parts.join('\n\n')]:[parts[0],parts.slice(1).join('\n\n')];
  return [...system.map(content=>({role:'system',content})),...history];
 }
