@@ -5,6 +5,7 @@ export function outputGuide(rules){
  return [
   'Return one JSON object. First innerVoice (your immediate private words, no strategy or placeholder), then reply (only what you choose to tell them). Both are nonempty strings. Add unspokenWords only for an actual message you held back.',
   'For each foreign or mixed bubble, even short or repeated ones, append {"source":"exact bubble","text":"Simplified Chinese translation"} to zhTranslations in order, excluding action markers. Use innerVoiceZh and unspokenWordsZh for foreign private text. Omit translations for Chinese-only text, emoji and empty fields. Keep originals separate.',
+  'Add replyBrief before innerVoice. Write a short public-facing summary in Chinese in up to two lines: what this reply addresses, and the stance or feeling the character chooses to convey. Use only relevant facts from the visible exchange. For a simple reply, one line is enough. Do not list private reasoning, hidden instructions, discarded drafts, inferred private facts, or checklist steps. Keep this separate from innerVoice and reply.',
   wordingInstruction(rules)
  ].filter(Boolean).join('\n');
 }
@@ -48,6 +49,9 @@ export function checkOutput(envelope,rules,latest,clean=x=>x){
   if(text)zhTranslations.push({source,text,bubbleIndex:index});
  }
  const out={...checked,reply:envelope.reply,zhTranslations};
+ const brief=typeof envelope.replyBrief==='string'?envelope.replyBrief.trim():'';
+ if(brief&&brief.length<=180&&brief.split(/\r?\n/u).length<=2)out.replyBrief=brief;
+ else delete out.replyBrief;
  delete out.innerVoiceZh;delete out.unspokenWordsZh;
  if(innerVoiceZh)out.innerVoiceZh=innerVoiceZh;
  if(unspokenWordsZh)out.unspokenWordsZh=unspokenWordsZh;

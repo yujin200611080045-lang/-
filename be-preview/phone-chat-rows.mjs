@@ -135,6 +135,9 @@ export function renderChatRows(
           '<div class="chatstack' +
           (gift ? ' chatGiftStack' : '') +
           '">' +
+          (x.role==='assistant'&&x.replyBrief
+            ? '<details class="chatReplyBrief"><summary>接话简报</summary><small style="white-space:pre-line;overflow-wrap:anywhere">'+esc(x.replyBrief)+'</small></details>'
+            : '') +
           (gift
             ? chatGiftMarkup(x, gift, hi)
             : couplePlaceholder ? '' : parts
@@ -171,6 +174,7 @@ export function renderChatRows(
           x.role,
           x.content,
           x.bubbleFormat,
+          x.replyBrief,
           parts.length,
           x.quote?.speaker,
           x.quote?.text,

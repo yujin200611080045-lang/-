@@ -1,9 +1,9 @@
-import {checkOutput,outputGuide} from "./online-n3-output.mjs?v=36";
+import {checkOutput,outputGuide} from "./online-n3-output.mjs?v=37";
 import {fitRequest,protectedText} from "./online-n3-budget.mjs?v=4";
 import * as onlineN3 from './online-n3.mjs?v=47';
 import {createX} from './phone-x.mjs?v=4';
 import * as healthApp from './phone-health.mjs?v=3';
-import * as chatRows from './phone-chat-rows.mjs?v=6';
+import * as chatRows from './phone-chat-rows.mjs?v=7';
 import * as chatReceipts from './phone-chat-receipts.mjs?v=2';
 import * as stickerLibrary from './phone-sticker-library.mjs?v=1';
 import {installPageTrace} from './phone-page-lifecycle.mjs?v=2';
@@ -505,7 +505,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=1052',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=1053',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);
