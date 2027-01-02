@@ -1681,12 +1681,12 @@ export function finalizeLiveCognitionBudget(context){
 // must never erase the only available evidence for a subjective experience.
 export function referenceChatHistory(ctx,messages){
  const turns=[];
- let user='';
+ let inputs=[];
  for(const row of messages){
-  if(row.role==='user')user=typeof row.content==='string'?row.content.trim():'';
+  if(row.role==='user')inputs.push(typeof row.content==='string'?row.content.trim():null);
   if(row.role!=='assistant')continue;
-  turns.push({user,role:typeof row.content==='string'?row.content.trim():''});
-  user='';
+  turns.push({user:inputs.includes(null)?null:inputs.join('\n'),inputCount:inputs.length,role:typeof row.content==='string'?row.content.trim():''});
+  inputs=[];
  }
  const result={...ctx};
  for(const [key,body,input] of [['recentSituations','role','user'],['recentSubjectiveExperiences','sent','received']]){
@@ -1696,7 +1696,7 @@ export function referenceChatHistory(ctx,messages){
    const matches=t=>t.role===row[body]&&(!row[input]||t.user===row[input]);
    const i=turns.findIndex(matches);
    if(i<0||i!==turns.findLastIndex(matches))return row;
-   const copy={...row,chatRef:'聊天历史倒数第'+(turns.length-i)+'条角色消息'+(row[input]?'及其上一条用户消息':'')};
+   const copy={...row,chatRef:'聊天历史倒数第'+(turns.length-i)+'条角色消息'+(row[input]?(turns[i].inputCount>1?'及其前面连续的用户消息':'及其上一条用户消息'):'')};
    delete copy[body];delete copy[input];
    return copy;
   });
