@@ -48,6 +48,19 @@ test('New Year greeting gets calendar facts in the final N3 block only when rele
  assert.equal(n3.replyTailForTurn(null,'新年快乐'),n3.replyTail);
  assert.equal(n3.replyTailForTurn(f.cog.replyCoverage.clock,'刚到家'),n3.replyTail);
 });
+test('calendar dates and pending appointments share the tail evidence path',async()=>{
+ const f=fixture('layered-v1','好',false),point={roleLocal:{date:'2027-01-02'}};
+ const clock={currentInputFirst:point,currentInputLast:point};
+ f.cog.replyCoverage.clock=clock;
+ f.ctx.db.coupleSpaces={c:{status:'active',dates:[{title:'领养纪念日',date:'2023-01-02',yearly:true}]}};
+ f.cog.context={unresolved:[{anticipation:{quote:'我们约好下午去看电影',dueAt:'2027-01-02T08:00:00Z',minutesUntilExpected:35}}]};
+ await f.go({},undefined,[],'领养纪念日快乐！我们约好下午去看电影对吧');
+ const tail=f.sent[0].at(-1).content;
+ assert.match(tail,/当天是领养纪念日/);
+ assert.match(tail,/距预计时间约 35 分钟/);
+ assert.ok(tail.endsWith(n3.replyTail));
+ assert.equal(n3.replyTailForTurn(clock,'我刚到家',{calendar:f.ctx.db.coupleSpaces.c,unresolved:f.cog.context.unresolved}),n3.replyTail);
+});
 for(const mode of ['假','截断','searchFail'])test(mode,async()=>{
  const f=fixture('single-v1',mode,false);await assert.rejects(f.go,/没有真实搜索记录|截断|联网失败/);assert.equal(f.sent.length,1);
 });
