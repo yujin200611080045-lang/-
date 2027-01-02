@@ -114,9 +114,11 @@ function timeFactsForTurn(clock,latest,calendar,unresolved){
 }
 export function replyTailForTurn(clock,latest,{calendar,unresolved,readTiming,authorExampleCue}={}){
  const facts=timeFactsForTurn(clock,latest,calendar,unresolved);
+ const currentText=String(latest??'').replace(/【引用消息】[^\n]*\n【回复】/gu,'');
+ const needsReadTiming=/(?:何时|什么时候|几点|多久|刚才|刚刚|已经|是不是|有没有|有没|没|才|已读).{0,8}(?:看到|看见|读到|已读)|(?:看到|看见|读到|已读).{0,8}(?:了吗|多久|几点|什么时候|才回|没回|不回)/u.test(currentText);
  return [
   facts.length?'【本轮相关日期】\n'+facts.join('\n'):'',
-  readTiming?'【本轮已读时间】\n已确认的时间记录（UTC）：'+JSON.stringify(readTiming)+'。openedChatAt 是用户首次打开会话并看到上一条角色消息的时间，userSentReplyAt 是用户实际发送本批第一条消息的时间。间隔只说明过去多久，不能据此判断用户的心情或原因。':'',
+  readTiming&&needsReadTiming?'【本轮已读时间】\n已确认的时间记录（UTC）：'+JSON.stringify(readTiming)+'。openedChatAt 是用户首次打开会话并看到上一条角色消息的时间，userSentReplyAt 是用户实际发送本批第一条消息的时间。间隔只说明过去多久，不能据此判断用户的心情或原因。':'',
   authorExampleCue?[turnFocusGuide,'【本轮口吻参考】\n以下是作者提供的对话示例。只在关系和情境相符时参考表达方式。示例中的事件和台词属于示例本身。\n'+authorExampleCue,voiceAndSelfCheck].join('\n\n'):replyTail,
  ].filter(Boolean).join('\n\n');
 }
