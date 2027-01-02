@@ -382,8 +382,9 @@ export function n3ClockInstruction(clock){
   clock.geographicZone&&'Only confirmed arrivals change location. Uncertain zones retain the last confirmed zone. Travel plans or switching to chat prove no movement.',
   clock.historical&&'Historical times may be reconstructed with current zone settings.',
   'Keep past meetings and birthdays in their original context. A new chat or matching date does not replay them. Never infer missing years.',
-  interval&&'[Contact interval] '+JSON.stringify(interval),
+  interval&&'[Contact interval] '+JSON.stringify({...interval,gapBand:interval.sinceRoleReplyMinutes<10?'under-10-minutes':interval.sinceRoleReplyMinutes<60?'short-pause':interval.sinceRoleReplyMinutes<360?'several-hours':interval.sinceRoleReplyMinutes<1440?'long-gap':'one-day-or-more'}),
   interval&&'Only sinceRoleReplyMinutes measures the gap to the first input. Exclude typing and processing time. A gap alone implies no waiting, neglect, cause or broken promise. Check outcomes and let expectations and circumstances determine relevance.',
+  interval&&'【联系间隔与对方作息】短暂停顿可以自然接着聊。隔了几小时或一天以上，可以按双方的关系、平时的联系习惯和上一轮实际聊的事判断这段间隔有没有意义。作息以你们平时聊天中确实了解到的情况为依据，钟点和联系间隔只提供背景。对方没回消息时，先当作对方可能还没看手机，不能把没回消息当成对方正在睡觉的证据。就算符合平时作息，也只是一种可能，有明确依据才可以当作事实。',
   clock.contactRhythm&&'Contact rhythm is limited history, not a deadline or evidence of intent.'
  ].filter(Boolean).join('\n');
 }
