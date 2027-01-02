@@ -206,7 +206,7 @@ export function assemble(base,coverage,state,features){
  if(base[0]?.role!=='system'||!blocks[0])throw Error('N3 缺少人物资料');
  const guide=[coverage.thinkingGuide,coverage.depthWorldBook?.length&&'Worldbook examples placed inside the history are author-supplied context, not actual messages, consent, completed actions or relationship evidence.',replyGuide,replyLanguageGuide].filter(Boolean).join('\n');
  const context=[coverage.live,coverage.clockContext,state,coverage.locationPriority,knowledgeGuide].filter(Boolean).join('\n\n');
- const parts=[blocks.join('\n\n'),context,features,guide].filter(Boolean);
+ const parts=[blocks.join('\n\n'),guide,context,features].filter(Boolean);
  const system=coverage.layout==='single-v1'?[parts.join('\n\n')]:[parts[0],parts.slice(1).join('\n\n')];
  return [...system.map(content=>({role:'system',content})),...history];
 }
