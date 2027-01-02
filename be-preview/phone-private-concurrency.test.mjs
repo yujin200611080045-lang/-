@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import {createModelTasks} from './phone-model-tasks.mjs';
 const html=readPhoneSource();
 const source=inspectorSource(html)+
+ html.slice(html.indexOf('function chatQuoteLine('),html.indexOf('function quoteChatMessage('))+
  html.slice(html.indexOf('const beChatBubbleProgress='),html.indexOf('function normalChatRowParts('))+
  html.slice(html.indexOf('function beN3Turn('),html.indexOf('function beCreativeRerollEligible('))+
  html.slice(html.indexOf('function beCheckN3Wording('),html.indexOf('function beVoiceEndingCue('))+

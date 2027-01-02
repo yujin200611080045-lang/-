@@ -2431,7 +2431,8 @@ export const CognitiveCore={
   if(input.offlineChapterId!==undefined&&(input.source!=='offline'||!text(input.offlineChapterId,100)||!messageIds.includes(input.offlineChapterId)||branch.history.some(r=>!r.invalidated&&r.offlineChapterId===input.offlineChapterId)))return hub;
   const observed=(Array.isArray(input.observed)?input.observed:[]).slice(-24).flatMap(row=>{
    if(!object(row)||!['role','mask','reported'].includes(row.actor)||!text(row.text,2000))return [];
-   return [{actor:row.actor,text:text(row.text,2000),...(input.offlineChapterId&&['heard','seen','self'].includes(row.kind)?{kind:row.kind}:{}),...(messageIds.includes(row.messageId)?{messageId:row.messageId}:{})}];
+   const speaker=text(row.quoteReference?.speaker,120),quotedText=text(row.quoteReference?.text,1000);
+   return [{actor:row.actor,text:text(row.text,2000),...(speaker&&quotedText?{quoteReference:{speaker,text:quotedText}}:{}),...(['photo','sticker'].includes(row.attachmentKind)?{attachmentKind:row.attachmentKind}:{}),...(input.offlineChapterId&&['heard','seen','self'].includes(row.kind)?{kind:row.kind}:{}),...(messageIds.includes(row.messageId)?{messageId:row.messageId}:{})}];
   });
   // A completed offline source can be registered even when its witness extraction failed.
   // It is auditable but not a fact or a state transition until evidence is available.
