@@ -61,6 +61,15 @@ test('calendar dates and pending appointments share the tail evidence path',asyn
  assert.ok(tail.endsWith(n3.replyTail));
  assert.equal(n3.replyTailForTurn(clock,'我刚到家',{calendar:f.ctx.db.coupleSpaces.c,unresolved:f.cog.context.unresolved}),n3.replyTail);
 });
+test('bundled calendar supplies each year’s festival date without treating extra holidays as festivals',()=>{
+ const clock=date=>({currentInputFirst:{roleLocal:{date}}});
+ assert.match(n3.replyTailForTurn(clock('2026-09-25'),'中秋快乐'),/2026-09-25.*当天是中秋节/);
+ assert.match(n3.replyTailForTurn(clock('2027-09-16'),'中秋快乐'),/2027-09-16.*前一日是中秋节/);
+ assert.match(n3.replyTailForTurn(clock('2027-02-06'),'春节快乐'),/当天是春节/);
+ assert.match(n3.replyTailForTurn(clock('2027-02-07'),'春节快乐'),/前一日是春节/);
+ assert.equal(n3.replyTailForTurn(clock('2027-02-08'),'春节快乐'),n3.replyTail);
+ assert.match(n3.replyTailForTurn(clock('2027-02-05'),'除夕快乐'),/当天是农历除夕/);
+});
 for(const mode of ['假','截断','searchFail'])test(mode,async()=>{
  const f=fixture('single-v1',mode,false);await assert.rejects(f.go,/没有真实搜索记录|截断|联网失败/);assert.equal(f.sent.length,1);
 });

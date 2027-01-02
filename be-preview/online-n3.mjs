@@ -1,3 +1,5 @@
+import {chatHolidayCalendar} from './chat-holiday-calendar.mjs?v=1';
+
 // N3 owns online rules, optional update schema and final message ordering.
 // No model calls, storage access or reuse of N2 prompt bodies.
 export const variant='N3-v1';
@@ -49,14 +51,20 @@ const replySelfCheck=`【输出前自检】
 输出前把本轮气泡连起来读。后一句如果只是换个说法重复前一句已经传达的意思或态度，就删掉。`;
 export const replyTail='【生成前提醒】\n接住对方刚说的话。用你平时给这个人发消息的口吻，说你此刻想说的。说到位就停。\n\n以下自检只针对正文 reply。最终只返回约定的输出字段。\n'+replySelfCheck;
 // Calendar entries and scoped chat records supply evidence to the same reply tail.
-const publicChatDates=[
- {title:'公历元旦',date:'01-01',yearly:true,aliases:['元旦','新年快乐','happy new year']},
- {title:'圣诞节',date:'12-25',yearly:true,aliases:['圣诞','merry christmas']},
-];
+const holidayWording={
+ '元旦':{title:'公历元旦',aliases:['元旦','新年快乐','happy new year']},
+ '春节':{aliases:['新春','过年','新年快乐','lunar new year','chinese new year']},
+ '圣诞节':{aliases:['merry christmas','christmas']},
+};
 const dayOffset=86400000;
-function datesForChat(space){
- if(space?.status!=='active')return publicChatDates;
- return [...publicChatDates,
+function datesForChat(near,space){
+ const years=[...new Set(near.map(date=>date.slice(0,4)))];
+ const publicDates=years.flatMap(year=>(chatHolidayCalendar[year]??[]).map(([date,name])=>({
+  date,title:holidayWording[name]?.title??name,
+  aliases:[name,name.replace(/^农历/u,'').replace(/节$/u,''),...(holidayWording[name]?.aliases??[])],
+ })));
+ if(space?.status!=='active')return publicDates;
+ return [...publicDates,
   {title:'恋爱纪念日',date:space.startDate,yearly:true,aliases:['在一起的纪念日','周年']},
   {title:'角色生日',date:space.birthdays?.role,yearly:true,aliases:['你生日','你的生日']},
   {title:'对方生日',date:space.birthdays?.mask,yearly:true,aliases:['我生日','我的生日']},
@@ -66,7 +74,7 @@ function datesForChat(space){
 function nearbyCalendarFacts(date,day,spoken,space){
  const near=[-1,0,1].map(offset=>new Date(day+offset*dayOffset).toISOString().slice(0,10));
  const relations=['前一日是','当天是','次日是'];
- return datesForChat(space).flatMap(entry=>{
+ return datesForChat(near,space).flatMap(entry=>{
   const title=String(entry?.title??'').trim().slice(0,80);
   const stored=entry?.date;
   if(!title||typeof stored!=='string'||! /^(?:\d{4}-)?\d{2}-\d{2}$/u.test(stored))return [];
