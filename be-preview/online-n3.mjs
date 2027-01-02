@@ -49,8 +49,9 @@ const replySelfCheck=`【输出前自检】
 输出前自检哪些话是无意义的状态解读，哪些话主谓宾过于完整导致句子过于书面化，哪些话冗杂无用还可以再压缩。能用一个字表达的就不要用两个字。
 输出前把本轮气泡连起来读。后一句如果只是换个说法重复前一句已经传达的意思或态度，就删掉。`;
 const turnFocusGuide='【本轮接话重点】\n把对方这轮发来的几条消息放在一起看。有引用时，结合被引用的话理解新消息；没有引用时，结合最近的对话。留意对方这轮在做什么，以及有什么需要你接住。只挑值得回应的部分。你有没有自己的话想补，由你当下的想法和两人的关系决定。';
+const responsePlanGuide='【本轮回应方向】\n先确认对方这轮在接什么。接着按角色的处境和两人的关系，选一个当下值得说的重点，决定哪些话留在心里。再把选好的方向写成这个人会发的消息，一句够了就停。先在 replyBrief 简短写下选定的回应方向，简单的一轮一句就够，再写心声和正文。';
 const voiceAndSelfCheck='以下自检只针对正文 reply。最终只返回约定的输出字段。\n'+replySelfCheck;
-export const replyTail=turnFocusGuide+'\n\n'+voiceAndSelfCheck;
+export const replyTail=[turnFocusGuide,responsePlanGuide,voiceAndSelfCheck].join('\n\n');
 // Calendar entries and scoped chat records supply evidence to the same reply tail.
 const holidayWording={
  '元旦':{title:'公历元旦',aliases:['元旦','新年快乐','happy new year']},
@@ -131,7 +132,7 @@ export function replyTailForTurn(clock,latest,{calendar,unresolved,readTiming,au
  return [
   facts.length?'【本轮相关日期】\n'+facts.join('\n'):'',
   readTiming&&needsReadTiming?'【本轮已读时间】\n已确认的时间记录（UTC）：'+JSON.stringify(readTiming)+'。openedChatAt 是用户首次打开会话并看到上一条角色消息的时间，userSentReplyAt 是用户实际发送本批第一条消息的时间。间隔只说明过去多久，不能据此判断用户的心情或原因。':'',
-  authorExampleCue?[turnFocusGuide,'【本轮口吻参考】\n以下是作者提供的对话示例。只在关系和情境相符时参考表达方式。示例中的事件和台词属于示例本身。\n'+authorExampleCue,voiceAndSelfCheck].join('\n\n'):replyTail,
+  authorExampleCue?[turnFocusGuide,'【本轮口吻参考】\n以下是作者提供的对话示例。只在关系和情境相符时参考表达方式。示例中的事件和台词属于示例本身。\n'+authorExampleCue,responsePlanGuide,voiceAndSelfCheck].join('\n\n'):replyTail,
  ].filter(Boolean).join('\n\n');
 }
 const compatibility='Use available actions by choice. Claim success only after confirmation.';
