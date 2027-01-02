@@ -682,6 +682,14 @@ function beWorldBookTurnRoll(entry,seed){
  for(let i=0;i<key.length;i++)hash=Math.imul(hash^key.charCodeAt(i),16777619);
  return (hash>>>0)/4294967296;
 }
+const beReplyBubbleOptions=[{id:'four',name:'1–4 条'},{id:'unlimited',name:'不限制'},{id:'six',name:'最多 6 条'}];
+function beReplyBubbleMode(value){
+ return beReplyBubbleOptions.some(option=>option.id===value)?value:'four';
+}
+function beReplyBubbleGuide(value){
+ const mode=beReplyBubbleMode(value);
+ return mode==='unlimited'?'\n【每轮回复条数】按当前话题决定气泡数，不设条数上限。':'\n【每轮回复条数】正文每个非空行是一条气泡。本轮用 '+(mode==='six'?'1–6':'1–4')+' 条气泡说完，一条够用就发一条。';
+}
 function buildChatInput(c,m,msg,sentAt,history=historyFor(c,m),recordedClock,replay,inputs){
  if(inputs){
   c={...c,worldBook:inputs.worldBook};
@@ -698,7 +706,7 @@ function buildChatInput(c,m,msg,sentAt,history=historyFor(c,m),recordedClock,rep
   const keep=selectedMemory.filter((row,i)=>!i||row.pinned||row.userEdited||window.__onlineN3.protectedText(row.text));
   if(keep.length<selectedMemory.length)optional.leanLive=memoryContext(c,m,memory,msg,keep,traitContext.n3)+live.slice(summaries.length);
  }
- return {messages:styleLabAppend(messages,beLiveVoiceRules(Boolean(c.outputLanguage?.trim()&&!/^(中文|简体中文|汉语|zh(-cn)?)$/i.test(c.outputLanguage.trim()))||beHasForeignLetters(msg)||beHasForeignLetters(traitTexts.at(-1)),wording)+(traitContext.n3?'':beVoiceEndingCue(history))+(beReactionSticker(unansweredBubbles(history))?traitContext.n3?'\nTo echo their last sticker alone, set reply to [表情包].':'\n若想单独回发对方最后这张表情包，reply 只填 [表情包]。也可自行选择其他回应。':'')+(c.outputLanguage?.trim()?traitContext.n3?'\nUse '+c.outputLanguage.trim()+' for reply, innerVoice and unspokenWords unless the card explicitly specifies otherwise.':'\n【角色输出语言】正式 reply 的自然聊天原文使用 '+c.outputLanguage.trim()+'；原文不要混入中文译文，心声及未说出口的话也使用该语言（人设明确要求其他语言时从其规定）。保留原有 JSON、换行与功能标记。':'')),prior,relSnap,replyCoverage:{optional,userBubbles:prior.filter(r=>r.role==='user').map(r=>bubbleGroups.get(r)),relationshipScopeIncluded:window.__beCognitive?.CognitiveCore?.hasRelationshipScope?.(languageBase)===true,sharingEnabled:traitPlan.rows.some(e=>e.id==='natural-life-sharing'),renderedPresetChars:languageBase.length,inspectNames:traitPlan.rows.map(e=>e.name),presetStats:{full:traitPlan.fullChars,sent:traitPlan.chars,samples:traitPlan.selected.map(x=>traitPlan.rows.find(e=>e.id===x.id).name+' #'+x.n+'（'+x.source+'）')},wording,authorExampleCue:n3?window.__onlineN3.authorExampleCue([{label:'original language supplement',text:rawLanguage,dedicated:true},{label:'original character card',text:personaBlock},{label:'active world lore before the card',text:worldBook.before},{label:'active world lore after the card',text:worldBook.after}],msg,c.name):'',depthWorldBook:worldBook.depthEntries,worldBookOmissions:worldBook.omitted,baseVariant:traitContext.n3?'N3-v1':'N2-cn-v1',strongPersonaFidelity:beStrongPersonaFidelity(c,m),languageMode:'natural',layout,live,sharedOffline,locationPriority,languageMaterial:'',languageBase:'',traitPriority,budgetProfile,historyBudget:historySelection?.stats,recentStart:historySelection.recentStart,rawRecall:historySelection.older,clock,persona:personaBlock,roleSource:{roleId:c.id,maskId:m.id,roleName:c.name??'',persona:personaBlock,language:rawLanguage,identityMaterial,worldBookCount:worldBook.count??0,worldBefore:worldBook.before??'',worldAfter:worldBook.after??''},relationship:'',memory:selectedMemory.map(e=>({id:window.__beMemorySummary.summaryId(e),start:e.start,end:e.end,text:e.text}))}}}
+ return {messages:styleLabAppend(messages,beLiveVoiceRules(Boolean(c.outputLanguage?.trim()&&!/^(中文|简体中文|汉语|zh(-cn)?)$/i.test(c.outputLanguage.trim()))||beHasForeignLetters(msg)||beHasForeignLetters(traitTexts.at(-1)),wording)+beReplyBubbleGuide(inputs?inputs.replyBubbleMode:m.onlineReplyBubbleModes?.[c.id])+(traitContext.n3?'':beVoiceEndingCue(history))+(beReactionSticker(unansweredBubbles(history))?traitContext.n3?'\nTo echo their last sticker alone, set reply to [表情包].':'\n若想单独回发对方最后这张表情包，reply 只填 [表情包]。也可自行选择其他回应。':'')+(c.outputLanguage?.trim()?traitContext.n3?'\nUse '+c.outputLanguage.trim()+' for reply, innerVoice and unspokenWords unless the card explicitly specifies otherwise.':'\n【角色输出语言】正式 reply 的自然聊天原文使用 '+c.outputLanguage.trim()+'；原文不要混入中文译文，心声及未说出口的话也使用该语言（人设明确要求其他语言时从其规定）。保留原有 JSON、换行与功能标记。':'')),prior,relSnap,replyCoverage:{optional,userBubbles:prior.filter(r=>r.role==='user').map(r=>bubbleGroups.get(r)),relationshipScopeIncluded:window.__beCognitive?.CognitiveCore?.hasRelationshipScope?.(languageBase)===true,sharingEnabled:traitPlan.rows.some(e=>e.id==='natural-life-sharing'),renderedPresetChars:languageBase.length,inspectNames:traitPlan.rows.map(e=>e.name),presetStats:{full:traitPlan.fullChars,sent:traitPlan.chars,samples:traitPlan.selected.map(x=>traitPlan.rows.find(e=>e.id===x.id).name+' #'+x.n+'（'+x.source+'）')},wording,authorExampleCue:n3?window.__onlineN3.authorExampleCue([{label:'original language supplement',text:rawLanguage,dedicated:true},{label:'original character card',text:personaBlock},{label:'active world lore before the card',text:worldBook.before},{label:'active world lore after the card',text:worldBook.after}],msg,c.name):'',depthWorldBook:worldBook.depthEntries,worldBookOmissions:worldBook.omitted,baseVariant:traitContext.n3?'N3-v1':'N2-cn-v1',strongPersonaFidelity:beStrongPersonaFidelity(c,m),languageMode:'natural',layout,live,sharedOffline,locationPriority,languageMaterial:'',languageBase:'',traitPriority,budgetProfile,historyBudget:historySelection?.stats,recentStart:historySelection.recentStart,rawRecall:historySelection.older,clock,persona:personaBlock,roleSource:{roleId:c.id,maskId:m.id,roleName:c.name??'',persona:personaBlock,language:rawLanguage,identityMaterial,worldBookCount:worldBook.count??0,worldBefore:worldBook.before??'',worldAfter:worldBook.after??''},relationship:'',memory:selectedMemory.map(e=>({id:window.__beMemorySummary.summaryId(e),start:e.start,end:e.end,text:e.text}))}}}
 
 // One completed round includes all consecutive user bubbles and one assistant reply.
 function completedRoundStarts(history){
@@ -1576,7 +1584,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.1025',
+      '导航栏位置检测 · V0.10.1.1026',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -2210,7 +2218,7 @@ function beN3Turn(c,m,p,history,when,index){
   sharedWorldBook:db.sharedWorldBook,worldBook:c.worldBook,
   wording:api?.wordingFor(wordingState,c.id,m.id),
   wordingCue:api?.wordingPatternCue(wordingState,c.id,m.id,history.slice(0,index)),
-  switches:m.onlinePresetSwitches?.[c.id],strong:m.chatStrongPersonaFidelity?.[c.id],
+  switches:m.onlinePresetSwitches?.[c.id],strong:m.chatStrongPersonaFidelity?.[c.id],replyBubbleMode:m.onlineReplyBubbleModes?.[c.id],
   thinking:{shared:guide?.shared,roles:{[c.id]:guide?.roles?.[c.id]}}
  });
  const rows=history.slice(),cutoff=index??rows.length;
@@ -5964,7 +5972,7 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null,expand=false
   const basePrompt=beOfflineBuildPrompt(c,m,thread,{reroll,wordingState,lengthReference:expected,chapterId:expected?.id,chapterTime:expected?.time,captureCognition:v=>{cognitiveContext=v},captureQualityEvidence:v=>{qualityEvidence=v}}),commitCognition=!!cognitiveContext;
   const modelPreset=beCognitivePreset(c),writingPreset=api.resolveOfflinePreset(db.offlinePresets,thread.presetId);
   const prompt=expand?api.offlineExpansionPrompt(basePrompt,expected,thread.range):basePrompt;
-  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.1025',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
+  const traceLabel=[expand?'扩写':reroll?'重新生成':'篇章回复','V0.10.1.1026',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
   beOfflineRememberPrompt(key,prompt,traceLabel);
   const metrics={},raw=await request(modelPreset,prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,effort:beThinkingSettings('offline',c).effort,silent:true,offlineOutputLimit:thread.outputLimit,offlineMaxWords:thread.range.max,taskScope:'offline-longform:'+key});
   const result=api.offlineLocalResult(raw,thread.range,metrics.finishReason,{commitCognition});
@@ -7992,7 +8000,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.1025'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.1026'});
 }
 function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
@@ -8768,13 +8776,29 @@ function beOnlinePresetPage(){
    [...beN3TraitGroups(members)].map(([axis,items])=>'<p class="meta">'+esc(axis)+'</p>'+items.map(row).join('')).join('')+
    (guide?'<details class="beOnlinePresetEntry" data-entry="trait-scope" '+(expanded.has('trait-scope')?'open':'')+'><summary>当前强化规则</summary><pre>'+esc(guide)+'</pre></details>':'');
  };
- shell.innerHTML='<section class="beOnlinePresetPage"><header class="beOfflineHead"><button data-back type="button" aria-label="返回">‹</button><strong>线上预设</strong><span aria-hidden="true"></span></header><div class="beOnlinePresetBody"><p class="beOnlinePresetKicker">BUILT-IN / '+naturalExperimentId(c)+'</p><h1>内置预设</h1><p class="meta">按角色与面具独立保存 · '+on+'/'+entries.length+' 条已开启</p><div class="beOnlinePresetScope"><label>角色<select data-role>'+opt(db.cards,c.id)+'</select></label><label>面具<select data-mask>'+opt(db.masks,m.id)+'</select></label></div>'+groups.map(groupHtml).join('')+'<h2>固定资料与协议</h2>'+['完整原始人设、语言例句与世界书','历史消息与长期记忆','心声与聊天消息格式','认知数据协议（认知启用时）'].map(n=>'<div class="beOnlinePresetLocked">'+n+'<small>必开</small></div>').join('')+'<p class="meta">关闭可选条目仅影响后续线上聊天，不改变角色卡、认知数据或线下预设。</p><button class="beOnlinePresetReset" data-reset>恢复内置默认开关</button><p role="status"></p></div></section>';
+ shell.innerHTML='<section class="beOnlinePresetPage"><header class="beOfflineHead"><button data-back type="button" aria-label="返回">‹</button><strong>线上预设</strong><span aria-hidden="true"></span></header><div class="beOnlinePresetBody"><p class="beOnlinePresetKicker">BUILT-IN / '+naturalExperimentId(c)+'</p><h1>内置预设</h1><p class="meta">按角色与面具独立保存 · '+on+'/'+entries.length+' 条已开启</p><div class="beOnlinePresetScope"><label>角色<select data-role>'+opt(db.cards,c.id)+'</select></label><label>面具<select data-mask>'+opt(db.masks,m.id)+'</select></label><label>每轮回复条数<select data-reply-bubbles>'+opt(beReplyBubbleOptions,beReplyBubbleMode(m.onlineReplyBubbleModes?.[c.id]))+'</select></label></div>'+groups.map(groupHtml).join('')+'<h2>固定资料与协议</h2>'+['完整原始人设、语言例句与世界书','历史消息与长期记忆','心声与聊天消息格式','认知数据协议（认知启用时）'].map(n=>'<div class="beOnlinePresetLocked">'+n+'<small>必开</small></div>').join('')+'<p class="meta">关闭可选条目仅影响后续线上聊天，不改变角色卡、认知数据或线下预设。</p><button class="beOnlinePresetReset" data-reset>恢复内置默认开关</button><p role="status"></p></div></section>';
  const root=shell.querySelector('.beOnlinePresetPage'),status=root.querySelector('[role=status]');
  root.querySelector('[data-back]').onclick=()=>{const back=view==='onlinepresets'?beOnlinePresetBack:'home';beOnlinePresetTarget=null;openApp(back)};
  beThinkingEditor(root.querySelector('.beOnlinePresetScope'),'online',c);
  if(naturalExperimentId(c)==='N3')beOnlineWordingEditor(root.querySelector('.beOnlinePresetScope'),c,m);
  root.querySelector('.beOnlinePresetBody').scrollTop=scroll;
  for(const field of ['role','mask'])root.querySelector('[data-'+field+']').onchange=e=>{beOnlinePresetTarget={cid:field==='role'?e.target.value:c.id,mid:field==='mask'?e.target.value:m.id};beOnlinePresetPage()};
+ const replyBubbles=root.querySelector('[data-reply-bubbles]');
+ replyBubbles.onchange=async()=>{
+  if(beOnlinePresetWriting)return;
+  beOnlinePresetWriting=true;
+  const controls=[...root.querySelectorAll('input,select,button')];
+  controls.forEach(control=>control.disabled=true);
+  try{
+   await beSaveUserValue(m,'onlineReplyBubbleModes',{...m.onlineReplyBubbleModes,[c.id]:beReplyBubbleMode(replyBubbles.value)});
+  }catch(error){
+   replyBubbles.value=beReplyBubbleMode(m.onlineReplyBubbleModes?.[c.id]);
+   status.textContent='保存失败：'+error.message;
+  }finally{
+   beOnlinePresetWriting=false;
+   controls.forEach(control=>control.disabled=false);
+  }
+ };
  async function write(entry,enabled){
   if(beOnlinePresetWriting)return;beOnlinePresetWriting=true;
   const controls=[...root.querySelectorAll('input,select,button')];controls.forEach(x=>x.disabled=true);
