@@ -435,7 +435,7 @@ export function geographicClockZone(value){
  for(const [zone,names] of clockCities)for(const name of names.split(' ')){const term=name.replace(/-/g,' ');if(/^[A-Za-z]/.test(term)?new RegExp('\\b'+term+'\\b','i').test(raw):raw.includes(term))zones.add(zone)}
  return zones.size===1?[...zones][0]:'';
 }
-export function roleGeographicClock(thread,history=[],cutoff=Infinity,{homeZone='',deviceZone=''}={}){
+export function roleGeographicClock(thread,history=[],cutoff=Infinity,{homeZone='',deviceZone='',actor='role'}={}){
  const rows=[];
  for(const row of offlineExperienceArchive(thread??{})){
   const stamp=Date.parse(row.time);if(!Number.isFinite(stamp)||stamp>cutoff)continue;
@@ -455,16 +455,18 @@ export function roleGeographicClock(thread,history=[],cutoff=Infinity,{homeZone=
   if(row.kind==='presence'){
    const {p,stamp}=row;
    // A validated role location is more specific than merely being together.
-   const zone=geographicClockZone(p.roleLocation);
-   if(zone&&p.quotes.some(q=>q.includes(p.roleLocation)&&!presenceHypothesis.test(q)))apply(zone,'location',p.roleLocation,stamp);
-   else if(p.status!=='apart'&&/^(?:对方|用户|玩家)(?:的)?(?:家|所在地|城市|住处)$/.test(p.roleLocation))apply(deviceZone,'visit-user',p.roleLocation,stamp);
+   const location=actor==='user'?p.otherLocation:p.roleLocation;
+   const zone=geographicClockZone(location);
+   if(zone&&p.quotes.some(q=>q.includes(location)&&!presenceHypothesis.test(q)))apply(zone,'location',location,stamp);
+   else if(actor==='role'&&p.status!=='apart'&&/^(?:对方|用户|玩家)(?:的)?(?:家|所在地|城市|住处)$/.test(p.roleLocation))apply(deviceZone,'visit-user',p.roleLocation,stamp);
    continue;
   }
   for(const clause of String(row.text??'').split(/[。！？!?；\n]/)){
    const t=clause.trim().replace(/^[“”"'‘’]+|[“”"'‘’]+$/g,'');if(!t||t.length>240||presenceHypothesis.test(t)||privateCue.test(t)||/曾经|以前|上次|去年|回忆|本来|差点|没到|还在路上|还在飞机|即将|快到|快回|马上|等我|等你|想去|去过|假装|梦见/.test(t))continue;
    // The speaker's arrival is unambiguous; a user's arrival at the role's
    // home never moves the role to the user's device zone.
-   const roleText=row.actor==='role'?t.replace(/^我(?!们)/,'角色'):t.replace(/^你(?!们)/,'角色');
+   if(actor==='user'&&row.actor!=='user')continue;
+   const roleText=row.actor===actor?t.replace(/^我(?!们)/,'角色'):t.replace(/^你(?!们)/,'角色');
    const m=roleText.match(/^角色(?:现在|已经|刚刚|刚|终于|今天)?(?:抵达|到达|来到|到了|回到了|回到|搬到了|搬到|现在在|正在|在)([^，,。]{1,45})/);
    const home=/^角色(?:已经|刚刚|刚|终于|现在)?(?:回到(?:了)?(?:自己家|自己的家|常住地|原来的城市|家乡)|回家了|到自己家了)/.test(roleText);
    if(home){apply(homeZone||deviceZone,'returned-home','常住地',row.stamp);continue}
@@ -472,7 +474,7 @@ export function roleGeographicClock(thread,history=[],cutoff=Infinity,{homeZone=
    const dest=m[1];if(/^(?:去|往|飞往|前往|路上|赶往|准备|计划|考虑|想|等|看|读|写|听|研究|搜索|订|买|查|联系|问|聊|说)/.test(dest)||/航班上|飞机上|火车上|途中|路上/.test(dest))continue;const zone=geographicClockZone(dest);
    if(zone){apply(zone,'location',dest,row.stamp);continue}
    const userPlace=row.actor==='role'?/^(?:你家|你那边|你那里|你这边|你这里|你身边|你的所在地|你的城市)/:/^(?:我家|我这边|我这里|我那里|我身边|我的所在地|我的城市)/;
-   if(userPlace.test(dest)){apply(deviceZone,'visit-user','用户所在地',row.stamp);continue}
+   if(actor==='role'&&userPlace.test(dest)){apply(deviceZone,'visit-user','用户所在地',row.stamp);continue}
    if(/机场|车站|飞机|火车|酒店|公寓|客厅|卧室|厨房|楼下|附近/.test(dest))continue;
    if(/^(?:抵达|到达|来到|到了|回到|搬到)/.test(roleText.replace(/^角色(?:现在|已经|刚刚|刚|终于|今天)?/,'')))uncertain(row.stamp);
   }

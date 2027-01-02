@@ -652,3 +652,23 @@ test('online requests keep bubble splitting and ignore retired count preferences
  const bubbles=Array.from({length:8},(_,i)=>'消息 '+(i+1));
  assert.deepEqual(cognition.splitNaturalBubbles(bubbles.join('\n')),bubbles);
 });
+
+test('mask travel follows user arrivals and its own home zone',()=>{
+ const homeZone='Asia/Shanghai', opts={actor:'user',homeZone};
+ const messages=[
+  {role:'assistant',content:'我刚到了巴黎',time:'2026-12-01T00:00:00Z'},
+  {role:'user',content:'我准备去纽约',time:'2026-12-01T01:00:00Z'},
+  {role:'user',content:'我刚到达纽约',time:'2026-12-01T02:00:00Z'},
+  {role:'user',content:'我回家了',time:'2026-12-01T03:00:00Z'}
+ ];
+ for(const [length,zone] of [[0,homeZone],[2,homeZone],[3,'America/New_York'],[4,homeZone]]){
+  assert.equal(offline.roleGeographicClock({},messages.slice(0,length),Infinity,opts).zone,zone);
+ }
+ const thread={remembered:[{id:'scene',text:'抵达东京',time:'2026-12-01T01:30:00Z',knownText:'对方（听见）：我刚到达东京'}]};
+ assert.equal(offline.roleGeographicClock(thread,messages.slice(0,2),Infinity,opts).zone,'Asia/Tokyo');
+ assert.equal(offline.roleGeographicClock(thread,messages.slice(0,3),Infinity,opts).zone,'America/New_York');
+ const clock=cognition.roleClock({when:target,roleZone:'Europe/Paris'});
+ clock.playerLocal=cognition.localRoleTime(target,homeZone);
+ assert.doesNotMatch(cognition.n3ClockInstruction(clock),/"playerLocal"/);
+ assert.match(cognition.n3ClockInstruction(clock,{includePlayerTime:true}),/"playerLocal"/);
+});

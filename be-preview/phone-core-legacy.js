@@ -61,8 +61,14 @@ function beRoleClock(c,now,h=[],historical=false,m=null){
  if(c.timeEnabled===false)return null;
  const core=window.__beCognitive.CognitiveCore,deviceZone=core.deviceRoleZone(),homeZone=core.validRoleZone(c.timeZone)||deviceZone;
  const owner=m??db.masks.find(x=>x.id===(h.find(r=>r.mid)?.mid??c.session?.mid??db.mid)),stamp=new Date(now).getTime();
- const geo=owner&&window.__beOffline?.roleGeographicClock?window.__beOffline.roleGeographicClock(window.__beOffline.offlineThread(owner.offlineThreads,c.id),h.map(r=>({...r,content:chatMessageModelContent(r)})),stamp,{homeZone,deviceZone}):null;
+ const offline=window.__beOffline;
+ const thread=owner&&offline?.offlineThread(owner.offlineThreads,c.id);
+ const history=h.map(r=>({...r,content:chatMessageModelContent(r)}));
+ const maskHomeZone=core.validRoleZone(owner?.timeZone)||'Asia/Shanghai';
+ const userGeo=offline?.roleGeographicClock(thread,history,stamp,{homeZone:maskHomeZone,actor:'user'});
+ const geo=owner&&offline?.roleGeographicClock(thread,history,stamp,{homeZone,deviceZone:userGeo?.zone||maskHomeZone});
  const clock=core.roleClock({when:now,roleZone:geo?.zone??c.timeZone,deviceZone,history:h,historical});
+ if(clock)clock.playerLocal=core.localRoleTime(now,userGeo?.zone||maskHomeZone);
  if(clock&&geo){clock.geographicZone={...geo,homeZone};if(geo.source==='last-confirmed')clock.geographicZone.uncertain=true}
  return clock;
 }
@@ -698,7 +704,7 @@ function buildChatInput(c,m,msg,sentAt,history=historyFor(c,m),recordedClock,rep
   const keep=selectedMemory.filter((row,i)=>!i||row.pinned||row.userEdited||window.__onlineN3.protectedText(row.text));
   if(keep.length<selectedMemory.length)optional.leanLive=memoryContext(c,m,memory,msg,keep,traitContext.n3)+live.slice(summaries.length);
  }
- return {messages:styleLabAppend(messages,beLiveVoiceRules(Boolean(c.outputLanguage?.trim()&&!/^(中文|简体中文|汉语|zh(-cn)?)$/i.test(c.outputLanguage.trim()))||beHasForeignLetters(msg)||beHasForeignLetters(traitTexts.at(-1)),wording)+'\n正文每个非空行是一条气泡。'+(traitContext.n3?'':beVoiceEndingCue(history))+(beReactionSticker(unansweredBubbles(history))?traitContext.n3?'\nTo echo their last sticker alone, set reply to [表情包].':'\n若想单独回发对方最后这张表情包，reply 只填 [表情包]。也可自行选择其他回应。':'')+(c.outputLanguage?.trim()?traitContext.n3?'\nUse '+c.outputLanguage.trim()+' for reply, innerVoice and unspokenWords unless the card explicitly specifies otherwise.':'\n【角色输出语言】正式 reply 的自然聊天原文使用 '+c.outputLanguage.trim()+'；原文不要混入中文译文，心声及未说出口的话也使用该语言（人设明确要求其他语言时从其规定）。保留原有 JSON、换行与功能标记。':'')),prior,relSnap,replyCoverage:{optional,currentUserText:currentTurn?.spoken,userBubbles:prior.filter(r=>r.role==='user').map(r=>bubbleGroups.get(r)),relationshipScopeIncluded:window.__beCognitive?.CognitiveCore?.hasRelationshipScope?.(languageBase)===true,sharingEnabled:traitPlan.rows.some(e=>e.id==='natural-life-sharing'),renderedPresetChars:languageBase.length,inspectNames:traitPlan.rows.map(e=>e.name),presetStats:{full:traitPlan.fullChars,sent:traitPlan.chars,samples:traitPlan.selected.map(x=>traitPlan.rows.find(e=>e.id===x.id).name+' #'+x.n+'（'+x.source+'）')},wording,authorExampleCue:n3?window.__onlineN3.authorExampleCue([{label:'original language supplement',text:rawLanguage,dedicated:true},{label:'original character card',text:personaBlock},{label:'active world lore before the card',text:worldBook.before},{label:'active world lore after the card',text:worldBook.after}],msg,c.name):'',depthWorldBook:worldBook.depthEntries,worldBookOmissions:worldBook.omitted,baseVariant:traitContext.n3?'N3-v1':'N2-cn-v1',strongPersonaFidelity:beStrongPersonaFidelity(c,m),languageMode:'natural',layout,live,sharedOffline,locationPriority,languageMaterial:'',languageBase:'',traitPriority,budgetProfile,historyBudget:historySelection?.stats,recentStart:historySelection.recentStart,rawRecall:historySelection.older,clock,clockContext:n3?window.__beCognitive.CognitiveCore.n3ClockInstruction(clock):'',persona:personaBlock,roleSource:{roleId:c.id,maskId:m.id,roleName:c.name??'',persona:personaBlock,language:rawLanguage,identityMaterial,worldBookCount:worldBook.count??0,worldBefore:worldBook.before??'',worldAfter:worldBook.after??''},relationship:'',memory:selectedMemory.map(e=>({id:window.__beMemorySummary.summaryId(e),start:e.start,end:e.end,text:e.text}))}}}
+ return {messages:styleLabAppend(messages,beLiveVoiceRules(Boolean(c.outputLanguage?.trim()&&!/^(中文|简体中文|汉语|zh(-cn)?)$/i.test(c.outputLanguage.trim()))||beHasForeignLetters(msg)||beHasForeignLetters(traitTexts.at(-1)),wording)+'\n正文每个非空行是一条气泡。'+(traitContext.n3?'':beVoiceEndingCue(history))+(beReactionSticker(unansweredBubbles(history))?traitContext.n3?'\nTo echo their last sticker alone, set reply to [表情包].':'\n若想单独回发对方最后这张表情包，reply 只填 [表情包]。也可自行选择其他回应。':'')+(c.outputLanguage?.trim()?traitContext.n3?'\nUse '+c.outputLanguage.trim()+' for reply, innerVoice and unspokenWords unless the card explicitly specifies otherwise.':'\n【角色输出语言】正式 reply 的自然聊天原文使用 '+c.outputLanguage.trim()+'；原文不要混入中文译文，心声及未说出口的话也使用该语言（人设明确要求其他语言时从其规定）。保留原有 JSON、换行与功能标记。':'')),prior,relSnap,replyCoverage:{optional,currentUserText:currentTurn?.spoken,userBubbles:prior.filter(r=>r.role==='user').map(r=>bubbleGroups.get(r)),relationshipScopeIncluded:window.__beCognitive?.CognitiveCore?.hasRelationshipScope?.(languageBase)===true,sharingEnabled:traitPlan.rows.some(e=>e.id==='natural-life-sharing'),renderedPresetChars:languageBase.length,inspectNames:traitPlan.rows.map(e=>e.name),presetStats:{full:traitPlan.fullChars,sent:traitPlan.chars,samples:traitPlan.selected.map(x=>traitPlan.rows.find(e=>e.id===x.id).name+' #'+x.n+'（'+x.source+'）')},wording,authorExampleCue:n3?window.__onlineN3.authorExampleCue([{label:'original language supplement',text:rawLanguage,dedicated:true},{label:'original character card',text:personaBlock},{label:'active world lore before the card',text:worldBook.before},{label:'active world lore after the card',text:worldBook.after}],msg,c.name):'',depthWorldBook:worldBook.depthEntries,worldBookOmissions:worldBook.omitted,baseVariant:traitContext.n3?'N3-v1':'N2-cn-v1',strongPersonaFidelity:beStrongPersonaFidelity(c,m),languageMode:'natural',layout,live,sharedOffline,locationPriority,languageMaterial:'',languageBase:'',traitPriority,budgetProfile,historyBudget:historySelection?.stats,recentStart:historySelection.recentStart,rawRecall:historySelection.older,clock,clockContext:n3?window.__beCognitive.CognitiveCore.n3ClockInstruction(clock,{includePlayerTime:/(?:我这边|我这里|我那边|我当地|北京时间|时差).{0,12}(?:几点|时间|早|晚|差)|(?:我这边|我这里|我那边|北京时间).{0,8}几点|现在几点|(?:几点|时间).{0,8}(?:我这边|我这里|北京时间)/u.test(msg)}):'',persona:personaBlock,roleSource:{roleId:c.id,maskId:m.id,roleName:c.name??'',persona:personaBlock,language:rawLanguage,identityMaterial,worldBookCount:worldBook.count??0,worldBefore:worldBook.before??'',worldAfter:worldBook.after??''},relationship:'',memory:selectedMemory.map(e=>({id:window.__beMemorySummary.summaryId(e),start:e.start,end:e.end,text:e.text}))}}}
 
 // One completed round includes all consecutive user bubbles and one assistant reply.
 function completedRoundStarts(history){
@@ -6647,20 +6653,20 @@ function beFormalReplyPayload(messages,coverage,scope,model){
 }
 async function beGuardedChatRequest(p,cog,number,traceMeta,metrics,history,latest,turn){
 function beChatTimeAnchor(rows,clock,core){
- const own=clock?.roleLocal,peer=clock?.playerDeviceLocal;
+ const own=clock?.roleLocal,peer=clock?.playerLocal;
  if(!own?.time||!peer?.time)return rows;
  const fmt=t=>t?.time?[t.date,t.period,t.time].filter(Boolean).join(' '):'未知';
- const lines=['【本轮双方时间】此刻你（角色）为'+fmt(own)+'，对方设备为'+fmt(peer)+'。'];
+ const lines=['【本轮双方时间】此刻你（角色）为'+fmt(own)+'，对方当地为'+fmt(peer)+'。'];
  const last=clock.lastRoleReply,first=clock.currentInputFirst;
  const point=(label,row)=>{
   if(!row?.instant||!Number.isFinite(Date.parse(row.instant)))return;
   const other=core.localRoleTime(row.instant,peer.zone);
-  lines.push(label+'：你 '+fmt(row.roleLocal)+'，对方设备 '+fmt(other)+'。');
+  lines.push(label+'：你 '+fmt(row.roleLocal)+'，对方当地 '+fmt(other)+'。');
  };
  point('上轮你回复时',last);point('本批对方首条消息',first);
  const gap=Math.floor((Date.parse(first?.instant)-Date.parse(last?.instant))/60000);
  if(gap>=0)lines.push('两条消息实际相隔'+gap+'分钟。');
- lines.push('对方作息参考对方设备时段及其明确近况，不能套用你的昼夜。消息间隔或时段变化后，旧话题、称呼和约定仍可承接，旧的困意、忙闲、所在动作和晚安等收尾语不自动延续。只有当前仍有依据才接续这些状态。回复与心声都遵循这一点，无需报时、问作息或补问候。');
+ lines.push('对方作息参考对方当地时段及其明确近况，不能套用你的昼夜。消息间隔或时段变化后，旧话题、称呼和约定仍可承接，旧的困意、忙闲、所在动作和晚安等收尾语不自动延续。只有当前仍有依据才接续这些状态。回复与心声都遵循这一点，无需报时、问作息或补问候。');
  const i=rows.findLastIndex(r=>r.role==='system');
  return i<0?rows:rows.map((row,j)=>j===i?{...row,content:row.content+'\n\n'+lines.join('\n')}:row);
 }
@@ -8022,6 +8028,23 @@ function beProfilePage(kind){
  if(!window.__beMountProfilePage)return beLoadOptionalPage(view,kind==='mask'?'面具':'角色卡',window.__beLoadProfilePage,()=>beProfilePage(kind));
  window.__beMountProfilePage({kind,maskEditor,card,db,chenDisplayLabel,esc,beRoleZoneOptions,languageOriginal,shell,avatarMarkup,beRoleZonePreview});
  if(kind!=='mask')mountSelfie(card());
+ else {
+  const field=$('mp');
+  if(field){
+   const label=document.createElement('label');
+   label.textContent='面具常住时区';
+   const input=document.createElement('input');
+   input.id='maskTimeZone';
+   input.setAttribute('list','maskTimeZoneOptions');
+   input.placeholder='Asia/Shanghai（北京时间）';
+   input.value=maskEditor().timeZone||'';
+   const options=document.createElement('datalist');
+   options.id='maskTimeZoneOptions';
+   for(const zone of beRoleZoneOptions())options.append(new Option(zone,zone));
+   label.append(input,options);
+   field.insertAdjacentElement('afterend',label);
+  }
+ }
 }
 function beModelParallelismSettings(){
  const status=window.__beModelTasks.status();
@@ -8879,7 +8902,11 @@ async function pullModels(){
 }
 async function saveMask(){
  const busy=experimentBusy();if(busy){alert('请等待：'+busy);return false}
- const m=maskEditor(),old={...m};Object.assign(m,{name:$('mn').value.trim()||'未命名',signature:$('msign').value.trim(),prompt:$('mp').value,public:$('mpub').checked});
+ const m=maskEditor(),old={...m};
+ const value=($('maskTimeZone')?.value??m.timeZone??'').trim();
+ const timeZone=value?window.__beCognitive.CognitiveCore.validRoleZone(value):'';
+ if(value&&!timeZone){alert('请选择有效时区，例如 Asia/Shanghai');return false}
+ Object.assign(m,{timeZone,name:$('mn').value.trim()||'未命名',signature:$('msign').value.trim(),prompt:$('mp').value,public:$('mpub').checked});
  try{await save();renderApp();if($('status'))$('status').textContent='已保存';return true}catch(e){for(const k of Object.keys(m))delete m[k];Object.assign(m,old);if($('status'))$('status').textContent='保存失败：'+e.message;return false}
 }
 function keepNamedMask(data){
