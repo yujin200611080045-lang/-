@@ -44,9 +44,10 @@ const replyLanguageGuide=`【正文中的状态描写】
 
 【情绪留白】
 语言的复杂性就体现在你可以通过简短的文字解读出复杂的情绪，你要做的就是学会如何根据人设去模仿角色藏匿情绪，学会留白，而解读完全交给用户进行。`;
-export const replySelfCheck=`【输出前自检】
+const replySelfCheck=`【输出前自检】
 输出前自检哪些话是无意义的状态解读，哪些话主谓宾过于完整导致句子过于书面化，哪些话冗杂无用还可以再压缩。能用一个字表达的就不要用两个字。
 输出前把本轮气泡连起来读。后一句如果只是换个说法重复前一句已经传达的意思或态度，就删掉。`;
+export const replyTail='【生成前提醒】\n接住对方刚说的话。用你平时给这个人发消息的口吻，说你此刻想说的。说到位就停。\n\n以下自检只针对正文 reply。最终只返回约定的输出字段。\n'+replySelfCheck;
 const compatibility='Use available actions by choice. Claim success only after confirmation.';
 export const stickerGuide='Read a sticker as the sender’s gesture in context. Its caption can carry irony or hints without proving or disproving intent. It supplies no spoken line, real action, condition or third participant. Discuss the depicted figure only when invited or part of a shared bit. You can stay on topic.';
 export function preset(entry,sticker){

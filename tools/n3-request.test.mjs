@@ -23,9 +23,12 @@ function fixture(layout,mode,roll){
 for(const layout of ['single-v1','layered-v1'])for(const roll of [true,false])test(layout+' reroll='+roll,async()=>{
  const f=fixture(layout,'好',roll);await f.go();
  assert.equal(f.sent.length,1);
- const rows=f.sent[0],system=rows.slice(0,-3).map(x=>x.content).join('');
- assert.equal(rows.length,layout==='single-v1'?4:5);
- assert.deepEqual(Array.from(rows.slice(-3),x=>x.content),['前文','好','【气泡序列】["一","二"]']);
+ const rows=f.sent[0],system=rows.slice(0,-4).map(x=>x.content).join('');
+ assert.equal(rows.length,layout==='single-v1'?5:6);
+ assert.deepEqual(Array.from(rows.slice(-4,-1),x=>x.content),['前文','好','【气泡序列】["一","二"]']);
+ assert.equal(rows.at(-1).role,'system');
+ assert.equal(rows.at(-1).content,n3.replyTail);
+ assert.equal(rows.map(row=>row.content).join('\n').split('【输出前自检】').length,2);
  assert.match(system,/原设.*今日.*功能.*原引导相册.*原引导\n/s);
  assert.doesNotMatch(system,/变更/);
 });
@@ -226,7 +229,7 @@ for(const layout of ['single-v1','layered-v1'])for(const roll of [false,true])te
  assert.doesNotMatch(text,/认知中枢实验|【即时变化】|作废回答/);
  assert.equal(text.split('【本轮认知上下文】').length,2);
  assert.equal(text.split('Include cognition only for changes').length,2);
- assert.equal(rows.at(-1).content,'【气泡序列】["一","二"]');
+ assert.equal(rows.at(-2).content,'【气泡序列】["一","二"]');
 });
 test('turn captures nested role, world book and guide options without sharing mutable references',()=>{
  const {db,start}=activeTurn(),role=db.cards[0],mask=db.masks[0];
@@ -329,7 +332,7 @@ async function sampleRequest(options){
   env.beSharedOfflineRows=()=>offline.offlineExperienceArchive(thread);
   env.beExperienceSnapshot=(_c,_m,t,opts)=>offline.experienceTimelineSnapshot(t,opts.onlineHistory,{cutoff:opts.cutoff});
  }
- const run=runInNewContext([options.visit?section('function beCurrentVisitState(','function beOfflineSharedMemory('):'',section('const onlinePresetEntries=','async function beToggleStrongPersonaFidelity'),section('function beLiveVoiceRules(','function chatVoiceInstructions('),section('function buildChatInput(','// One completed round'),section('async function beCognitiveChat(','function beUserBubbleTransport('),...['timeContext','styleLabAppend'].map(name=>src.split('\n').find(l=>l.startsWith('function '+name+'('))),'({buildChatInput,beCognitiveChat})'].join('\n'),env);
+ const run=runInNewContext([options.visit?section('function beCurrentVisitState(','function beOfflineSharedMemory('):'',section('const onlinePresetEntries=','async function beToggleStrongPersonaFidelity'),section('function beLiveVoiceRules(','function chatVoiceInstructions('),section('const beReplyBubbleOptions=','// One completed round'),section('async function beCognitiveChat(','function beUserBubbleTransport('),...['timeContext','styleLabAppend'].map(name=>src.split('\n').find(l=>l.startsWith('function '+name+'('))),'({buildChatInput,beCognitiveChat})'].join('\n'),env);
  const time=new Date(target),snapshot=cognition.roleClock({when:target,roleZone:'Asia/Shanghai',deviceZone:'UTC',history});
  const {messages,replyCoverage}=run.buildChatInput(c,m,msg,time,history,snapshot);
  const base=runInNewContext(src.split('\n').find(l=>l.startsWith('function styleLabAppend('))+';styleLabAppend')(messages,phoneFixture(options)(c,m));
@@ -349,7 +352,7 @@ test('ordinary synthetic requests preserve order and gate N3 clock, stickers and
   const rows=await sampleRequest(options);
   const text=rows[0].content;
   if(enc)console.log('N3 message content tokens',options,rows.reduce((n,row)=>n+enc.encode(row.content,[],[]).length,0));
-  assert.deepEqual(Array.from(rows,r=>r.role),['system','user','assistant','user']);
+  assert.deepEqual(Array.from(rows,r=>r.role),['system','user','assistant','user','system']);
   assert.equal(text.split('林乔在书店上班').length,2);
   assert.equal(text.includes('[Clock] {'),options.clock!==false);
   assert.equal(text.includes('in casual greetings based on the supplied clock alone'),options.clock!==false);
@@ -524,7 +527,7 @@ test('worldbook depth is applied to retained wire messages after bubble grouping
    {title:'当前',role:'assistant',depth:0,content:'尾部示例'}
   ];
   await f.go();
-  assert.deepEqual(Array.from(f.sent[0].slice(-4),row=>[row.role,row.content]),[
+  assert.deepEqual(Array.from(f.sent[0].slice(-5,-1),row=>[row.role,row.content]),[
    ['assistant','好'],['user','引导示例'],['user','【气泡序列】["一","二"]'],['assistant','尾部示例']
   ]);
   assert.equal(f.cog.messages.length,4);
