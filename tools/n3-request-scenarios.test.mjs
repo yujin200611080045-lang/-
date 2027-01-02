@@ -59,3 +59,12 @@ test('asking about an old appointment includes only the matching unresolved quot
  assert.match(rows.at(-1).content,/预计时间约 54 分钟/);
  assert.doesNotMatch(rows.at(-1).content,/湖畔餐厅/);
 });
+
+test('multiline quoted history cannot trigger read timing or appointment recall',()=>{
+ const latest='【引用消息】你几点看到的？\n说好的城南书店见面还去吗？\n【回复】晚安';
+ const rows=request([],latest,{readTiming,unresolved:plans});
+ assert.equal(rows.findLast(row=>row.role==='user').content,latest);
+ assert.doesNotMatch(rows.at(-1).content,/openedChatAt|本轮已读时间|未决事项的原话/);
+ const explicit=request([],'【引用消息】那天见面。\n后来下雨。\n【回复】说好的城南书店见面还去吗？',{unresolved:plans});
+ assert.match(explicit.at(-1).content,/未决事项的原话.*城南书店/);
+});

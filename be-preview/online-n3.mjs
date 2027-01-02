@@ -108,13 +108,13 @@ function timeFactsForTurn(clock,latest,calendar,unresolved){
  if(!date||firstDate!==date||!/^\d{4}-\d{2}-\d{2}$/u.test(date))return [];
  const day=Date.parse(date+'T00:00:00Z');
  if(!Number.isFinite(day)||new Date(day).toISOString().slice(0,10)!==date)return [];
- const spoken=String(latest??'').replace(/【引用消息】[^\n]*\n【回复】/gu,'').trim().toLowerCase();
+ const spoken=String(latest??'').replace(/【引用消息】[\s\S]*?\n【回复】/gu,'').trim().toLowerCase();
  if(!spoken)return [];
  return [...new Set([...pendingTimeFacts(spoken,unresolved),...nearbyCalendarFacts(date,day,spoken,calendar)])].slice(0,2);
 }
 export function replyTailForTurn(clock,latest,{calendar,unresolved,readTiming,authorExampleCue}={}){
  const facts=timeFactsForTurn(clock,latest,calendar,unresolved);
- const currentText=String(latest??'').replace(/【引用消息】[^\n]*\n【回复】/gu,'');
+ const currentText=String(latest??'').replace(/【引用消息】[\s\S]*?\n【回复】/gu,'');
  const needsReadTiming=/(?:何时|什么时候|几点|多久|刚才|刚刚|已经|是不是|有没有|有没|没|才|已读).{0,8}(?:看到|看见|读到|已读)|(?:看到|看见|读到|已读).{0,8}(?:了吗|多久|几点|什么时候|才回|没回|不回)/u.test(currentText);
  return [
   facts.length?'【本轮相关日期】\n'+facts.join('\n'):'',
