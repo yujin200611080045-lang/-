@@ -1,9 +1,11 @@
 import {adaptOnlineActions} from './online-n3-actions.mjs?v=1';
-import {distinctUnspoken,validateWording,wordingInstruction} from './online-n3.mjs?v=31';
+import {distinctUnspoken,validateWording,wordingInstruction,replySelfCheck} from './online-n3.mjs?v=32';
 
 export function outputGuide(rules){
  return [
   'Return one JSON object. First innerVoice (your immediate private words, no strategy or placeholder), then reply (only what you choose to tell them). Both are nonempty strings. Add unspokenWords only for an actual message you held back.',
+  'Apply the following self-check only to reply. Return only the specified output fields.',
+  replySelfCheck,
   'For each foreign or mixed bubble, even short or repeated ones, append {"source":"exact bubble","text":"Simplified Chinese translation"} to zhTranslations in order, excluding action markers. Use innerVoiceZh and unspokenWordsZh for foreign private text. Omit translations for Chinese-only text, emoji and empty fields. Keep originals separate.',
   wordingInstruction(rules)
  ].filter(Boolean).join('\n');

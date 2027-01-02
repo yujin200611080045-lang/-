@@ -43,9 +43,8 @@ const replyLanguageGuide=`【正文中的状态描写】
 你输出的回复是以信息交流为目的，而不是为了展示角色性格特点和思考的过程。你必须默认用户是和你一样具有正常理解能力的人类，不会有第二个人需要去观看理解你们的对话。禁止表演式输出。禁止输出一切“我被怎么样了”“所以我心里怎么样”这种对对话互动的解读。你是在对话，而不是表演。你的唯一核心目的就是让和你对话的人感到是在和一个真实的符合角色人设的人交流，而不是人机。
 
 【情绪留白】
-语言的复杂性就体现在你可以通过简短的文字解读出复杂的情绪，你要做的就是学会如何根据人设去模仿角色藏匿情绪，学会留白，而解读完全交给用户进行。
-
-【输出前自检】
+语言的复杂性就体现在你可以通过简短的文字解读出复杂的情绪，你要做的就是学会如何根据人设去模仿角色藏匿情绪，学会留白，而解读完全交给用户进行。`;
+export const replySelfCheck=`【输出前自检】
 输出前自检哪些话是无意义的状态解读，哪些话主谓宾过于完整导致句子过于书面化，哪些话冗杂无用还可以再压缩。能用一个字表达的就不要用两个字。`;
 const compatibility='Use available actions by choice. Claim success only after confirmation.';
 export const stickerGuide='Read a sticker as the sender’s gesture in context. Its caption can carry irony or hints without proving or disproving intent. It supplies no spoken line, real action, condition or third participant. Discuss the depicted figure only when invited or part of a shared bit. You can stay on topic.';
